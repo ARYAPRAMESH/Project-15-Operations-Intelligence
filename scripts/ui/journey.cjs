@@ -29,6 +29,23 @@ async function apiValues(spec, step) {
   });
 }
 
+// apiPost action: simulate a concurrent user. { "path": ".../{id}/...", "json": {...}, "get": ".../{id}", "from": "a.b", "field": "expected_version" }
+// "{id}" is the last segment of the current page URL; when "get" is given, json[field] is read from that response at "from".
+async function apiPost(spec, step, page, a) {
+  const api = spec.api || "http://127.0.0.1:8000";
+  const id = new URL(page.url()).pathname.split("/").pop();
+  const login = await fetch(`${api}/api/v1/auth/synthetic-login`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subject: a.persona || step.persona, org: step.org || "demo" }) }).then((r) => r.json());
+  const auth = { Authorization: `Bearer ${login.token}` };
+  const json = { ...a.json };
+  if (a.get) {
+    const cur = await fetch(api + a.get.replace("{id}", id), { headers: auth }).then((r) => r.json());
+    json[a.field] = a.from.split(".").reduce((o, k) => o[k], cur);
+  }
+  const r = await fetch(api + a.path.replace("{id}", id), { method: "POST", headers: { ...auth, "Content-Type": "application/json", "Idempotency-Key": `journey-${Date.now()}` }, body: JSON.stringify(json) });
+  if (!r.ok) throw new Error(`apiPost ${a.path} -> ${r.status} ${await r.text()}`);
+}
+
 async function main() {
   const [specPath, outDir] = process.argv.slice(2);
   const spec = JSON.parse(fs.readFileSync(specPath, "utf8"));
@@ -53,6 +70,7 @@ async function main() {
         if (a.fill) await page.fill(a.fill, a.value);
         if (a.select) await page.selectOption(a.select, a.value);
         if (a.check) await page.check(a.check);
+        if (a.apiPost) await apiPost(spec, step, page, a.apiPost);
         if (a.upload) await page.setInputFiles(a.upload, a.file);
         if (a.click) await Promise.all([page.waitForLoadState("networkidle"), page.click(a.click)]);
         if (a.waitFor) await page.getByText(a.waitFor).first().waitFor({ timeout: 20000 });
