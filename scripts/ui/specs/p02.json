@@ -1,0 +1,19 @@
+{"base":"http://127.0.0.1:3000","steps":[
+ {"name":"p02-intake","persona":"steward@demo","org":"demo","path":"/intake","expect":["Data intake","Stage a file","synthetic-history-q4.csv","Held conflicts","Import profiles"]},
+ {"name":"p02-u01-upload-preview","persona":"steward@demo","org":"demo","path":"/intake",
+  "actions":[{"upload":"input[name=\"file\"]","file":"scripts/ui/fixtures/p02-upload.csv"},{"click":"button:has-text(\"Upload and preview\")"},{"waitFor":"rows staged"}],
+  "expect":["p02-upload.csv","Preview","Valid rows","Row belongs to another organization","Offering is not registered","Opened time is not a valid timestamp","Commit 3 valid rows"]},
+ {"name":"p02-u01-commit","persona":"steward@demo","org":"demo","path":"/intake",
+  "actions":[{"click":"table a:has-text(\"p02-upload.csv\") >> nth=0"},{"click":"button:has-text(\"Commit\")"},{"waitFor":"Committed outcome"}],
+  "expect":["Committed outcome","Balanced","committed"]},
+ {"name":"p02-quality","persona":"steward@demo","org":"demo","path":"/quality","expect":["Held for steward review","balanced","Completeness","Event coverage"]},
+ {"name":"p02-conflict-record","persona":"steward@demo","org":"demo","path":"/quality",
+  "actions":[{"click":"table a.mono >> nth=0"},{"waitFor":"Observation history"}],
+  "expect":["held for steward review","Current projection","Equal-version conflict"]},
+ {"name":"p02-incidents-all","persona":"manager@demo","org":"demo","path":"/incidents","expect":["Incident explorer","Next page","Open share"]},
+ {"name":"p02-incidents","persona":"manager@demo","org":"demo","path":"/incidents?q=UI-10","expect":["Incident explorer","Matching incidents","UI-1001","Badge reader rejects new starters"],"forbid":["UI-1002","UI-1004"]},
+ {"name":"p02-cases-filter","persona":"manager@demo","org":"demo","path":"/cases?offering=erp&state=closed","expect":["Case explorer","Finance ERP","UI-2001"]},
+ {"name":"p02-lead-scoped","persona":"lead.identity@demo","org":"demo","path":"/incidents","expect":["Identity Access"],"forbid":["Finance ERP","Developer Platform","Data intake"]},
+ {"name":"p02-lead-no-intake","persona":"lead.identity@demo","org":"demo","path":"/intake","expect":["Your role does not permit this action"]},
+ {"name":"p02-other-org","persona":"steward@other","org":"other","path":"/incidents","expect":["I101","INC9001"],"forbid":["UI-1001","INC3001","Developer Platform"]}
+]}

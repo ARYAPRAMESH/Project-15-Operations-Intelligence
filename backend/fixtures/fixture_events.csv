@@ -1,0 +1,4 @@
+organization,instance,record_type,source_id,event_id,event_at,event_type,from_value,to_value
+demo,synthetic,incident,I101,E01,2026-11-24T10:00:00Z,assignment,identity,shared
+demo,synthetic,case,C201,E02,2026-11-25T10:00:00Z,assignment,developer,shared
+demo,synthetic,incident,I102,E03,2026-11-26T14:00:00Z,status,open,closed

@@ -8,6 +8,10 @@ type Entry = NavItem & { phase: string; anyOf: string[] };
 const ENTRIES: Entry[] = [
   { phase: "P01", href: "/", label: "Home", icon: "home", group: "Workspace", anyOf: [] },
   { phase: "P01", href: "/services", label: "Service portfolio", icon: "layers", group: "Service management", anyOf: ["registry.read"] },
+  { phase: "P02", href: "/incidents", label: "Incidents", icon: "alert", group: "Operational data", anyOf: ["records.read"] },
+  { phase: "P02", href: "/cases", label: "Cases", icon: "ticket", group: "Operational data", anyOf: ["records.read"] },
+  { phase: "P02", href: "/intake", label: "Data intake", icon: "upload", group: "Operational data", anyOf: ["intake.manage"] },
+  { phase: "P02", href: "/quality", label: "Data quality", icon: "target", group: "Operational data", anyOf: ["quality.read"] },
   { phase: "P01", href: "/admin", label: "Administration", icon: "users", group: "Governance", anyOf: ["admin.manage"] },
   { phase: "P01", href: "/audit", label: "Audit trail", icon: "shield", group: "Governance", anyOf: ["audit.read"] },
   { phase: "P00", href: "/system", label: "System status", icon: "server", group: "Governance", anyOf: ["system.read", "admin.manage"] },

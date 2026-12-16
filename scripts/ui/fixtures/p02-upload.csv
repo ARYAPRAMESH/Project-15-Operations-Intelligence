@@ -1,0 +1,7 @@
+organization,instance,record_type,source_id,offering,opened_at,source_updated_at,status,resolver,priority,title,category
+demo,synthetic,incident,UI-1001,identity,2026-12-10T09:00:00Z,2026-12-10T11:00:00Z,Open,identity,P2,Badge reader rejects new starters,Access
+demo,synthetic,incident,UI-1001,identity,2026-12-10T09:00:00Z,2026-12-10T11:00:00Z,Open,identity,P2,Badge reader rejects new starters,Access
+demo,synthetic,case,UI-2001,erp,2026-12-09T09:00:00Z,2026-12-11T15:00:00Z,Closed,erp,P3,Supplier onboarding question,Business application
+demo,synthetic,incident,UI-1002,developer,yesterday,2026-12-10T11:00:00Z,Open,developer,P2,Bad timestamp row,Platform
+other,synthetic,incident,UI-1003,identity,2026-12-10T09:00:00Z,2026-12-10T11:00:00Z,Open,other-resolver,P1,Wrong organization row,Access
+demo,synthetic,incident,UI-1004,payroll,2026-12-10T09:00:00Z,2026-12-10T11:00:00Z,Open,,P3,Unregistered offering,Other
