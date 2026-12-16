@@ -362,7 +362,30 @@ def seed_workforce(conn):
                     "reason": "Weekend roster evidence is missing; arrange named backup cover for weekend network incidents."}, "seed-request-net", mgr)
 
 
-STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements, seed_workforce]
+def seed_leadership(conn):
+    """P08: one staffing scenario (two versions) and an approved weekly operating review with a CSV export."""
+    if conn.execute(text("SELECT count(*) FROM scenario")).scalar_one():
+        return
+    from app.core import principal_ctx
+    from app.modules.leadership import add_version, approve_review, create_export, create_scenario, prepare_review
+    o = str(org_id("demo"))
+    with engine.begin() as c:
+        mgr, leader = principal_ctx(c, o, str(principal_id("manager@demo"))), principal_ctx(c, o, str(principal_id("leader@demo")))
+    sid = create_scenario({"title": "Identity specialist absent Tue-Wed", "assumption_source": "Planned leave in the synthetic roster week",
+                           "inputs": {"offering": "identity", "remove": [{"staff_ref": "S-ID-1", "start": "2026-11-24T08:00:00Z", "end": "2026-11-25T23:59:00Z"}]}}, mgr)["id"]
+    with engine.begin() as c:
+        add_version(c, mgr, sid, {"offering": "identity", "remove": [{"staff_ref": "S-ID-1", "start": "2026-11-24T08:00:00Z", "end": "2026-11-25T23:59:00Z"}],
+                                  "backup": [{"offering": "identity", "start": "2026-11-24T08:00:00Z", "end": "2026-11-25T23:59:00Z", "count": 1}]},
+                    "Backup from Shared Platform Services agreed in principle")
+        vid = str(c.execute(text("SELECT id FROM scenario_version WHERE scenario_id = :s AND version = 2"), {"s": sid}).scalar_one())
+    rid = prepare_review({"cadence": "weekly", "title": "Weekly operating review · w/e 15 Dec 2026", "scenario_version_ids": [vid]}, mgr)["id"]
+    with engine.begin() as c:
+        ver = c.execute(text("SELECT version FROM operating_review WHERE id = :r"), {"r": rid}).scalar_one()
+    approve_review(rid, {"note": "Reviewed with offering leads; figures accepted.", "expected_version": ver}, leader)
+    create_export(rid, {}, leader)
+
+
+STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements, seed_workforce, seed_leadership]
 
 
 def seed():

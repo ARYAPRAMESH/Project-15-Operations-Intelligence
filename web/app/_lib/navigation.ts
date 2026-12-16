@@ -22,6 +22,8 @@ const ENTRIES: Entry[] = [
   { phase: "P07", href: "/workforce/skills", label: "Skills and dependencies", icon: "workforce", group: "Workforce", anyOf: ["workforce.read", "workforce.aggregate"] },
   { phase: "P07", href: "/workforce/workload", label: "Team workload", icon: "activity", group: "Workforce", anyOf: ["workforce.read", "workforce.aggregate"] },
   { phase: "P07", href: "/workforce/requests", label: "Support requests", icon: "users", group: "Workforce", anyOf: ["workforce.request"] },
+  { phase: "P08", href: "/leadership/reviews", label: "Operating reviews", icon: "file", group: "Leadership and planning", anyOf: ["reviews.read", "reviews.manage"] },
+  { phase: "P08", href: "/leadership/scenarios", label: "Staffing scenarios", icon: "layers", group: "Leadership and planning", anyOf: ["scenarios.read", "scenarios.manage"] },
   { phase: "P01", href: "/services", label: "Service portfolio", icon: "layers", group: "Service management", anyOf: ["registry.read"] },
   { phase: "P02", href: "/incidents", label: "Incidents", icon: "alert", group: "Operational data", anyOf: ["records.read"] },
   { phase: "P02", href: "/cases", label: "Cases", icon: "ticket", group: "Operational data", anyOf: ["records.read"] },
