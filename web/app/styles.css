@@ -231,3 +231,7 @@ details.disclose summary { cursor: pointer; font-weight: 600; color: var(--brand
   .who, .org-chip { display: none; }
   .env-banner { padding: .3rem 1rem; }
 }
+
+/* radio / checkbox choices inside forms */
+.form input[type="radio"], .form input[type="checkbox"] { width: auto; min-height: 0; padding: 0; margin: 0; box-shadow: none; accent-color: var(--brand); }
+.choice { display: flex; gap: .55rem; align-items: center; font-weight: 500; padding: .2rem 0; }

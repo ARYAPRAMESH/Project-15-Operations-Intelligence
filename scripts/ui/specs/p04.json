@@ -1,0 +1,23 @@
+{"base":"http://127.0.0.1:3000","api":"http://127.0.0.1:8000","steps":[
+ {"name":"p04-queue","persona":"manager@demo","org":"demo","path":"/investigations","expect":["Investigation queue","Draft ready","Suggested from signals","Developer Platforms","Start an investigation"]},
+ {"name":"p04-start-run","persona":"manager@demo","org":"demo","path":"/investigations",
+  "actions":[{"select":"select[name=\"offering\"]","value":"network"},{"fill":"textarea[name=\"question\"]","value":"Why did demand rise on Network Connectivity, and is SLA at risk?"},
+             {"click":"button:has-text(\"Start investigation\")"},{"waitFor":"Draft finding ready"}],
+  "expect":["Deterministic baseline","Evidence explorer","Tool audit","resolver_pattern","Related pattern","Network Connectivity"]},
+ {"name":"p04-finding","persona":"manager@demo","org":"demo","path":"/findings?status=draft",
+  "actions":[{"click":"table a >> nth=0"},{"waitFor":"Competing hypotheses"}],
+  "expect":["AI-drafted and not yet reviewed","Supporting","Opposing","Data gaps","Draft recommendation","Revision history","agent draft"]},
+ {"name":"p04-review-correct","persona":"manager@demo","org":"demo","path":"/findings?status=draft",
+  "actions":[{"click":"table a >> nth=0"},{"waitFor":"Competing hypotheses"},{"select":"select[name=\"h_0\"]","value":"supported"},
+             {"fill":"textarea[name=\"recommendation\"]","value":"Confirm first-line ownership with the offering lead and pilot a routing rule."},
+             {"fill":"textarea[name=\"reason\"]","value":"Handoff evidence is consistent across the cited records"},{"click":"button:has-text(\"Record review\")"},{"waitFor":"Review recorded"}],
+  "expect":["Revision 2","correct","pilot a routing rule","supported"]},
+ {"name":"p04-request-evidence","persona":"manager@demo","org":"demo","path":"/findings?status=draft",
+  "actions":[{"click":"table a >> nth=0"},{"waitFor":"Competing hypotheses"},{"check":"input[value=\"request_evidence\"]"},
+             {"fill":"textarea[name=\"reason\"]","value":"Need resolver workload data before deciding"},{"click":"button:has-text(\"Record review\")"},{"waitFor":"Review recorded"}],
+  "expect":["needs evidence","request evidence","Need resolver workload data"]},
+ {"name":"p04-findings-list","persona":"manager@demo","org":"demo","path":"/findings","expect":["Findings","needs evidence","draft"]},
+ {"name":"p04-lead-scope","persona":"lead.identity@demo","org":"demo","path":"/investigations","expect":["Investigation queue"],"forbid":["Developer Platforms","Start an investigation","Finance ERP"]},
+ {"name":"p04-ai-status","persona":"auditor@demo","org":"demo","path":"/ai-status","expect":["fixture-offline","live-http","disabled","value never shown","Deterministic fallback","not allowlisted"],"forbid":["sk-"]},
+ {"name":"p04-other-org","persona":"manager@other","org":"other","path":"/investigations","expect":["Investigation queue"],"forbid":["Developer Platforms","Finance ERP"]}
+]}
