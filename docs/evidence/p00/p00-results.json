@@ -1,0 +1,353 @@
+{
+  "environment": {
+    "commit": "3d295e041f730b5fa0bfb2dd0d48ced0f87a1399",
+    "worktree_clean": true,
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "Python 3.12.10",
+    "postgres": "postgres (PostgreSQL) 17.12",
+    "node": "v24.15.0",
+    "next": "16.4.6",
+    "browser": "<EDGE>",
+    "docker": "unavailable",
+    "database": "p00_validation",
+    "ports": {
+      "pg": "55432",
+      "api": "8000",
+      "web": "3000"
+    },
+    "summaries": {
+      "initial": {
+        "mode": "local-synthetic",
+        "offerings": [
+          {
+            "name": "Developer Platforms",
+            "total": 2,
+            "open": 1
+          },
+          {
+            "name": "Identity Access",
+            "total": 2,
+            "open": 2
+          }
+        ],
+        "worker": {
+          "state": "active",
+          "last_seen": "2026-12-16T12:26:05.945012+05:30"
+        },
+        "jobs": {
+          "succeeded": 1
+        }
+      },
+      "after-restart": {
+        "mode": "local-synthetic",
+        "offerings": [
+          {
+            "name": "Developer Platforms",
+            "total": 2,
+            "open": 1
+          },
+          {
+            "name": "Identity Access",
+            "total": 2,
+            "open": 2
+          }
+        ],
+        "worker": {
+          "state": "active",
+          "last_seen": "2026-12-16T12:26:46.337764+05:30"
+        },
+        "jobs": {
+          "succeeded": 1
+        }
+      }
+    }
+  },
+  "correlation_id": "696dd81d-bc24-4fa0-8860-6a42cec9ad92",
+  "results": [
+    {
+      "check": "P00-BASE",
+      "name": "SOURCE_MANIFEST.sha256 verifies (30 baseline files unchanged)",
+      "status": "PASS",
+      "detail": "all OK"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "runtime refuses any OPS_MODE other than local-synthetic",
+      "status": "PASS",
+      "detail": "rc=1"
+    },
+    {
+      "check": "P00-N01",
+      "name": "liveness independent of database (200 alive)",
+      "status": "PASS",
+      "detail": "200 {\"status\":\"alive\"}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "readiness on unmigrated DB returns 503",
+      "status": "PASS",
+      "detail": "503 {\"status\":\"unavailable\",\"code\":\"SCHEMA_OR_DATABASE_UNAVAILABLE\"}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "summary on unmigrated DB returns 503 DATABASE_UNAVAILABLE",
+      "status": "PASS",
+      "detail": "503 {\"error\":{\"code\":\"DATABASE_UNAVAILABLE\"}}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "SSR workspace shows API-unavailable state (unmigrated)",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "check": "P00-N01",
+      "name": "browser check [n01-unmigrated] desktop 1280px + narrow 360px",
+      "status": "PASS",
+      "detail": "see screenshots/n01-unmigrated.json"
+    },
+    {
+      "check": "P00-N01",
+      "name": "worker --once on unmigrated DB exits non-zero without crash",
+      "status": "PASS",
+      "detail": "rc=1"
+    },
+    {
+      "check": "P00-F01",
+      "name": "migration applied twice -> exactly one revision 0001_p00",
+      "status": "PASS",
+      "detail": "0001_p00|1"
+    },
+    {
+      "check": "P00-N01",
+      "name": "migrated but unseeded -> 200 with empty offerings (not 503)",
+      "status": "PASS",
+      "detail": "200 {'mode': 'local-synthetic', 'offerings': [], 'worker': {'state': 'waiting', 'last_seen': None}, 'jobs': {}}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "SSR shows empty-collection state distinct from unavailable",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "check": "P00-N01",
+      "name": "browser check [n01-empty-seeded-collection] desktop 1280px + narrow 360px",
+      "status": "PASS",
+      "detail": "see screenshots/n01-empty-seeded-collection.json"
+    },
+    {
+      "check": "P00-F01",
+      "name": "seed applied twice -> 2 offerings / 4 records / 3 open / 1 job (SQL)",
+      "status": "PASS",
+      "detail": "2/4/3/1"
+    },
+    {
+      "check": "P00-I01",
+      "name": "probe run twice -> single succeeded job, completed_at unchanged",
+      "status": "PASS",
+      "detail": "first=succeeded|2026-12-16 12:25:56.89904+05:30 second=succeeded|2026-12-16 12:25:56.89904+05:30 jobs=p00-probe:succeeded"
+    },
+    {
+      "check": "P00-I01",
+      "name": "heartbeat advances between ticks",
+      "status": "PASS",
+      "detail": "2026-12-16 12:25:56.89904+05:30 -> 2026-12-16 12:25:58.868173+05:30"
+    },
+    {
+      "check": "P00-I01",
+      "name": "4 concurrent workers -> extra probe claimed exactly once",
+      "status": "PASS",
+      "detail": "claims=1 state=succeeded"
+    },
+    {
+      "check": "P00-I01",
+      "name": "continuous worker heartbeat advances (~5 s cadence) [initial]",
+      "status": "PASS",
+      "detail": "2026-12-16 12:26:00.9398+05:30 -> 2026-12-16 12:26:05.945012+05:30"
+    },
+    {
+      "check": "P00-F01",
+      "name": "readiness 200 ready/0001_p00 [initial]",
+      "status": "PASS",
+      "detail": "{\"status\":\"ready\",\"schema_revision\":\"0001_p00\"}"
+    },
+    {
+      "check": "P00-F01",
+      "name": "API summary: 2 offerings, 4 records, 3 open, 1 succeeded probe, worker active [initial]",
+      "status": "PASS",
+      "detail": "{\"mode\": \"local-synthetic\", \"offerings\": [{\"name\": \"Developer Platforms\", \"total\": 2, \"open\": 1}, {\"name\": \"Identity Access\", \"total\": 2, \"open\": 2}], \"worker\": {\"state\": \"active\", \"last_seen\": \"2026-12-16T12:26:05.945012+05:30\"}, \"jobs\": {\"succeeded\": 1}}"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "correlation ID returned and logged with route/status [initial]",
+      "status": "PASS",
+      "detail": "X-Correlation-ID=696dd81d-bc24-4fa0-8860-6a42cec9ad92"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "unknown API route returns 404 [initial]",
+      "status": "PASS",
+      "detail": 404
+    },
+    {
+      "check": "P00-BASE",
+      "name": "baseline unittest suite (2 tests) [initial]",
+      "status": "PASS",
+      "detail": "OK"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "baseline scripts/smoke.py [initial]",
+      "status": "PASS",
+      "detail": "PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route"
+    },
+    {
+      "check": "P00-U01",
+      "name": "browser check [u01-initial] desktop 1280px + narrow 360px",
+      "status": "PASS",
+      "detail": "see screenshots/u01-initial.json"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "listeners bound to loopback only [initial]",
+      "status": "PASS",
+      "detail": [
+        "127.0.0.1:3000",
+        "127.0.0.1:55432",
+        "127.0.0.1:8000"
+      ]
+    },
+    {
+      "check": "P00-I01",
+      "name": "heartbeat older than 30 s reported as worker 'stale'",
+      "status": "PASS",
+      "detail": "200 {'state': 'stale', 'last_seen': '2026-12-16T12:25:29.311410+05:30'}"
+    },
+    {
+      "check": "P00-I01",
+      "name": "SSR workspace shows stale worker state from API",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "check": "P00-I01",
+      "name": "worker restart returns state to 'active'; probe still single/succeeded",
+      "status": "PASS",
+      "detail": "{'state': 'active', 'last_seen': '2026-12-16T12:26:15.002272+05:30'}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "liveness still 200 during DB outage",
+      "status": "PASS",
+      "detail": "{\"status\":\"alive\"}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "readiness 503 during DB outage",
+      "status": "PASS",
+      "detail": "503 {\"status\":\"unavailable\",\"code\":\"SCHEMA_OR_DATABASE_UNAVAILABLE\"}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "summary 503 DATABASE_UNAVAILABLE during outage (no stale data served)",
+      "status": "PASS",
+      "detail": "503 {\"error\":{\"code\":\"DATABASE_UNAVAILABLE\"}}"
+    },
+    {
+      "check": "P00-N01",
+      "name": "SSR workspace shows API-unavailable during outage",
+      "status": "PASS",
+      "detail": "HTTP 200"
+    },
+    {
+      "check": "P00-N01",
+      "name": "browser check [n01-db-outage] desktop 1280px + narrow 360px",
+      "status": "PASS",
+      "detail": "see screenshots/n01-db-outage.json"
+    },
+    {
+      "check": "P00-R01",
+      "name": "restart + re-migrate + re-seed -> still 2/4/3/1, no duplicates",
+      "status": "PASS",
+      "detail": "2/4/3/1"
+    },
+    {
+      "check": "P00-R01",
+      "name": "completed probe not regressed (status and completed_at unchanged)",
+      "status": "PASS",
+      "detail": "before=succeeded|2026-12-16 12:25:56.89904+05:30 after=succeeded|2026-12-16 12:25:56.89904+05:30"
+    },
+    {
+      "check": "P00-I01",
+      "name": "continuous worker heartbeat advances (~5 s cadence) [after-restart]",
+      "status": "PASS",
+      "detail": "2026-12-16 12:26:41.329262+05:30 -> 2026-12-16 12:26:46.337764+05:30"
+    },
+    {
+      "check": "P00-F01",
+      "name": "readiness 200 ready/0001_p00 [after-restart]",
+      "status": "PASS",
+      "detail": "{\"status\":\"ready\",\"schema_revision\":\"0001_p00\"}"
+    },
+    {
+      "check": "P00-F01",
+      "name": "API summary: 2 offerings, 4 records, 3 open, 1 succeeded probe, worker active [after-restart]",
+      "status": "PASS",
+      "detail": "{\"mode\": \"local-synthetic\", \"offerings\": [{\"name\": \"Developer Platforms\", \"total\": 2, \"open\": 1}, {\"name\": \"Identity Access\", \"total\": 2, \"open\": 2}], \"worker\": {\"state\": \"active\", \"last_seen\": \"2026-12-16T12:26:46.337764+05:30\"}, \"jobs\": {\"succeeded\": 1}}"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "correlation ID returned and logged with route/status [after-restart]",
+      "status": "PASS",
+      "detail": "X-Correlation-ID=99ec9fef-c660-470f-bc1e-61ef23fb0037"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "unknown API route returns 404 [after-restart]",
+      "status": "PASS",
+      "detail": 404
+    },
+    {
+      "check": "P00-BASE",
+      "name": "baseline unittest suite (2 tests) [after-restart]",
+      "status": "PASS",
+      "detail": "OK"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "baseline scripts/smoke.py [after-restart]",
+      "status": "PASS",
+      "detail": "PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route"
+    },
+    {
+      "check": "P00-U01",
+      "name": "browser check [u01-after-restart] desktop 1280px + narrow 360px",
+      "status": "PASS",
+      "detail": "see screenshots/u01-after-restart.json"
+    },
+    {
+      "check": "P00-BASE",
+      "name": "listeners bound to loopback only [after-restart]",
+      "status": "PASS",
+      "detail": [
+        "127.0.0.1:3000",
+        "127.0.0.1:55432",
+        "127.0.0.1:8000"
+      ]
+    },
+    {
+      "check": "P00-V01",
+      "name": "readiness rejects newer/unknown revision with 503",
+      "status": "PASS",
+      "detail": "503 {\"status\":\"unavailable\",\"code\":\"SCHEMA_OR_DATABASE_UNAVAILABLE\"}"
+    },
+    {
+      "check": "P00-V01",
+      "name": "alembic upgrade refuses unknown newer revision (non-zero, no schema change)",
+      "status": "PASS",
+      "detail": "rc=4294967295: FAILED: Can't locate revision identified by '0002_future_unknown'"
+    }
+  ],
+  "aborted": null
+}

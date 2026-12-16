@@ -1,0 +1,83 @@
+
+=== start 2026-12-16T06:55:40.638320+00:00 ===
+INFO:     Started server process [18776]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+{"event": "http_request", "correlation_id": "f4368963-e1a3-41fd-84b4-37646fc92f52", "route": "/health/live", "status": 200, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "13ace541-d2d2-4375-b536-a1e61200afb9", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 55}
+{"event": "http_request", "correlation_id": "3e88863a-9686-475c-9cc9-e2247c7e6f24", "route": "/health/live", "status": 200, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "867285ff-10e2-48fd-9a85-80606f1df4d0", "route": "/health/ready", "status": 503, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "5e0d3e79-e2c4-48ec-a685-94b1ccb8f82c", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "1772e282-acea-4b20-be72-48fcdab80654", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "e33990c1-bfdf-4b16-81d5-948f2eeaeefd", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "c9637abf-7549-4a22-b20d-61a046f25c36", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 2}
+
+=== start 2026-12-16T06:55:49.224617+00:00 ===
+INFO:     Started server process [3856]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+{"event": "http_request", "correlation_id": "e1ea60f2-34bd-4fd3-9275-8404ad8f3176", "route": "/health/live", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "8ae093cc-3129-4eea-8535-59054aa16b45", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 39}
+{"event": "http_request", "correlation_id": "d13b5573-1d0f-4136-9192-05601c32cffa", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "07181284-4345-43fc-a22b-ef1cb2ed2ff0", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "863f46dc-b7ac-4a8b-acef-79578413ba08", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "56c459ea-4ab2-4e7a-b461-b0cd45c82c14", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 3}
+
+=== start 2026-12-16T06:56:00.313888+00:00 ===
+INFO:     Started server process [17672]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+{"event": "http_request", "correlation_id": "b43c7d64-4303-419d-b2ac-57177da49048", "route": "/health/live", "status": 200, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "f2cbb947-ffd2-4033-bfb8-7612adf9ca19", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 147}
+{"event": "http_request", "correlation_id": "8af9d673-50c8-40d8-bd3b-24f9613feedf", "route": "/health/ready", "status": 200, "elapsed_ms": 3}
+{"event": "http_request", "correlation_id": "f9bb53ab-4923-4bcb-9a59-2b606b576f6e", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "696dd81d-bc24-4fa0-8860-6a42cec9ad92", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "780268d0-57d6-4008-882d-ba08a6849c41", "route": "unmatched", "status": 404, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "5c019c6c-0d61-4abb-b43c-46e5598310db", "route": "/health/live", "status": 200, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "fe129c36-b291-4f7a-bf13-69103d4bd6d0", "route": "/health/ready", "status": 200, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "0ca3e71a-6a51-42e6-9346-fb0869c9e090", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "17da4bc1-84b7-4ea4-84d3-1e442133cc4d", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "04c3fa8e-6dd5-4b61-89ec-13c86cbe688a", "route": "unmatched", "status": 404, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "954c0f69-4aad-4c35-9466-4cd82db939fe", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 5}
+{"event": "http_request", "correlation_id": "24e3f06b-fbd9-4b53-88ba-6d3e3142fe3d", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "1e63e354-bd91-4a79-a69e-2c4d3adfe05d", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 3}
+{"event": "http_request", "correlation_id": "e31114b4-a111-40d3-84d1-afc7a8440a03", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 3}
+{"event": "http_request", "correlation_id": "c2061e85-32b1-4fed-80e0-28c3e55a56e3", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "98785d59-2656-43d2-913b-8388cf2e5a11", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 5}
+{"event": "http_request", "correlation_id": "38765adb-6d39-40e5-b5f2-41054e3f095b", "route": "/health/live", "status": 200, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "afdd25ba-ace1-469c-a940-3128dcc8c74f", "route": "/health/ready", "status": 503, "elapsed_ms": 3003}
+{"event": "http_request", "correlation_id": "798cfd7e-9346-46fc-b89d-7fd6a7d3c22a", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 3001}
+{"event": "http_request", "correlation_id": "71b6e0ca-3c53-4965-b1ea-42176ebc8d58", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 3008}
+{"event": "http_request", "correlation_id": "fbd92774-3c2d-4f8d-a7df-bd8e828ebe3f", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 3007}
+{"event": "http_request", "correlation_id": "5ef6256d-daea-4ae2-a629-09a56cb84907", "route": "/api/v1/foundation/summary", "status": 503, "elapsed_ms": 2987}
+
+=== start 2026-12-16T06:56:40.718607+00:00 ===
+INFO:     Started server process [11456]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+{"event": "http_request", "correlation_id": "4f89fece-3bb2-4b86-ab7a-3efc359a1fd6", "route": "/health/live", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "a493039f-d2cd-4d41-b2fb-4d3a4b0cef91", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 52}
+{"event": "http_request", "correlation_id": "a28a5a8f-a7e2-414e-b3d7-c4cb2c00f6a0", "route": "/health/ready", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "a19422b6-78c2-448b-922a-79baf2fb1e7f", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 5}
+{"event": "http_request", "correlation_id": "99ec9fef-c660-470f-bc1e-61ef23fb0037", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "d7eedfe5-cd6e-4904-a806-6e4ac854939c", "route": "unmatched", "status": 404, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "9657f0b1-9ba9-4b4e-829a-22cb2610ef76", "route": "/health/live", "status": 200, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "d87fab38-eb06-4c00-9ce4-fdc8068bdae3", "route": "/health/ready", "status": 200, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "cd05695f-8b65-47fb-95f3-77dc70a52812", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 2}
+{"event": "http_request", "correlation_id": "bf3df426-c62a-4234-a11f-f8c7be33e961", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 3}
+{"event": "http_request", "correlation_id": "ab9c2dd2-0d8a-4c5c-b9bb-d0b234b0b6d4", "route": "unmatched", "status": 404, "elapsed_ms": 0}
+{"event": "http_request", "correlation_id": "1df474f2-3239-4f8e-9c84-3ea4f3e35c24", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 5}
+{"event": "http_request", "correlation_id": "098037c1-a9db-43b8-a7b3-c41d14eaecb0", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 4}
+{"event": "http_request", "correlation_id": "1de07444-1116-42d3-a6ad-3865dbc9f4f1", "route": "/api/v1/foundation/summary", "status": 200, "elapsed_ms": 3}
+
+=== start 2026-12-16T06:56:55.243188+00:00 ===
+INFO:     Started server process [34548]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+{"event": "http_request", "correlation_id": "26d61bc0-d71b-4493-a188-e6aa5a5489c3", "route": "/health/live", "status": 200, "elapsed_ms": 1}
+{"event": "http_request", "correlation_id": "d55eb4a8-7b31-47da-bbd3-11127dad420d", "route": "/health/ready", "status": 503, "elapsed_ms": 30}

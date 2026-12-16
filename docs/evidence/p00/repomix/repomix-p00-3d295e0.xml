@@ -1,0 +1,1632 @@
+This file is a merged representation of a subset of the codebase, containing files not matching ignore patterns, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching these patterns are excluded: **/*.xlsx, **/package-lock.json, **/*.png
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+backend/
+  app/
+    __init__.py
+    db.py
+    main.py
+    seed.py
+    worker.py
+  migrations/
+    versions/
+      0001_p00.py
+    env.py
+    script.py.mako
+  tests/
+    test_foundation.py
+  .dockerignore
+  alembic.ini
+  Dockerfile
+  requirements.lock.txt
+  requirements.txt
+docs/
+  evidence/
+    native-smoke.txt
+  gap-analysis/
+    evidence/
+      README.md
+    FINAL_STAGE_RECONCILIATION.md
+    GAP_REGISTER.csv
+    README.md
+  p00/
+    P00_SOURCE_ACCEPTANCE.md
+  BASELINE_VERIFICATION.md
+  PROJECT_PLAN.md
+scripts/
+  p00/
+    ui_check.cjs
+    validate_native.py
+  smoke.py
+web/
+  app/
+    layout.tsx
+    page.tsx
+    styles.css
+  .dockerignore
+  Dockerfile
+  next-env.d.ts
+  package.json
+  tsconfig.json
+.env.example
+.gitattributes
+.gitignore
+compose.yaml
+README.md
+SOURCE_MANIFEST.sha256
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="backend/app/__init__.py">
+
+</file>
+
+<file path="backend/app/db.py">
+import os
+
+from sqlalchemy import URL, create_engine
+
+
+def database_url():
+    if os.getenv("OPS_MODE", "local-synthetic") != "local-synthetic":
+        raise RuntimeError("P00 supports only local-synthetic mode")
+    return URL.create(
+        "postgresql+psycopg", username=os.getenv("PGUSER", "ops"),
+        password=os.getenv("PGPASSWORD", "local-demo-only"),
+        host=os.getenv("PGHOST", "127.0.0.1"), port=int(os.getenv("PGPORT", "5432")),
+        database=os.getenv("PGDATABASE", "ops"),
+    )
+
+
+engine = create_engine(database_url(), pool_pre_ping=True, hide_parameters=True,
+                       connect_args={"connect_timeout": 3})
+</file>
+
+<file path="backend/app/main.py">
+import json
+import logging
+from time import perf_counter
+from uuid import uuid4
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db import engine
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+log = logging.getLogger("operations")
+app = FastAPI(title="Operations Intelligence P00", version="0.2.0")
+
+
+@app.middleware("http")
+async def correlation(request, call_next):
+    identifier = str(uuid4())
+    started = perf_counter()
+    response = await call_next(request)
+    response.headers["X-Correlation-ID"] = identifier
+    response.headers["Cache-Control"] = "no-store"
+    route = request.scope.get("route")
+    log.info(json.dumps({"event": "http_request", "correlation_id": identifier,
+                         "route": getattr(route, "path", "unmatched"),
+                         "status": response.status_code,
+                         "elapsed_ms": round((perf_counter() - started) * 1000)}))
+    return response
+
+
+@app.get("/health/live")
+def live():
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+def ready():
+    try:
+        with engine.connect() as connection:
+            revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+        if revision == "0001_p00":
+            return {"status": "ready", "schema_revision": revision}
+    except SQLAlchemyError:
+        pass
+    return JSONResponse({"status": "unavailable", "code": "SCHEMA_OR_DATABASE_UNAVAILABLE"}, status_code=503)
+
+
+@app.get("/api/v1/foundation/summary")
+def summary():
+    try:
+        with engine.connect() as connection:
+            offerings = connection.execute(text(
+                "SELECT o.name, count(w.id)::int AS total, "
+                "count(w.id) FILTER (WHERE w.state='open')::int AS open "
+                "FROM p00_offering o LEFT JOIN p00_work_item w ON w.offering_id=o.id "
+                "GROUP BY o.id, o.name ORDER BY o.name"
+            )).mappings()
+            rows = [dict(row) for row in offerings]
+            worker = connection.execute(text(
+                "SELECT last_seen, (now() - last_seen) < interval '30 seconds' AS recent "
+                "FROM p00_worker_heartbeat WHERE worker_key='main'"
+            )).mappings().one_or_none()
+            jobs = connection.execute(text(
+                "SELECT status, count(*)::int AS count FROM p00_job GROUP BY status"
+            )).mappings()
+            return {"mode": "local-synthetic", "offerings": rows,
+                    "worker": {"state": "waiting" if worker is None else ("active" if worker["recent"] else "stale"),
+                               "last_seen": worker["last_seen"].isoformat() if worker else None},
+                    "jobs": {row["status"]: row["count"] for row in jobs}}
+    except SQLAlchemyError:
+        return JSONResponse({"error": {"code": "DATABASE_UNAVAILABLE"}}, status_code=503)
+</file>
+
+<file path="backend/app/seed.py">
+from sqlalchemy import text
+
+from app.db import engine
+
+
+def seed():
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO p00_offering(id, name) VALUES ('identity', 'Identity Access'), "
+            "('developer', 'Developer Platforms') ON CONFLICT (id) DO NOTHING"
+        ))
+        connection.execute(text(
+            "INSERT INTO p00_work_item(id, offering_id, kind, state) VALUES "
+            "('SYN-INC-101','identity','incident','open'), ('SYN-CSE-201','identity','case','open'), "
+            "('SYN-INC-102','developer','incident','closed'), ('SYN-CSE-202','developer','case','open') "
+            "ON CONFLICT (id) DO NOTHING"
+        ))
+        connection.execute(text(
+            "INSERT INTO p00_job(id, kind, status) VALUES ('p00-probe','probe','queued') "
+            "ON CONFLICT (id) DO NOTHING"
+        ))
+
+
+if __name__ == "__main__":
+    seed()
+</file>
+
+<file path="backend/app/worker.py">
+import argparse
+import json
+import logging
+from time import sleep
+
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db import engine
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+
+def tick():
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO p00_worker_heartbeat(worker_key, last_seen) VALUES ('main', now()) "
+            "ON CONFLICT (worker_key) DO UPDATE SET last_seen=EXCLUDED.last_seen"
+        ))
+        # The P00 probe has no network calls. Claim and result commit together.
+        job = connection.execute(text(
+            "SELECT id FROM p00_job WHERE status='queued' AND kind='probe' "
+            "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
+        )).scalar_one_or_none()
+        if job is not None:
+            connection.execute(text(
+                "UPDATE p00_job SET status='succeeded', completed_at=now() WHERE id=:id"
+            ), {"id": job})
+    if job:
+        logging.info(json.dumps({"event": "probe_completed", "job_id": job}))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args()
+    while True:
+        try:
+            tick()
+        except SQLAlchemyError:
+            logging.error(json.dumps({"event": "worker_database_unavailable"}))
+            if args.once:
+                return 1
+        if args.once:
+            return 0
+        sleep(5)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+</file>
+
+<file path="backend/migrations/versions/0001_p00.py">
+"""P00 synthetic foundation."""
+from alembic import op
+import sqlalchemy as sa
+
+revision = "0001_p00"
+down_revision = None
+branch_labels = None
+depends_on = None
+
+
+def upgrade():
+    op.create_table("p00_offering", sa.Column("id", sa.Text(), primary_key=True),
+                    sa.Column("name", sa.Text(), nullable=False, unique=True))
+    op.create_table("p00_work_item", sa.Column("id", sa.Text(), primary_key=True),
+                    sa.Column("offering_id", sa.Text(), sa.ForeignKey("p00_offering.id"), nullable=False),
+                    sa.Column("kind", sa.Text(), nullable=False),
+                    sa.Column("state", sa.Text(), nullable=False),
+                    sa.CheckConstraint("kind IN ('incident', 'case')", name="ck_p00_kind"),
+                    sa.CheckConstraint("state IN ('open', 'closed')", name="ck_p00_state"))
+    op.create_table("p00_job", sa.Column("id", sa.Text(), primary_key=True),
+                    sa.Column("kind", sa.Text(), nullable=False),
+                    sa.Column("status", sa.Text(), nullable=False),
+                    sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
+                    sa.CheckConstraint("kind = 'probe'", name="ck_p00_job_kind"),
+                    sa.CheckConstraint(
+                        "(status='queued' AND completed_at IS NULL) OR "
+                        "(status='succeeded' AND completed_at IS NOT NULL)", name="ck_p00_job_state"))
+    op.create_table("p00_worker_heartbeat", sa.Column("worker_key", sa.Text(), primary_key=True),
+                    sa.Column("last_seen", sa.DateTime(timezone=True), nullable=False))
+
+
+def downgrade():
+    for table in ("p00_worker_heartbeat", "p00_job", "p00_work_item", "p00_offering"):
+        op.drop_table(table)
+</file>
+
+<file path="backend/migrations/env.py">
+from alembic import context
+
+from app.db import engine
+
+if context.is_offline_mode():
+    context.configure(url=engine.url, literal_binds=True, dialect_opts={"paramstyle": "named"})
+    with context.begin_transaction():
+        context.run_migrations()
+else:
+    with engine.connect() as connection:
+        context.configure(connection=connection)
+        with context.begin_transaction():
+            context.run_migrations()
+</file>
+
+<file path="backend/migrations/script.py.mako">
+""" ${message} """
+from alembic import op
+import sqlalchemy as sa
+
+revision = ${repr(up_revision)}
+down_revision = ${repr(down_revision)}
+branch_labels = ${repr(branch_labels)}
+depends_on = ${repr(depends_on)}
+
+
+def upgrade():
+    ${upgrades if upgrades else "pass"}
+
+
+def downgrade():
+    ${downgrades if downgrades else "pass"}
+</file>
+
+<file path="backend/tests/test_foundation.py">
+"""Run against an isolated, migrated, local synthetic PostgreSQL database."""
+import unittest
+from datetime import UTC, datetime
+
+from sqlalchemy import text
+
+from app.db import engine
+from app.main import ready, summary
+from app.seed import seed
+from app.worker import tick
+
+
+class FoundationTest(unittest.TestCase):
+    def test_migration_is_ready_and_seed_replays(self):
+        self.assertEqual(ready()["schema_revision"], "0001_p00")
+        seed()
+        seed()
+        data = summary()
+        self.assertEqual(len(data["offerings"]), 2)
+        self.assertEqual(sum(x["total"] for x in data["offerings"]), 4)
+        self.assertEqual(sum(x["open"] for x in data["offerings"]), 3)
+
+    def test_probe_completes_once_and_remains_completed(self):
+        seed()
+        tick()
+        with engine.connect() as connection:
+            original = connection.execute(text(
+                "SELECT completed_at FROM p00_job WHERE id='p00-probe'"
+            )).scalar_one()
+        tick()
+        seed()
+        data = summary()
+        self.assertEqual(data["jobs"], {"succeeded": 1})
+        self.assertEqual(data["worker"]["state"], "active")
+        self.assertLess((datetime.now(UTC) - datetime.fromisoformat(data["worker"]["last_seen"])).total_seconds(), 30)
+        with engine.connect() as connection:
+            self.assertEqual(original, connection.execute(text(
+                "SELECT completed_at FROM p00_job WHERE id='p00-probe'"
+            )).scalar_one())
+</file>
+
+<file path="backend/.dockerignore">
+__pycache__/
+.venv/
+.env
+</file>
+
+<file path="backend/alembic.ini">
+[alembic]
+script_location = %(here)s/migrations
+prepend_sys_path = .
+</file>
+
+<file path="backend/Dockerfile">
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /srv/app
+COPY requirements.lock.txt .
+RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+COPY . .
+USER ops
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+</file>
+
+<file path="backend/requirements.lock.txt">
+alembic==1.20.1
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+fastapi==0.165.0
+greenlet==3.5.6
+h11==0.16.0
+idna==3.20
+Mako==1.4.3
+MarkupSafe==3.0.4
+opentelemetry-api==1.45.3
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pydantic==2.14.4
+pydantic_core==2.50.5
+SQLAlchemy==2.1.9
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.55.0
+</file>
+
+<file path="backend/requirements.txt">
+fastapi==0.165.0
+uvicorn==0.55.0
+SQLAlchemy==2.1.9
+alembic==1.20.1
+psycopg[binary]==3.3.9
+</file>
+
+<file path="docs/evidence/native-smoke.txt">
+postgres (PostgreSQL) 17.12
+waiting for server to start.... done
+server started
+PASS: unmigrated database returns HTTP 503
+0001_p00 (head)
+{"event": "probe_completed", "job_id": "p00-probe"}
+test_migration_is_ready_and_seed_replays (test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.015s
+
+OK
+PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+NOT_RUN: browser engine unavailable in current runtime
+waiting for server to shut down.... done
+server stopped
+PASS: database outage returns 503 and workspace displays API unavailable state
+waiting for server to start.... done
+server started
+PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+PASS: restart preserves synthetic records and completed probe
+</file>
+
+<file path="docs/gap-analysis/evidence/README.md">
+# Sanitized evidence
+
+Attach actual UI screenshots, test logs, acceptance refs and Github links relevant to a registered gap. Exclude customer secrets, confidential data and generated screenshots falsely labelled as running application evidence.
+</file>
+
+<file path="docs/gap-analysis/FINAL_STAGE_RECONCILIATION.md">
+# Final-Stage Gap Analysis and Correction Decision
+
+**Status:** NOT YET REVIEWED  
+**Project:** <project>  
+**Actual final implementation stage / GitHub authority:** <stage name and URL; do not assume a phase number>  
+**Final tested commit / Repomix checksum:** <exact values>  
+**Review owner and date:** <name / date>
+
+> This document is an assessment record, not permission to alter code. Complete the final approved implementation stage before proposing a subsequent correction package.
+
+## Scope verification
+
+- Approved functional and UI requirements delivered and tested: <links/results>
+- Open blocking defects / safety concerns: <must already be resolved or explicitly blocked; never defer>
+- Outstanding non-blocking gap register entries: <IDs>
+
+## Consolidated gap disposition
+
+| Gap ID | User / business impact | Observed evidence | Duplicate or already delivered? | Proposed disposition | Effort / risk | Owner decision |
+|---|---|---|---|---|---|---|
+| <ID> | <value> | <URL/commit> | <YES/NO> | <CLOSE / DEFER / PROPOSE CORRECTION> | <evidence-based> | <PENDING> |
+
+## Optional post-final-stage correction proposal
+
+- Business outcome and approved scope: <bounded description>
+- Excluded items: <explicit>
+- Architecture, data model, API and authorization impacts: <assessed; default NONE>
+- Implementation owner / review authority: <names>
+- Acceptance checks and regression: <identifiers and evidence>
+- Authorization GitHub discussion / decision: <explicit signed-off link>
+- **No implementation until approved. No default new numbered phase.**
+
+Operations Intelligence plan reference · P11 is currently the final stage. Confirm the actual authorized phase and source fingerprint when the review is performed. There are no assessed gap entries or approved corrective actions in this starter.
+</file>
+
+<file path="docs/gap-analysis/GAP_REGISTER.csv">
+gap_id,project,observed_phase,observed_date,repository,tested_commit,repomix_hash,phase_post_url,role_or_user_journey,actual_observation,expected_or_desired_outcome,approved_requirement_or_phase,classification,business_impact,architecture_or_security_impact,evidence_ref,decision_now,final_stage_candidate,owner,status,approval_ref
+</file>
+
+<file path="docs/gap-analysis/README.md">
+# Gap Analysis — Continuous Recording, Deferred Correction
+
+**STATUS: TRACKING ONLY — THIS FOLDER DOES NOT AUTHORIZE SCOPE, CODE, UI, ARCHITECTURE OR PHASE CHANGES.**
+
+This directory exists from project setup or the next active phase and is maintained through **every phase**. Its purpose is to collect non-blocking UI/UX, reporting and product-improvement observations in one place without interrupting approved phase execution.
+
+During each phase:
+
+1. Review approved requirements, phase contract, latest tested commit/Repomix and real runtime evidence.
+2. Add a unique, evidence-linked gap to `GAP_REGISTER.csv` when new optional improvement is found; link duplicates rather than re-entering.
+3. **Do not implement deferred items or move them into the current phase.** Finish the current phase on its originally approved scope and validation.
+4. List new/updated gap IDs or `NO_NEW_NONBLOCKING_GAPS` in the phase completion comment.
+
+**Exceptions:** Current-phase acceptance defects **must** be fixed and tested within the phase; security/data-integrity failures require immediate escalation and remediation. Do not disguise them as future enhancements. Approved later-phase features stay in their original phases. Real architecture/scope dependency must go through explicit owner change control.
+
+At the project's **actual final implementation stage**, use `FINAL_STAGE_RECONCILIATION.md` to prioritize open non-blocking gaps. Any correction work is performed **after** that stage and only under a separate, approved scope and validation plan. No fixed phase number is assumed.
+
+Keep evidence sanitized and shareable; do not copy secrets, customer private data or complete ChatGPT transcripts into public repositories.
+
+Operations Intelligence currently closes implementation at P11. Record source-linked observations from every phase. Approved later functionality remains in its owning phase. The Excel execution tracker can link to gap IDs while this CSV is authoritative. Use the phase post and tested commit rather than the sample narratives as evidence.
+</file>
+
+<file path="docs/p00/P00_SOURCE_ACCEPTANCE.md">
+# P00 · Source acceptance and regression plan
+
+**Phase authority** · [Discussion #1](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1), Product Lead decision of 7 Dec 2026: commit the supplied v0.2.0 baseline unchanged after checksum verification, generate the initial sanitized Repomix, and run the prescribed runtime validation.
+**Branch** · `p00-foundation` (from baseline commit `98a637513c804e96a5c5553853ae2f1a4a8c31e9` on `main`)
+
+## 1. Supplied archive verification
+
+| Item | Expected (Set 04 `07_P00_SOURCE_AND_RUNTIME_HANDOFF.md`) | Actual | Result |
+|---|---|---|---|
+| `OperationsIntelligence_Project15_Phase0_Baseline_v0.2.0.zip` SHA-256 | `8058595ff1dd5bf8331bb567fd567bdadfd26add278ea07c9f8caa0b01b20bca` | `8058595ff1dd5bf8331bb567fd567bdadfd26add278ea07c9f8caa0b01b20bca` | PASS |
+| Nested `SOURCE_MANIFEST.sha256` (`sha256sum -c`) | 30 entries OK | 30 / 30 OK (extracted archive, the repository working tree, and a clean clone) | PASS |
+| Archive contents vs manifest | 31 files (30 listed and the manifest itself) | 31 files, no extras | PASS |
+
+Supporting packages received with the phase post (SHA-256, for provenance only):
+
+| Package | SHA-256 |
+|---|---|
+| Set 01 Enterprise Product Bible v2.0.0 | `29cfc2d6786eea67bbd3fb3301eb87177be6949c5310c2fc07a88c72564066de` |
+| Set 02 Feeder Documents v2.0.0 | `d90e1bc75013ee827fbb77e3f403c84eaafd07c2aa32f69862c5af8b6eb926f4` |
+| Set 03 Engineering Guardrails v2.0.0 | `80de45961813cbe5f5a214a184541ff11269522892df3450113d09f33aced69e` |
+| Set 04 Execution, Validation and Evidence v2.0.0 | `4f761c7742cbb7f9c3dc480de4e6f015832b5095ae65f94e676620fa99abb36a` |
+| FDE Adaptive Phase Execution and Approval Guide v1.1 | `fc9678ef49346534613c76b4e822e280e4be593f7d98fda42163f93495f90b0d` |
+
+The Set 01 to Set 04 documents are not copied into this public repository. Only the Set 04 `docs/gap-analysis/` starter and the execution tracker are copied in, because P00 requires them.
+
+## 2. Baseline commit
+
+* `98a6375` on `main` contains the 31 archive files **byte-for-byte**. Nothing was reformatted, renamed or omitted.
+* The baseline `README.md` replaced the earlier repository README. The earlier phase-plan text is now in [`docs/PROJECT_PLAN.md`](../PROJECT_PLAN.md) and remains in history at `2370edb`.
+* `core.autocrlf=false` was used for the import. On this branch, `.gitattributes` (`* -text`) stops Windows checkouts from rewriting LF line endings, which would otherwise make `sha256sum -c SOURCE_MANIFEST.sha256` fail for reviewers on Windows. This changes no baseline file.
+
+## 3. Source handoff paths checked
+
+| Path from feeder or handoff | Present | Note |
+|---|---|---|
+| `backend/migrations/versions/0001_p00.py` (revision `0001_p00`, `down_revision=None`) | Yes | Four `p00_*` tables with CHECK constraints for kind, state and job state |
+| `backend/app/{db,main,seed,worker}.py` | Yes | Matches the P00 feeder's entities and API contract |
+| `/health/live`, `/health/ready`, `/api/v1/foundation/summary` | Yes | `main.py` |
+| `web/app/page.tsx` server-side fetch via `OPS_API_ORIGIN` | Yes | `dynamic = "force-dynamic"`, `cache: "no-store"`, 3.5 s timeout |
+| `compose.yaml` loopback publishing (`127.0.0.1:8000`, `127.0.0.1:3000`), DB not published | Yes | Static review only; Docker is unavailable on this host (see limitations) |
+| `scripts/smoke.py`, `backend/tests/test_foundation.py` | Yes | Run unchanged by the harness |
+| Set 04 `docs/gap-analysis/` starter | Installed | Byte-identical copy, then P00 entries appended |
+
+## 4. Existing behaviours that need regression coverage
+
+These are the baseline behaviours that later phases must not break. Each has an executable check in [`scripts/p00/validate_native.py`](../../scripts/p00/validate_native.py) or in the unchanged baseline tests.
+
+| # | Behaviour (source) | Check |
+|---|---|---|
+| R1 | Liveness does not depend on the database (`main.live`) | P00-N01 |
+| R2 | Readiness is 200 only when `alembic_version` equals `0001_p00`; otherwise 503 (unmigrated, outage, newer or unknown revision) (`main.ready`) | P00-N01, P00-V01 |
+| R3 | Summary returns 503 `DATABASE_UNAVAILABLE` on any database error and never serves cached data (`Cache-Control: no-store`) | P00-N01 |
+| R4 | Every response carries a UUID `X-Correlation-ID`, also logged as structured JSON with route, status and elapsed time | P00-BASE |
+| R5 | Seed is idempotent (`ON CONFLICT DO NOTHING`): 2 offerings, 4 items, 3 open, 1 job | P00-F01, P00-R01 |
+| R6 | Probe claim and completion share one transaction (`FOR UPDATE SKIP LOCKED`); a completed probe is never re-queued or re-stamped | P00-I01 (including a race of 4 concurrent workers), P00-R01 |
+| R7 | Heartbeat upserts every 5 s; the API reports `waiting`, `active` (within 30 s) or `stale` | P00-I01 |
+| R8 | The worker survives database loss (logs `worker_database_unavailable`, `--once` exits 1) | P00-N01 |
+| R9 | The web shell separates API-unavailable (`role="status"`) from an empty collection; it has no business navigation | P00-N01, P00-U01 |
+| R10 | Only `OPS_MODE=local-synthetic` is accepted (`db.database_url`) | P00-BASE |
+| R11 | Services listen on loopback only | P00-BASE |
+
+## 5. Phase-boundary statement
+
+P00 makes **no change** to the baseline runtime: backend, web, migration, Compose and the supplied tests are untouched, and the manifest still verifies. The additions are validation tooling (`scripts/p00/`), documentation, the gap register, the tracker and evidence. Production identity, uploads, LLM use, source credentials and deployment stay excluded. P10 write-back stays disabled and is not authorized.
+</file>
+
+<file path="docs/BASELINE_VERIFICATION.md">
+# P00 baseline authoring verification · 2 December 2026
+
+| Surface | Actual result |
+|---|---|
+| Clean frontend install and build | PASS. npm ci, next typegen and TypeScript checking, and Next.js 16.4.6 production build completed on Node 24. |
+| Python dependencies and compilation | PASS. Pinned Python 3.12 environment, pip check, and source compilation. |
+| PostgreSQL runtime in native rehearsal | PASS. PostgreSQL 17.12. FastAPI and Next.js served over localhost. An unmigrated database produced HTTP 503; Alembic head 0001_p00 applied and replayed. |
+| Synthetic fixture and durable job | PASS. Two unittest checks. Seed replay kept four records, three open and one completed probe. Repeated execution left the probe timestamp intact. |
+| Running API and Next.js SSR smoke | PASS. Liveness, readiness, scoped synthetic projection, request correlation, API-driven HTML, worker status and unknown route handling. |
+| Outage and restart | PASS. PostgreSQL stop caused readiness 503 and an SSR unavailable state. Restart preserved offering workload and completed probe. |
+| Docker Compose | NOT_RUN. Configuration parsed as YAML and dependency/port topology was checked statically. Docker Engine was unavailable. Per-environment image build and container-runtime checks remain with P00. |
+| Headless visual/browser validation | NOT_RUN. Server-rendered HTML was checked over HTTP. The browser process did not complete in this restricted environment. Capture desktop and narrow-width interaction from the accepted FDE environment. |
+
+See evidence/native-smoke.txt for the native runtime transcript. Its NOT_RUN browser entry applies to visual/browser acceptance. These are authoring checks using synthetic data. Arya still needs to obtain source-bound P00 evidence and Product Lead disposition. Later modules, production identity, rollout, ServiceNow and live model verification are outside P00.
+</file>
+
+<file path="docs/PROJECT_PLAN.md">
+# Project 15 · Operations Intelligence · Project plan
+
+Implementation repository for **FDE-Projects-Infocreon / Project-15-Operations-Intelligence**.
+Phase specifications, feeder documents and review discussions live in the upstream
+[project discussions](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions).
+
+## What this product does
+
+Operations Intelligence helps IT service organizations turn incident and case data into
+reviewed, evidence-backed management decisions:
+
+1. Import incident/case data (CSV/XLSX, later a read-only ServiceNow connector).
+2. Show which service offerings need review, with trustworthy SLA, backlog and trend metrics.
+3. Let a bounded, read-only AI investigator propose evidence-cited explanations.
+4. Let managers approve, revise, reject, delegate or defer findings and assign interventions.
+5. Measure whether interventions actually improved outcomes.
+6. Support workforce coverage and leadership planning without automated staffing decisions.
+
+Core principles: strict organization scoping, deny-by-default grants, versioned and audited
+changes, and independent human authority over every decision.
+
+**Stack:** PostgreSQL · Alembic · Python API + worker · Next.js web UI.
+
+## Phase plan
+
+| Phase | Upstream discussion | Scope | Branch | Status |
+|---|---|---|---|---|
+| P00 | [#1](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1) | Enterprise stack foundation and source acceptance | `p00-foundation` | Implemented, submitted for review |
+| P01 | [#2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) | Organization, identity and service management | `p01-identity-service-management` | Not started |
+| P02 | [#3](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/3) | Operational data management | `p02-operational-data` | Not started |
+| P03 | [#4](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/4) | Portfolio Intelligence Centre | `p03-portfolio-intelligence` | Not started |
+| P04 | [#5](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5) | Agentic Investigation Centre | `p04-agentic-investigation` | Not started |
+| P05 | [#6](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6) | Management Decision Centre | `p05-management-decisions` | Not started |
+| P06 | [#7](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7) | Continuous Improvement Centre | `p06-continuous-improvement` | Not started |
+| P07 | [#8](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/8) | Workforce Intelligence | `p07-workforce-intelligence` | Not started |
+| P08 | [#9](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/9) | Leadership and Planning Centre | `p08-leadership-planning` | Not started |
+| P09 | [#10](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/10) | Enterprise Integration Centre | `p09-enterprise-integration` | Not started |
+| P10 | [#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11) | Governed Automation (optional, disabled unless approved) | `p10-governed-automation` | Not started |
+| P11 | [#12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12) | Enterprise Qualification | `p11-enterprise-qualification` | Not started |
+
+Phases run strictly in order. Each phase starts from the previous accepted commit and its
+fresh Repomix snapshot, and closes only after maintainer review.
+
+## Gap register
+
+Out-of-scope observations are tracked in `docs/gap-analysis/GAP_REGISTER.csv`
+(initialized during P00 from the Set 04 starter).
+
+## Standing Product Lead decisions (Discussion #1, 7 Dec 2026)
+
+- **P00**: commit v0.2.0 baseline unchanged after checksum verification, then sanitized Repomix and runtime validation.
+- **P01**: resolver relationships are effective-dated; audit history alone is insufficient.
+- **P02**: equal-version conflicts are preserved, held and shown for steward review without overriding the accepted projection; no extra manual resolution workflow.
+- **P03**: configurable, versioned *synthetic* SLA policies, priority targets and pause rules, clearly distinguished from approved production policy.
+- **P04**: configurable LLM provider architecture with a fixture adapter; no provider-specific dependencies or credentials in business logic; live validation separately authorized.
+- **P05**: no reopening of cancelled/closed interventions; terminal states are final.
+- **P06**: follow-up windows, minimum samples and evidence eligibility configurable in the measurement policy; insufficient/incompatible evidence is inconclusive.
+- **P07**: supplied synthetic coverage fixture plus supplementary synthetic roster/skills fixtures; P02 intake contract not expanded.
+- **P08**: CSV export for initial delivery; PDF export is an optional enhancement.
+- **P09**: deterministic synthetic adapter evidence; live ServiceNow access separately approved.
+- **P10**: **not authorized**; external write-back stays disabled; the product is read-only toward authoritative sources.
+- **P11**: record observed performance and recovery baselines during implementation; numeric targets agreed before qualification.
+
+Each phase closes only through the formal acceptance gate before the next starts.
+</file>
+
+<file path="scripts/p00/ui_check.cjs">
+// P00-U01 / P00-N01 browser check for the server-rendered workspace.
+// Usage: node ui_check.cjs <mode> <webUrl> <apiUrl> <outDir> <label>
+//   mode = data | unavailable | empty
+// Requires playwright-core (PLAYWRIGHT_CORE may point at its install path) and a
+// local Chromium-family browser (BROWSER_PATH). Synthetic local runtime only.
+const path = require("path");
+const fs = require("fs");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
+
+const [mode, webUrl, apiUrl, outDir, label] = process.argv.slice(2);
+const viewports = [
+  { name: "desktop", width: 1280, height: 800 },
+  { name: "narrow", width: 360, height: 740 },
+];
+
+async function main() {
+  fs.mkdirSync(outDir, { recursive: true });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, headless: true });
+  const result = { mode, label, checks: [], pass: true };
+  const check = (name, ok, detail) => {
+    result.checks.push({ name, ok: !!ok, detail });
+    if (!ok) result.pass = false;
+  };
+  let api = null;
+  if (mode === "data") {
+    const response = await fetch(new URL("/api/v1/foundation/summary", apiUrl));
+    api = await response.json();
+    result.api = api;
+  }
+  for (const vp of viewports) {
+    const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
+    const response = await page.goto(webUrl, { waitUntil: "networkidle" });
+    check(`${vp.name}: HTTP 200`, response.status() === 200, response.status());
+    const shot = path.join(outDir, `${label}-${vp.name}.png`);
+    await page.screenshot({ path: shot, fullPage: true });
+    const dom = await page.evaluate(() => ({
+      h1: document.querySelector("h1")?.textContent,
+      status: document.querySelector('[role="status"]')?.textContent ?? null,
+      text: document.body.innerText,
+      rows: [...document.querySelectorAll("tbody tr")].map(tr => ({
+        name: tr.querySelector("th")?.textContent,
+        open: Number(tr.querySelectorAll("td")[0]?.textContent),
+        total: Number(tr.querySelectorAll("td")[1]?.textContent),
+      })),
+      dl: Object.fromEntries([...document.querySelectorAll("dt")].map(dt => [dt.textContent, dt.nextElementSibling?.textContent])),
+      caption: document.querySelector("table caption")?.textContent ?? null,
+      colHeaders: document.querySelectorAll('th[scope="col"]').length,
+      rowHeaders: document.querySelectorAll('th[scope="row"]').length,
+      navLinks: document.querySelectorAll("nav, nav a").length,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      tableRight: document.querySelector("table")?.getBoundingClientRect().right ?? 0,
+    }));
+    result[vp.name] = { screenshot: path.basename(shot), dom: { ...dom, text: undefined } };
+    check(`${vp.name}: heading present`, dom.h1 === "Operations workspace", dom.h1);
+    check(`${vp.name}: no inactive business navigation`, dom.navLinks === 0, dom.navLinks);
+    check(`${vp.name}: no horizontal overflow`, dom.scrollWidth <= dom.innerWidth && dom.tableRight <= dom.innerWidth,
+      { scrollWidth: dom.scrollWidth, innerWidth: dom.innerWidth, tableRight: dom.tableRight });
+    if (mode === "data") {
+      const expected = api.offerings.map(o => ({ name: o.name, open: o.open, total: o.total }));
+      check(`${vp.name}: table rows equal API offerings`, JSON.stringify(dom.rows) === JSON.stringify(expected),
+        { ui: dom.rows, api: expected });
+      check(`${vp.name}: worker state equals API`, dom.dl["Worker"] === api.worker.state, dom.dl["Worker"]);
+      check(`${vp.name}: completed probes equals API`, Number(dom.dl["Completed probes"]) === (api.jobs.succeeded ?? 0),
+        dom.dl["Completed probes"]);
+      check(`${vp.name}: table semantics (caption, 3 col headers, row headers)`,
+        dom.caption && dom.colHeaders === 3 && dom.rowHeaders === expected.length,
+        { caption: dom.caption, colHeaders: dom.colHeaders, rowHeaders: dom.rowHeaders });
+      check(`${vp.name}: unavailable banner absent`, dom.status === null, dom.status);
+    } else if (mode === "unavailable") {
+      check(`${vp.name}: API-unavailable status shown`, /baseline API is unavailable/.test(dom.status || ""), dom.status);
+      check(`${vp.name}: no table rendered`, dom.rows.length === 0, dom.rows.length);
+      check(`${vp.name}: not presented as empty collection`, !/No synthetic offerings/.test(dom.text), null);
+    } else if (mode === "empty") {
+      check(`${vp.name}: empty-collection message shown`, /No synthetic offerings are loaded/.test(dom.text), null);
+      check(`${vp.name}: not presented as API unavailable`, dom.status === null, dom.status);
+    }
+    // Keyboard: walk focus with Tab and confirm it never becomes trapped and the
+    // page stays operable (P00 has no interactive controls beyond the document).
+    const focusPath = [];
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      focusPath.push(await page.evaluate(() => document.activeElement?.tagName || "NONE"));
+    }
+    await page.keyboard.press("End");
+    const scrolledTo = await page.evaluate(() => Math.round(window.scrollY));
+    result[vp.name].keyboard = { focusPath, endKeyScrollY: scrolledTo };
+    check(`${vp.name}: keyboard Tab does not trap focus`, new Set(focusPath).size >= 1 && !focusPath.includes("IFRAME"), focusPath);
+    await page.close();
+  }
+  await browser.close();
+  fs.writeFileSync(path.join(outDir, `${label}.json`), JSON.stringify(result, null, 2));
+  for (const c of result.checks) console.log(`${c.ok ? "PASS" : "FAIL"}: [${label}] ${c.name}`);
+  process.exit(result.pass ? 0 : 1);
+}
+
+main().catch(error => { console.error(error); process.exit(2); });
+</file>
+
+<file path="scripts/p00/validate_native.py">
+"""P00 native-runtime acceptance harness (local synthetic data only).
+
+Runs the P00 checks from Set 04 against a *fresh* PostgreSQL database using the
+unchanged baseline services (Alembic, seed, worker, FastAPI, Next.js):
+
+  P00-F01  migrate twice, seed twice -> one revision, 2 offerings, 4 records, 3 open
+  P00-I01  probe twice -> one durable completed probe, heartbeat advances; stale worker shown
+  P00-N01  uninitialised and stopped PostgreSQL -> readiness 503, UI unavailable state
+  P00-U01  browser desktop/narrow -> same counts as API, readable, keyboard-safe
+  P00-R01  restart on the same database -> no duplicates, no completed-state regression
+  P00-V01  database marked with a newer revision -> readiness 503, upgrade refused
+
+It is intended for a loopback-only developer machine where Docker is not
+available. It never touches a database other than --database, which it drops
+and recreates. Do not point it at anything but a disposable synthetic cluster.
+
+Example (Windows, portable PostgreSQL 17.12 already initialised and running):
+  python scripts/p00/validate_native.py --pg-bin C:/pg/bin --pgdata C:/pg/data \
+      --python C:/venv/Scripts/python.exe --evidence docs/evidence/p00
+"""
+import argparse
+import json
+import os
+import platform
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[2]
+BACKEND = ROOT / "backend"
+WEB = ROOT / "web"
+EXE = ".exe" if os.name == "nt" else ""
+
+
+class Harness:
+    def __init__(self, args):
+        self.a = args
+        self.out = Path(args.evidence).resolve()
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.logdir = self.out / "logs"
+        self.logdir.mkdir(exist_ok=True)
+        self.transcript = []
+        self.results = []
+        self.procs = {}
+        self.env = dict(os.environ, PGHOST="127.0.0.1", PGPORT=str(args.pg_port), PGDATABASE=args.database,
+                        PGUSER=args.pg_user, PGPASSWORD=args.pg_password, OPS_MODE="local-synthetic",
+                        PYTHONUNBUFFERED="1", NEXT_TELEMETRY_DISABLED="1",
+                        OPS_API_ORIGIN=f"http://127.0.0.1:{args.api_port}")
+        self.api = f"http://127.0.0.1:{args.api_port}"
+        self.web = f"http://127.0.0.1:{args.web_port}"
+
+    # ---------- utilities ----------
+    def log(self, line):
+        stamp = datetime.now(timezone.utc).strftime("%H:%M:%SZ")
+        text = f"[{stamp}] {line}"
+        print(text, flush=True)
+        self.transcript.append(text)
+
+    def record(self, check, name, ok, detail=""):
+        status = "PASS" if ok else "FAIL"
+        self.results.append({"check": check, "name": name, "status": status, "detail": detail})
+        self.log(f"{status}: {check} {name}" + (f" | {detail}" if detail != "" else ""))
+
+    def run(self, cmd, cwd=None, check=True, quiet=False):
+        shown = " ".join(str(c) for c in cmd)
+        self.log(f"$ {shown}")
+        proc = subprocess.run([str(c) for c in cmd], cwd=cwd, env=self.env, capture_output=True, text=True)
+        output = (proc.stdout + proc.stderr).strip()
+        if output and not quiet:
+            for line in output.splitlines()[-25:]:
+                self.transcript.append("    " + line)
+        if check and proc.returncode != 0:
+            raise RuntimeError(f"command failed ({proc.returncode}): {shown}\n{output}")
+        return proc.returncode, output
+
+    def pg(self, tool):
+        return Path(self.a.pg_bin) / f"{tool}{EXE}"
+
+    def sql(self, statement, database=None):
+        _, out = self.run([self.pg("psql"), "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1",
+                           "-p", self.a.pg_port, "-U", self.a.pg_user, "-d", database or self.a.database,
+                           "-c", statement], quiet=True)
+        return out.strip()
+
+    def http(self, path, base=None):
+        url = (base or self.api) + path
+        try:
+            with urlopen(url, timeout=10) as response:
+                return response.status, response.read().decode(), response.headers
+        except HTTPError as error:
+            return error.code, error.read().decode(), error.headers
+        except URLError as error:
+            return 0, str(error), {}
+
+    def wait_http(self, url, timeout=60):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                with urlopen(url, timeout=3):
+                    return True
+            except HTTPError:
+                return True
+            except (URLError, OSError):
+                time.sleep(0.5)
+        raise RuntimeError(f"timeout waiting for {url}")
+
+    def port_free(self, port):
+        with socket.socket() as s:
+            return s.connect_ex(("127.0.0.1", port)) != 0
+
+    def start(self, name, cmd, cwd):
+        handle = open(self.logdir / f"{name}.log", "a", encoding="utf-8")
+        handle.write(f"\n=== start {datetime.now(timezone.utc).isoformat()} ===\n")
+        handle.flush()
+        self.log(f"start {name}: {' '.join(str(c) for c in cmd)}")
+        self.procs[name] = (subprocess.Popen([str(c) for c in cmd], cwd=cwd, env=self.env, stdout=handle,
+                                             stderr=subprocess.STDOUT), handle)
+
+    def stop(self, name):
+        proc, handle = self.procs.pop(name, (None, None))
+        if proc is None:
+            return
+        self.log(f"stop {name}")
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            proc.terminate()
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        handle.close()
+
+    def start_services(self, worker=True):
+        py = self.a.python
+        self.start("api", [py, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", self.a.api_port,
+                           "--no-access-log"], BACKEND)
+        if worker:
+            self.start("worker", [py, "-m", "app.worker"], BACKEND)
+        self.start("web", [self.a.node, WEB / "node_modules" / "next" / "dist" / "bin" / "next", "start",
+                           "--hostname", "127.0.0.1", "--port", self.a.web_port], WEB)
+        self.wait_http(self.api + "/health/live")
+        self.wait_http(self.web + "/")
+
+    def stop_services(self):
+        for name in ("web", "worker", "api"):
+            self.stop(name)
+
+    def pg_ctl(self, action):
+        cmd = [self.pg("pg_ctl"), "-D", self.a.pgdata, "-w"]
+        if action == "start":
+            cmd += ["-l", str(self.logdir / "postgres.log"), "-o",
+                    f"-p {self.a.pg_port} -c listen_addresses=127.0.0.1", "start"]
+        else:
+            cmd += ["-m", "fast", "stop"]
+        # The postmaster inherits stdio handles on Windows; never attach a pipe or
+        # the call blocks for the server's lifetime. Send output to a log file.
+        self.log(f"$ pg_ctl {action}")
+        with open(self.logdir / "pg_ctl.log", "a", encoding="utf-8") as handle:
+            rc = subprocess.run([str(c) for c in cmd], env=self.env, stdin=subprocess.DEVNULL, stdout=handle,
+                                stderr=subprocess.STDOUT).returncode
+        if rc != 0:
+            raise RuntimeError(f"pg_ctl {action} failed ({rc})")
+        self.log(f"   pg_ctl {action}: ok")
+
+    def summary(self):
+        status, body, _ = self.http("/api/v1/foundation/summary")
+        return status, (json.loads(body) if status == 200 else body)
+
+    def ui(self, mode, label):
+        if not self.a.browser:
+            self.record("P00-U01" if mode == "data" else "P00-N01", f"browser check [{label}]", False,
+                        "NOT_RUN: no --browser supplied")
+            return
+        env = dict(self.env, BROWSER_PATH=self.a.browser)
+        if self.a.playwright_core:
+            env["PLAYWRIGHT_CORE"] = self.a.playwright_core
+        cmd = [self.a.node, ROOT / "scripts" / "p00" / "ui_check.cjs", mode, self.web, self.api,
+               self.out / "screenshots", label]
+        self.log(f"$ node scripts/p00/ui_check.cjs {mode} {self.web} {self.api} <evidence>/screenshots {label}")
+        proc = subprocess.run([str(c) for c in cmd], env=env, capture_output=True, text=True)
+        for line in (proc.stdout + proc.stderr).strip().splitlines():
+            self.transcript.append("    " + line)
+            print("    " + line)
+        check = {"data": "P00-U01", "unavailable": "P00-N01", "empty": "P00-N01"}[mode]
+        self.record(check, f"browser check [{label}] desktop 1280px + narrow 360px", proc.returncode == 0,
+                    f"see screenshots/{label}.json")
+
+    # ---------- scenario ----------
+    def environment(self):
+        self.log("== Environment")
+        _, commit = self.run(["git", "rev-parse", "HEAD"], cwd=ROOT)
+        _, status = self.run(["git", "status", "--porcelain"], cwd=ROOT)
+        _, pyver = self.run([self.a.python, "--version"])
+        _, pgver = self.run([self.pg("postgres"), "--version"])
+        _, nodever = self.run([self.a.node, "--version"])
+        nextver = json.loads((WEB / "node_modules" / "next" / "package.json").read_text())["version"]
+        self.envinfo = {"commit": commit, "worktree_clean": status == "", "os": platform.platform(),
+                        "python": pyver, "postgres": pgver, "node": nodever, "next": nextver,
+                        "browser": self.a.browser or "none", "docker": shutil.which("docker") or "unavailable",
+                        "database": self.a.database, "ports": {"pg": self.a.pg_port, "api": self.a.api_port,
+                                                               "web": self.a.web_port}}
+        for key, value in self.envinfo.items():
+            self.log(f"   {key}: {value}")
+        # Source manifest check (baseline files must be byte-identical).
+        bad = []
+        import hashlib
+        for line in (ROOT / "SOURCE_MANIFEST.sha256").read_text().splitlines():
+            digest, name = line.split(None, 1)
+            if hashlib.sha256((ROOT / name.strip()).read_bytes()).hexdigest() != digest:
+                bad.append(name)
+        self.record("P00-BASE", "SOURCE_MANIFEST.sha256 verifies (30 baseline files unchanged)", not bad,
+                    "all OK" if not bad else f"mismatch: {bad}")
+        guarded = subprocess.run([self.a.python, "-c", "import app.main"], cwd=BACKEND,
+                                 env=dict(self.env, OPS_MODE="production"), capture_output=True, text=True)
+        self.record("P00-BASE", "runtime refuses any OPS_MODE other than local-synthetic",
+                    guarded.returncode != 0 and "P00 supports only local-synthetic mode" in guarded.stderr,
+                    f"rc={guarded.returncode}")
+
+    def fresh_database(self):
+        self.log("== Fresh database")
+        for port in (int(self.a.api_port), int(self.a.web_port)):
+            if not self.port_free(port):
+                raise RuntimeError(f"port {port} already in use")
+        self.sql(f"DROP DATABASE IF EXISTS {self.a.database} WITH (FORCE)", database="postgres")
+        self.sql(f"CREATE DATABASE {self.a.database}", database="postgres")
+        self.log(f"   created empty database {self.a.database}")
+
+    def uninitialised(self):
+        self.log("== P00-N01a: services against an uninitialised (unmigrated) database")
+        self.start_services(worker=False)
+        status, body, headers = self.http("/health/live")
+        self.record("P00-N01", "liveness independent of database (200 alive)", status == 200 and
+                    json.loads(body) == {"status": "alive"}, f"{status} {body}")
+        status, body, _ = self.http("/health/ready")
+        self.record("P00-N01", "readiness on unmigrated DB returns 503", status == 503, f"{status} {body}")
+        status, body = self.summary()
+        self.record("P00-N01", "summary on unmigrated DB returns 503 DATABASE_UNAVAILABLE", status == 503,
+                    f"{status} {body}")
+        status, page, _ = self.http("/", base=self.web)
+        self.record("P00-N01", "SSR workspace shows API-unavailable state (unmigrated)",
+                    status == 200 and "baseline API is unavailable" in page, f"HTTP {status}")
+        self.ui("unavailable", "n01-unmigrated")
+        rc, out = self.run([self.a.python, "-m", "app.worker", "--once"], cwd=BACKEND, check=False)
+        self.record("P00-N01", "worker --once on unmigrated DB exits non-zero without crash",
+                    rc == 1 and "worker_database_unavailable" in out, f"rc={rc}")
+        self.stop_services()
+
+    def migrate_and_seed(self):
+        self.log("== P00-F01: migrate twice, seed twice")
+        self.run([self.a.python, "-m", "alembic", "upgrade", "head"], cwd=BACKEND)
+        self.run([self.a.python, "-m", "alembic", "upgrade", "head"], cwd=BACKEND)
+        _, current = self.run([self.a.python, "-m", "alembic", "current"], cwd=BACKEND)
+        versions = self.sql("SELECT string_agg(version_num, ',') || '|' || count(*) FROM alembic_version")
+        self.record("P00-F01", "migration applied twice -> exactly one revision 0001_p00",
+                    versions == "0001_p00|1" and "0001_p00 (head)" in current, versions)
+        # Empty (migrated, unseeded) collection must be distinguishable from API-unavailable.
+        self.start_services(worker=False)
+        status, data = self.summary()
+        self.record("P00-N01", "migrated but unseeded -> 200 with empty offerings (not 503)",
+                    status == 200 and data["offerings"] == [], f"{status} {data}")
+        status, page, _ = self.http("/", base=self.web)
+        self.record("P00-N01", "SSR shows empty-collection state distinct from unavailable",
+                    "No synthetic offerings are loaded" in page and "baseline API is unavailable" not in page,
+                    f"HTTP {status}")
+        self.ui("empty", "n01-empty-seeded-collection")
+        self.stop_services()
+        self.run([self.a.python, "-m", "app.seed"], cwd=BACKEND)
+        self.run([self.a.python, "-m", "app.seed"], cwd=BACKEND)
+        counts = self.sql("SELECT (SELECT count(*) FROM p00_offering) || '/' || (SELECT count(*) FROM p00_work_item)"
+                          " || '/' || (SELECT count(*) FROM p00_work_item WHERE state='open') || '/' ||"
+                          " (SELECT count(*) FROM p00_job)")
+        self.record("P00-F01", "seed applied twice -> 2 offerings / 4 records / 3 open / 1 job (SQL)",
+                    counts == "2/4/3/1", counts)
+
+    def probe(self):
+        self.log("== P00-I01: worker probe twice")
+        self.run([self.a.python, "-m", "app.worker", "--once"], cwd=BACKEND)
+        first = self.sql("SELECT status || '|' || completed_at FROM p00_job WHERE id='p00-probe'")
+        hb1 = self.sql("SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'")
+        time.sleep(1.2)
+        self.run([self.a.python, "-m", "app.worker", "--once"], cwd=BACKEND)
+        second = self.sql("SELECT status || '|' || completed_at FROM p00_job WHERE id='p00-probe'")
+        hb2 = self.sql("SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'")
+        jobs = self.sql("SELECT string_agg(id || ':' || status, ',') FROM p00_job")
+        self.record("P00-I01", "probe run twice -> single succeeded job, completed_at unchanged",
+                    first == second and first.startswith("succeeded|") and jobs == "p00-probe:succeeded",
+                    f"first={first} second={second} jobs={jobs}")
+        self.record("P00-I01", "heartbeat advances between ticks", hb2 > hb1, f"{hb1} -> {hb2}")
+        self.probe_completed_at = first
+        # Concurrent claim: two workers racing must not double-complete (FOR UPDATE SKIP LOCKED).
+        self.sql("INSERT INTO p00_job(id, kind, status) VALUES ('p00-race','probe','queued')")
+        procs = [subprocess.Popen([self.a.python, "-m", "app.worker", "--once"], cwd=BACKEND, env=self.env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(4)]
+        outputs = [p.communicate(timeout=60)[0] for p in procs]
+        claims = sum(o.count('"job_id": "p00-race"') for o in outputs)
+        state = self.sql("SELECT status FROM p00_job WHERE id='p00-race'")
+        self.record("P00-I01", "4 concurrent workers -> extra probe claimed exactly once",
+                    claims == 1 and state == "succeeded", f"claims={claims} state={state}")
+        self.sql("DELETE FROM p00_job WHERE id='p00-race'")
+
+    def running_stack(self, tag):
+        self.log(f"== Running stack ({tag})")
+        self.start_services(worker=True)
+        hb_a = self.sql("SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'")
+        time.sleep(6.5)
+        hb_b = self.sql("SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'")
+        self.record("P00-I01", f"continuous worker heartbeat advances (~5 s cadence) [{tag}]", hb_b > hb_a,
+                    f"{hb_a} -> {hb_b}")
+        status, body, headers = self.http("/health/ready")
+        self.record("P00-F01", f"readiness 200 ready/0001_p00 [{tag}]",
+                    status == 200 and json.loads(body) == {"status": "ready", "schema_revision": "0001_p00"}, body)
+        status, data = self.summary()
+        self.envinfo.setdefault("summaries", {})[tag] = data
+        ok = (status == 200 and len(data["offerings"]) == 2 and sum(o["total"] for o in data["offerings"]) == 4
+              and sum(o["open"] for o in data["offerings"]) == 3 and data["jobs"] == {"succeeded": 1}
+              and data["worker"]["state"] == "active" and data["mode"] == "local-synthetic")
+        self.record("P00-F01", f"API summary: 2 offerings, 4 records, 3 open, 1 succeeded probe, worker active [{tag}]",
+                    ok, json.dumps(data))
+        status, _, headers = self.http("/api/v1/foundation/summary")
+        corr = headers.get("X-Correlation-ID")  # HTTPMessage lookup is case-insensitive
+        time.sleep(0.5)
+        api_log = (self.logdir / "api.log").read_text(encoding="utf-8", errors="replace")
+        self.record("P00-BASE", f"correlation ID returned and logged with route/status [{tag}]",
+                    bool(corr) and corr in api_log and headers.get("Cache-Control") == "no-store",
+                    f"X-Correlation-ID={corr}")
+        if tag == "initial":
+            self.correlation_id = corr
+        status, _, _ = self.http("/api/v1/unknown")
+        self.record("P00-BASE", f"unknown API route returns 404 [{tag}]", status == 404, status)
+        # Baseline regression suite + smoke supplied with v0.2.0.
+        rc, out = self.run([self.a.python, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=BACKEND,
+                           check=False)
+        self.record("P00-BASE", f"baseline unittest suite (2 tests) [{tag}]", rc == 0 and "OK" in out,
+                    out.splitlines()[-1] if out else rc)
+        rc, out = self.run([self.a.python, ROOT / "scripts" / "smoke.py", "--api", self.api, "--web", self.web],
+                           check=False)
+        self.record("P00-BASE", f"baseline scripts/smoke.py [{tag}]", rc == 0, out.splitlines()[-1] if out else rc)
+        self.ui("data", f"u01-{tag}")
+        listeners = self.listeners()
+        self.record("P00-BASE", f"listeners bound to loopback only [{tag}]",
+                    all(l.startswith("127.0.0.1:") for l in listeners) and len(listeners) >= 3, listeners)
+
+    def listeners(self):
+        ports = {str(self.a.pg_port), str(self.a.api_port), str(self.a.web_port)}
+        if os.name != "nt":
+            return ["UNKNOWN"]
+        out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True).stdout
+        found = set()
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 4 and parts[3] == "LISTENING" and parts[1].rsplit(":", 1)[-1] in ports:
+                found.add(parts[1])
+        return sorted(found)
+
+    def stale_worker(self):
+        self.log("== P00-I01b: worker stopped -> heartbeat ages -> reported stale, not active")
+        self.stop("worker")
+        self.sql("UPDATE p00_worker_heartbeat SET last_seen = now() - interval '45 seconds' WHERE worker_key='main'")
+        status, data = self.summary()
+        self.record("P00-I01", "heartbeat older than 30 s reported as worker 'stale'",
+                    status == 200 and data["worker"]["state"] == "stale", f"{status} {data.get('worker')}")
+        status, page, _ = self.http("/", base=self.web)
+        self.record("P00-I01", "SSR workspace shows stale worker state from API", "<dd>stale</dd>" in page,
+                    f"HTTP {status}")
+        self.start("worker", [self.a.python, "-m", "app.worker"], BACKEND)
+        time.sleep(4)
+        status, data = self.summary()
+        self.record("P00-I01", "worker restart returns state to 'active'; probe still single/succeeded",
+                    data["worker"]["state"] == "active" and data["jobs"] == {"succeeded": 1}, f"{data.get('worker')}")
+
+    def outage(self):
+        self.log("== P00-N01b: PostgreSQL stopped while API and web are running")
+        self.pg_ctl("stop")
+        status, body, _ = self.http("/health/live")
+        self.record("P00-N01", "liveness still 200 during DB outage", status == 200, body)
+        status, body, _ = self.http("/health/ready")
+        self.record("P00-N01", "readiness 503 during DB outage", status == 503, f"{status} {body}")
+        status, body = self.summary()
+        self.record("P00-N01", "summary 503 DATABASE_UNAVAILABLE during outage (no stale data served)",
+                    status == 503 and "DATABASE_UNAVAILABLE" in str(body), f"{status} {body}")
+        status, page, _ = self.http("/", base=self.web)
+        self.record("P00-N01", "SSR workspace shows API-unavailable during outage",
+                    status == 200 and "baseline API is unavailable" in page, f"HTTP {status}")
+        self.ui("unavailable", "n01-db-outage")
+        self.stop_services()
+
+    def restart(self):
+        self.log("== P00-R01: restart against the same database")
+        self.pg_ctl("start")
+        # Compose 'migrate' service equivalent runs on every start.
+        self.run([self.a.python, "-m", "alembic", "upgrade", "head"], cwd=BACKEND)
+        self.run([self.a.python, "-m", "app.seed"], cwd=BACKEND)
+        counts = self.sql("SELECT (SELECT count(*) FROM p00_offering) || '/' || (SELECT count(*) FROM p00_work_item)"
+                          " || '/' || (SELECT count(*) FROM p00_work_item WHERE state='open') || '/' ||"
+                          " (SELECT count(*) FROM p00_job)")
+        after = self.sql("SELECT status || '|' || completed_at FROM p00_job WHERE id='p00-probe'")
+        self.record("P00-R01", "restart + re-migrate + re-seed -> still 2/4/3/1, no duplicates",
+                    counts == "2/4/3/1", counts)
+        self.record("P00-R01", "completed probe not regressed (status and completed_at unchanged)",
+                    after == self.probe_completed_at, f"before={self.probe_completed_at} after={after}")
+        self.running_stack("after-restart")
+        self.stop_services()
+
+    def newer_revision(self):
+        self.log("== P00-V01: database marked newer than the baseline migration")
+        self.sql("UPDATE alembic_version SET version_num='0002_future_unknown'")
+        self.start("api", [self.a.python, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port",
+                           self.a.api_port, "--no-access-log"], BACKEND)
+        self.wait_http(self.api + "/health/live")
+        status, body, _ = self.http("/health/ready")
+        self.record("P00-V01", "readiness rejects newer/unknown revision with 503", status == 503, f"{status} {body}")
+        rc, out = self.run([self.a.python, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, check=False)
+        self.record("P00-V01", "alembic upgrade refuses unknown newer revision (non-zero, no schema change)",
+                    rc != 0 and "0002_future_unknown" in out, f"rc={rc}: {out.splitlines()[-1] if out else ''}")
+        self.stop("api")
+        self.sql("UPDATE alembic_version SET version_num='0001_p00'")
+        rc, _ = self.run([self.a.python, "-m", "alembic", "current"], cwd=BACKEND, check=False)
+        self.log("   restored revision 0001_p00 for evidence database")
+
+    def finish(self, error=None):
+        self.stop_services()
+        passed = sum(r["status"] == "PASS" for r in self.results)
+        failed = sum(r["status"] == "FAIL" for r in self.results)
+        self.log(f"== RESULT: {passed} PASS, {failed} FAIL" + (f", ABORTED: {error}" if error else ""))
+        (self.out / "p00-native-transcript.txt").write_text("\n".join(self.transcript) + "\n", encoding="utf-8")
+        (self.out / "p00-results.json").write_text(json.dumps(
+            {"environment": self.envinfo, "correlation_id": getattr(self, "correlation_id", None),
+             "results": self.results, "aborted": str(error) if error else None}, indent=2), encoding="utf-8")
+        return 0 if failed == 0 and not error else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--pg-bin", required=True)
+    parser.add_argument("--pgdata", required=True)
+    parser.add_argument("--pg-port", default="55432")
+    parser.add_argument("--pg-user", default="ops")
+    parser.add_argument("--pg-password", default="local-demo-only")
+    parser.add_argument("--database", default="p00_validation")
+    parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--node", default=shutil.which("node") or "node")
+    parser.add_argument("--api-port", default="8000")
+    parser.add_argument("--web-port", default="3000")
+    parser.add_argument("--browser", default="")
+    parser.add_argument("--playwright-core", default="")
+    parser.add_argument("--evidence", default=str(ROOT / "docs" / "evidence" / "p00"))
+    args = parser.parse_args()
+    h = Harness(args)
+    error = None
+    try:
+        h.environment()
+        h.fresh_database()
+        h.uninitialised()
+        h.migrate_and_seed()
+        h.probe()
+        h.running_stack("initial")
+        h.stale_worker()
+        h.outage()
+        h.restart()
+        h.newer_revision()
+    except Exception as exc:  # recorded, never hidden
+        error = exc
+        h.log(f"ERROR: {exc}")
+    return h.finish(error)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+</file>
+
+<file path="scripts/smoke.py">
+"""Check running local-synthetic API and web services."""
+import argparse
+import json
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from uuid import UUID
+
+
+def read(url):
+    with urlopen(url, timeout=8) as response:
+        return response.read(), response.headers
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api", default="http://127.0.0.1:8000")
+    parser.add_argument("--web", default="http://127.0.0.1:3000")
+    args = parser.parse_args()
+    raw, headers = read(args.api + "/health/live")
+    UUID(headers["X-Correlation-ID"])
+    assert json.loads(raw) == {"status": "alive"}
+    raw, _ = read(args.api + "/health/ready")
+    assert json.loads(raw) == {"status": "ready", "schema_revision": "0001_p00"}
+    raw, _ = read(args.api + "/api/v1/foundation/summary")
+    data = json.loads(raw)
+    assert sum(row["total"] for row in data["offerings"]) == 4
+    assert sum(row["open"] for row in data["offerings"]) == 3
+    assert len(data["offerings"]) == 2
+    assert data["worker"]["state"] == "active"
+    assert data["jobs"] == {"succeeded": 1}
+    page, _ = read(args.web + "/")
+    for phrase in (b"Operations workspace", b"Developer Platforms", b"Identity Access", b"Completed probes"):
+        assert phrase in page, phrase
+    try:
+        read(args.api + "/api/v1/unknown")
+    except HTTPError as error:
+        assert error.code == 404
+    else:
+        raise AssertionError("Unknown URL did not return 404")
+    print("PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="web/app/layout.tsx">
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import "./styles.css";
+
+export const metadata: Metadata = { title: "Operations Intelligence", description: "Local synthetic foundation" };
+
+export default function Layout({ children }: { children: ReactNode }) {
+  return <html lang="en"><body><header><strong>Operations Intelligence</strong><span>Local synthetic foundation</span></header>{children}</body></html>;
+}
+</file>
+
+<file path="web/app/page.tsx">
+export const dynamic = "force-dynamic";
+
+type Summary = {
+  offerings: { name: string; total: number; open: number }[];
+  worker: { state: "waiting" | "active" | "stale"; last_seen: string | null };
+  jobs: Record<string, number>;
+};
+
+async function loadSummary(): Promise<Summary | null> {
+  try {
+    const origin = process.env.OPS_API_ORIGIN ?? "http://127.0.0.1:8000";
+    const response = await fetch(new URL("/api/v1/foundation/summary", origin), {
+      cache: "no-store", signal: AbortSignal.timeout(3500)
+    });
+    return response.ok ? await response.json() as Summary : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function Page() {
+  const summary = await loadSummary();
+  return <main>
+    <h1>Operations workspace</h1>
+    {summary ? <>
+      <section aria-labelledby="runtime"><h2 id="runtime">Runtime status</h2>
+        <dl><dt>Worker</dt><dd>{summary.worker.state}</dd>
+          <dt>Completed probes</dt><dd>{summary.jobs.succeeded ?? 0}</dd></dl>
+      </section>
+      <section aria-labelledby="offering"><h2 id="offering">Sample offering workload</h2>
+        {summary.offerings.length > 0 ? <table><caption>Synthetic incidents and cases</caption>
+          <thead><tr><th scope="col">Offering</th><th scope="col">Open</th><th scope="col">Total</th></tr></thead>
+          <tbody>{summary.offerings.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td>{row.open}</td><td>{row.total}</td></tr>)}</tbody>
+        </table> : <p>No synthetic offerings are loaded.</p>}
+      </section>
+    </> : <p role="status">The baseline API is unavailable. Check the service health and refresh.</p>}
+  </main>;
+}
+</file>
+
+<file path="web/app/styles.css">
+:root { color-scheme: light; --ink: #172a40; --nav: #142e49; --surface: #fff; --line: #dbe4ee; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f6fa; color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+header { color: white; background: var(--nav); padding: 1rem max(1rem, calc((100% - 62rem)/2)); display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; }
+main { max-width: 64rem; margin: auto; padding: 1rem; }
+section { background: var(--surface); border: 1px solid var(--line); padding: 1rem; border-radius: .75rem; margin-block: 1rem; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+caption { text-align: left; }
+th, td { padding: .5rem; border-bottom: 1px solid var(--line); }
+dt { font-weight: 600; }
+dd { margin: 0 0 .5rem; }
+</file>
+
+<file path="web/.dockerignore">
+node_modules/
+.next/
+.env*
+*.tsbuildinfo
+</file>
+
+<file path="web/Dockerfile">
+FROM node:24-bookworm-slim AS build
+WORKDIR /srv/web
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build && npm prune --omit=dev
+
+FROM node:24-bookworm-slim
+WORKDIR /srv/web
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+COPY --from=build --chown=node:node /srv/web/ ./
+USER node
+CMD ["npm", "run", "start", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+</file>
+
+<file path="web/next-env.d.ts">
+/// <reference types="next" />
+/// <reference types="next/image-types/global" />
+import "./.next/types/routes.d.ts";
+import "./.next/types/root-params.d.ts";
+
+// NOTE: This file should not be edited
+// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.
+</file>
+
+<file path="web/package.json">
+{
+  "name": "operations-intelligence-p00",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "typescript": "5.8.3"
+  }
+}
+</file>
+
+<file path="web/tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowJs": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "incremental": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
+</file>
+
+<file path=".env.example">
+POSTGRES_DB=ops
+POSTGRES_USER=ops
+POSTGRES_PASSWORD=local-demo-only
+OPS_MODE=local-synthetic
+</file>
+
+<file path=".gitattributes">
+# Keep every file byte-identical to what was committed so SOURCE_MANIFEST.sha256
+# verifies on any OS (Windows core.autocrlf=true would otherwise rewrite LF).
+* -text
+</file>
+
+<file path=".gitignore">
+.env
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.next/
+playwright-report/
+test-results/
+*.tsbuildinfo
+</file>
+
+<file path="compose.yaml">
+name: project15-operations-intelligence
+x-backend: &backend
+  build: ./backend
+  environment:
+    PGHOST: db
+    PGPORT: "5432"
+    PGDATABASE: ${POSTGRES_DB:-ops}
+    PGUSER: ${POSTGRES_USER:-ops}
+    PGPASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
+    OPS_MODE: ${OPS_MODE:-local-synthetic}
+services:
+  db:
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ops}
+      POSTGRES_USER: ${POSTGRES_USER:-ops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *backend
+    command: [sh, -ec, 'alembic upgrade head && python -m app.seed']
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *backend
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000', --no-access-log]
+    ports: ['127.0.0.1:8000:8000']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD-SHELL, "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)\""]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  worker:
+    <<: *backend
+    command: [python, -m, app.worker]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: on-failure
+  web:
+    build: ./web
+    environment:
+      OPS_API_ORIGIN: http://api:8000
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  db-data:
+</file>
+
+<file path="SOURCE_MANIFEST.sha256">
+b2044b55c7424d46af07d0ffff3851f275901c09b251798c383043b12aa20a72  .env.example
+58fad4ce9172852d40c0dcd63425595702c3a9e0cd09e8c6b298e17358f03678  .gitignore
+efc758eb05a17861ec5a24071e6f7fb1a60ddc51feaf8c1f39f46d247dcfc2f6  README.md
+66fe17d2d115cde3f15db07b66a90796cf105137d645e15804a3103bea976944  backend/.dockerignore
+c26b57b3972c41c8368dfdd39a092964decb51b6b96e17ae9f792fae16bfaa51  backend/Dockerfile
+024bf3fe092ea4f8e6bb6309cba89e67b53bada366dee6859339297f090fdda1  backend/alembic.ini
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  backend/app/__init__.py
+548e16c0146951f2f7adb68179df39289f601bbcb494ae4a2ea67bd0ec6b4219  backend/app/db.py
+a0228b41d03a540ef3a816113777d82e302e03e83ad4faa712453c273b612dec  backend/app/main.py
+10813e142b5cbf6bbecec12cd8bbf8f372d27ed1eaaad43191abfaa56f136397  backend/app/seed.py
+b862d1016c6e297915a4c565d67dd6d30be2d1a7971419893bd8704cb9d89575  backend/app/worker.py
+a7c94f29530070d50b16cf668123f6b96e794599ec6876a2d89d4e42d845d7ed  backend/migrations/env.py
+3a71cd0bea3c7d83c9dfb85a325ceb2cac12324a47483881b48d0a060060f8ca  backend/migrations/script.py.mako
+6c42d4d0f79c757ecf43c5974f44787090f5090b84fba3a34f9435ab18600403  backend/migrations/versions/0001_p00.py
+cbdd1beb694bb11ece6e944572615571c3db88f60794676ce635e64c93f520f3  backend/requirements.lock.txt
+08e30e65a51575d3fa22a070b36361f36c771472cee0eb8687d21d3ccf30cd2b  backend/requirements.txt
+69e87ea4917536474672ac0e76529a47dbec33f89342326fc448c32e54003988  backend/tests/test_foundation.py
+ea40a8874dc1d432bba32fb80e8200992a68afcb092352a061135fa339c67c52  compose.yaml
+beba563e271ec530a49ba1313fa8784cc002441090fd9376fd88cddb4a03d9cd  docs/BASELINE_VERIFICATION.md
+ce12bd6be4aab72e31bff546518f2c23419cb6a4a4a4b969c1d8d0522110cfea  docs/evidence/native-smoke.txt
+2ade0c8ed1ee6c4d89f895b932617df08d259944e1fd0ebf738e149e86d8b025  scripts/smoke.py
+b390dd937fdeaae63a595f3f44b39c684b1539bd303804457efdc87cade0c232  web/.dockerignore
+4bba002734998bc9f784369bd22905f975c5074a14d622c27f4a4a060eb9964c  web/Dockerfile
+e656489d352a4a1f7ac7c2521ccd1cb2b279cbba2fad1926ef1b0764de3a2802  web/app/layout.tsx
+e53554a3a7106176ef87bbfe117e57506a8688c64a9fe396fb5d976579b38fd8  web/app/page.tsx
+6813d85d54912d72d37db2e142e1582257246dd86ab5b87c370af427f128db1b  web/app/styles.css
+1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b  web/next-env.d.ts
+ccfb8808a13dad3c873b39308a0fc2535346e0dce1c83603d64a07abee7339c7  web/package-lock.json
+063f78be860ed00468e741d449dacd2f299abc06cfa8e9651f793b0e498137a1  web/package.json
+579061481696ab1f74218dc4e8c03e972c37724e941b9ad65e989d0c4474423e  web/tsconfig.json
+</file>
+
+<file path="README.md">
+# Project 15 Operations Intelligence · P00 baseline v0.2.0
+
+Next.js and TypeScript frontend, FastAPI API, PostgreSQL, SQLAlchemy and Alembic migrations, and a separate durable synthetic worker. This foundation is for local synthetic rehearsal. The PostgreSQL service has no exposed host port. API and Web bind to loopback in Compose. Do not use workplace tickets, live provider credentials or the demo database password outside this runtime.
+
+## Run from the extracted archive
+
+```sh
+sha256sum -c SOURCE_MANIFEST.sha256
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps -a
+python3 scripts/smoke.py
+docker compose exec api python -m unittest discover -s tests -v
+```
+
+Open http://127.0.0.1:3000. The workspace fetches from FastAPI server-side. PostgreSQL has two example offerings and four synthetic work items; three are open. The database-backed probe completes exactly once and the worker heartbeat updates every five seconds. Migration and seed are completed by the migrate service before API and worker start. The HTTP health endpoints are http://127.0.0.1:8000/health/live and http://127.0.0.1:8000/health/ready.
+
+Run the unittest command only on the local synthetic database. For a stop that preserves the local database, use docker compose down without deleting volumes. To rehearse a fresh start safely, use a distinct Compose project name and ensure host ports are available. Docker CLI and an engine are required for this path.
+
+## Native development option
+
+Use a dedicated PostgreSQL 17 database. Set PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD and OPS_MODE=local-synthetic explicitly. In backend create a Python 3.12 virtual environment, install requirements.lock.txt, run alembic upgrade head and python -m app.seed. Run python -m app.worker and uvicorn app.main:app on separate terminals. In web use Node 24, npm ci, npm run typecheck, npm run build and npm run start. Set OPS_API_ORIGIN to the local API URL for the server-side frontend.
+
+## Handoff
+
+The v2.0.0 documentation is the phase implementation authority after lead approval. P01 introduces organization and identity; P04 owns the agent; P09 owns read-only integration. P00 has no production deployment, live ticket upload or provider. See docs/BASELINE_VERIFICATION.md for the actual verification record and Set 04 for the acceptance evidence Arya must attach from the assigned repository.
+</file>
+
+</files>

@@ -1,0 +1,10 @@
+2026-12-16 12:26:38.959 IST [11172] LOG:  starting PostgreSQL 17.12 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+2026-12-16 12:26:38.959 IST [11172] LOG:  listening on IPv4 address "127.0.0.1", port 55432
+2026-12-16 12:26:39.012 IST [19524] LOG:  database system was shut down at 2026-12-16 12:26:18 IST
+2026-12-16 12:26:39.037 IST [11172] LOG:  database system is ready to accept connections
+2026-12-16 12:26:54.848 IST [9632] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-12-16 12:26:55.082 IST [27932] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	
+2026-12-16 12:26:57.303 IST [32340] LOG:  could not receive data from client: An existing connection was forcibly closed by the remote host.
+	

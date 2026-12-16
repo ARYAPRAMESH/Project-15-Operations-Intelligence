@@ -1,0 +1,159 @@
+{
+  "mode": "empty",
+  "label": "n01-empty-seeded-collection",
+  "checks": [
+    {
+      "name": "desktop: HTTP 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "desktop: heading present",
+      "ok": true,
+      "detail": "Operations workspace"
+    },
+    {
+      "name": "desktop: no inactive business navigation",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "tableRight": 0
+      }
+    },
+    {
+      "name": "desktop: empty-collection message shown",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "desktop: not presented as API unavailable",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "desktop: keyboard Tab does not trap focus",
+      "ok": true,
+      "detail": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ]
+    },
+    {
+      "name": "narrow: HTTP 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "narrow: heading present",
+      "ok": true,
+      "detail": "Operations workspace"
+    },
+    {
+      "name": "narrow: no inactive business navigation",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "narrow: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 360,
+        "innerWidth": 360,
+        "tableRight": 0
+      }
+    },
+    {
+      "name": "narrow: empty-collection message shown",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "narrow: not presented as API unavailable",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "narrow: keyboard Tab does not trap focus",
+      "ok": true,
+      "detail": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ]
+    }
+  ],
+  "pass": true,
+  "desktop": {
+    "screenshot": "n01-empty-seeded-collection-desktop.png",
+    "dom": {
+      "h1": "Operations workspace",
+      "status": null,
+      "rows": [],
+      "dl": {
+        "Worker": "waiting",
+        "Completed probes": "0"
+      },
+      "caption": null,
+      "colHeaders": 0,
+      "rowHeaders": 0,
+      "navLinks": 0,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "tableRight": 0
+    },
+    "keyboard": {
+      "focusPath": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ],
+      "endKeyScrollY": 0
+    }
+  },
+  "narrow": {
+    "screenshot": "n01-empty-seeded-collection-narrow.png",
+    "dom": {
+      "h1": "Operations workspace",
+      "status": null,
+      "rows": [],
+      "dl": {
+        "Worker": "waiting",
+        "Completed probes": "0"
+      },
+      "caption": null,
+      "colHeaders": 0,
+      "rowHeaders": 0,
+      "navLinks": 0,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "tableRight": 0
+    },
+    "keyboard": {
+      "focusPath": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ],
+      "endKeyScrollY": 0
+    }
+  }
+}

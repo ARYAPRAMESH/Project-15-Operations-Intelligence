@@ -1,0 +1,257 @@
+[06:55:35Z] == Environment
+[06:55:35Z] $ git rev-parse HEAD
+    3d295e041f730b5fa0bfb2dd0d48ced0f87a1399
+[06:55:35Z] $ git status --porcelain
+[06:55:35Z] $ <RUNTIME>/venv/Scripts/python.exe --version
+    Python 3.12.10
+[06:55:35Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\postgres.exe --version
+    postgres (PostgreSQL) 17.12
+[06:55:35Z] $ <NODE> --version
+    v24.15.0
+[06:55:35Z]    commit: 3d295e041f730b5fa0bfb2dd0d48ced0f87a1399
+[06:55:35Z]    worktree_clean: True
+[06:55:35Z]    os: Windows-11-10.0.26300-SP0
+[06:55:35Z]    python: Python 3.12.10
+[06:55:35Z]    postgres: postgres (PostgreSQL) 17.12
+[06:55:35Z]    node: v24.15.0
+[06:55:35Z]    next: 16.4.6
+[06:55:35Z]    browser: <EDGE>
+[06:55:35Z]    docker: unavailable
+[06:55:35Z]    database: p00_validation
+[06:55:35Z]    ports: {'pg': '55432', 'api': '8000', 'web': '3000'}
+[06:55:35Z] PASS: P00-BASE SOURCE_MANIFEST.sha256 verifies (30 baseline files unchanged) | all OK
+[06:55:36Z] PASS: P00-BASE runtime refuses any OPS_MODE other than local-synthetic | rc=1
+[06:55:36Z] == Fresh database
+[06:55:40Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d postgres -c DROP DATABASE IF EXISTS p00_validation WITH (FORCE)
+[06:55:40Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d postgres -c CREATE DATABASE p00_validation
+[06:55:40Z]    created empty database p00_validation
+[06:55:40Z] == P00-N01a: services against an uninitialised (unmigrated) database
+[06:55:40Z] start api: <RUNTIME>/venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+[06:55:40Z] start web: <NODE> C:\Users\<USER>\p15-runtime\src\web\node_modules\next\dist\bin\next start --hostname 127.0.0.1 --port 3000
+[06:55:41Z] PASS: P00-N01 liveness independent of database (200 alive) | 200 {"status":"alive"}
+[06:55:41Z] PASS: P00-N01 readiness on unmigrated DB returns 503 | 503 {"status":"unavailable","code":"SCHEMA_OR_DATABASE_UNAVAILABLE"}
+[06:55:41Z] PASS: P00-N01 summary on unmigrated DB returns 503 DATABASE_UNAVAILABLE | 503 {"error":{"code":"DATABASE_UNAVAILABLE"}}
+[06:55:41Z] PASS: P00-N01 SSR workspace shows API-unavailable state (unmigrated) | HTTP 200
+[06:55:41Z] $ node scripts/p00/ui_check.cjs unavailable http://127.0.0.1:3000 http://127.0.0.1:8000 <evidence>/screenshots n01-unmigrated
+    PASS: [n01-unmigrated] desktop: HTTP 200
+    PASS: [n01-unmigrated] desktop: heading present
+    PASS: [n01-unmigrated] desktop: no inactive business navigation
+    PASS: [n01-unmigrated] desktop: no horizontal overflow
+    PASS: [n01-unmigrated] desktop: API-unavailable status shown
+    PASS: [n01-unmigrated] desktop: no table rendered
+    PASS: [n01-unmigrated] desktop: not presented as empty collection
+    PASS: [n01-unmigrated] desktop: keyboard Tab does not trap focus
+    PASS: [n01-unmigrated] narrow: HTTP 200
+    PASS: [n01-unmigrated] narrow: heading present
+    PASS: [n01-unmigrated] narrow: no inactive business navigation
+    PASS: [n01-unmigrated] narrow: no horizontal overflow
+    PASS: [n01-unmigrated] narrow: API-unavailable status shown
+    PASS: [n01-unmigrated] narrow: no table rendered
+    PASS: [n01-unmigrated] narrow: not presented as empty collection
+    PASS: [n01-unmigrated] narrow: keyboard Tab does not trap focus
+[06:55:46Z] PASS: P00-N01 browser check [n01-unmigrated] desktop 1280px + narrow 360px | see screenshots/n01-unmigrated.json
+[06:55:46Z] $ <RUNTIME>/venv/Scripts/python.exe -m app.worker --once
+    {"event": "worker_database_unavailable"}
+[06:55:46Z] PASS: P00-N01 worker --once on unmigrated DB exits non-zero without crash | rc=1
+[06:55:46Z] stop web
+[06:55:46Z] stop api
+[06:55:47Z] == P00-F01: migrate twice, seed twice
+[06:55:47Z] $ <RUNTIME>/venv/Scripts/python.exe -m alembic upgrade head
+[06:55:47Z] $ <RUNTIME>/venv/Scripts/python.exe -m alembic upgrade head
+[06:55:48Z] $ <RUNTIME>/venv/Scripts/python.exe -m alembic current
+    0001_p00 (head)
+[06:55:49Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT string_agg(version_num, ',') || '|' || count(*) FROM alembic_version
+[06:55:49Z] PASS: P00-F01 migration applied twice -> exactly one revision 0001_p00 | 0001_p00|1
+[06:55:49Z] start api: <RUNTIME>/venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+[06:55:49Z] start web: <NODE> C:\Users\<USER>\p15-runtime\src\web\node_modules\next\dist\bin\next start --hostname 127.0.0.1 --port 3000
+[06:55:50Z] PASS: P00-N01 migrated but unseeded -> 200 with empty offerings (not 503) | 200 {'mode': 'local-synthetic', 'offerings': [], 'worker': {'state': 'waiting', 'last_seen': None}, 'jobs': {}}
+[06:55:50Z] PASS: P00-N01 SSR shows empty-collection state distinct from unavailable | HTTP 200
+[06:55:50Z] $ node scripts/p00/ui_check.cjs empty http://127.0.0.1:3000 http://127.0.0.1:8000 <evidence>/screenshots n01-empty-seeded-collection
+    PASS: [n01-empty-seeded-collection] desktop: HTTP 200
+    PASS: [n01-empty-seeded-collection] desktop: heading present
+    PASS: [n01-empty-seeded-collection] desktop: no inactive business navigation
+    PASS: [n01-empty-seeded-collection] desktop: no horizontal overflow
+    PASS: [n01-empty-seeded-collection] desktop: empty-collection message shown
+    PASS: [n01-empty-seeded-collection] desktop: not presented as API unavailable
+    PASS: [n01-empty-seeded-collection] desktop: keyboard Tab does not trap focus
+    PASS: [n01-empty-seeded-collection] narrow: HTTP 200
+    PASS: [n01-empty-seeded-collection] narrow: heading present
+    PASS: [n01-empty-seeded-collection] narrow: no inactive business navigation
+    PASS: [n01-empty-seeded-collection] narrow: no horizontal overflow
+    PASS: [n01-empty-seeded-collection] narrow: empty-collection message shown
+    PASS: [n01-empty-seeded-collection] narrow: not presented as API unavailable
+    PASS: [n01-empty-seeded-collection] narrow: keyboard Tab does not trap focus
+[06:55:54Z] PASS: P00-N01 browser check [n01-empty-seeded-collection] desktop 1280px + narrow 360px | see screenshots/n01-empty-seeded-collection.json
+[06:55:54Z] stop web
+[06:55:54Z] stop api
+[06:55:55Z] $ <RUNTIME>/venv/Scripts/python.exe -m app.seed
+[06:55:55Z] $ <RUNTIME>/venv/Scripts/python.exe -m app.seed
+[06:55:56Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT (SELECT count(*) FROM p00_offering) || '/' || (SELECT count(*) FROM p00_work_item) || '/' || (SELECT count(*) FROM p00_work_item WHERE state='open') || '/' || (SELECT count(*) FROM p00_job)
+[06:55:56Z] PASS: P00-F01 seed applied twice -> 2 offerings / 4 records / 3 open / 1 job (SQL) | 2/4/3/1
+[06:55:56Z] == P00-I01: worker probe twice
+[06:55:56Z] $ <RUNTIME>/venv/Scripts/python.exe -m app.worker --once
+    {"event": "probe_completed", "job_id": "p00-probe"}
+[06:55:56Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT status || '|' || completed_at FROM p00_job WHERE id='p00-probe'
+[06:55:57Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'
+[06:55:58Z] $ <RUNTIME>/venv/Scripts/python.exe -m app.worker --once
+[06:55:58Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT status || '|' || completed_at FROM p00_job WHERE id='p00-probe'
+[06:55:59Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'
+[06:55:59Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT string_agg(id || ':' || status, ',') FROM p00_job
+[06:55:59Z] PASS: P00-I01 probe run twice -> single succeeded job, completed_at unchanged | first=succeeded|2026-12-16 12:25:56.89904+05:30 second=succeeded|2026-12-16 12:25:56.89904+05:30 jobs=p00-probe:succeeded
+[06:55:59Z] PASS: P00-I01 heartbeat advances between ticks | 2026-12-16 12:25:56.89904+05:30 -> 2026-12-16 12:25:58.868173+05:30
+[06:55:59Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c INSERT INTO p00_job(id, kind, status) VALUES ('p00-race','probe','queued')
+[06:56:00Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT status FROM p00_job WHERE id='p00-race'
+[06:56:00Z] PASS: P00-I01 4 concurrent workers -> extra probe claimed exactly once | claims=1 state=succeeded
+[06:56:00Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c DELETE FROM p00_job WHERE id='p00-race'
+[06:56:00Z] == Running stack (initial)
+[06:56:00Z] start api: <RUNTIME>/venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+[06:56:00Z] start worker: <RUNTIME>/venv/Scripts/python.exe -m app.worker
+[06:56:00Z] start web: <NODE> C:\Users\<USER>\p15-runtime\src\web\node_modules\next\dist\bin\next start --hostname 127.0.0.1 --port 3000
+[06:56:01Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'
+[06:56:08Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'
+[06:56:08Z] PASS: P00-I01 continuous worker heartbeat advances (~5 s cadence) [initial] | 2026-12-16 12:26:00.9398+05:30 -> 2026-12-16 12:26:05.945012+05:30
+[06:56:08Z] PASS: P00-F01 readiness 200 ready/0001_p00 [initial] | {"status":"ready","schema_revision":"0001_p00"}
+[06:56:08Z] PASS: P00-F01 API summary: 2 offerings, 4 records, 3 open, 1 succeeded probe, worker active [initial] | {"mode": "local-synthetic", "offerings": [{"name": "Developer Platforms", "total": 2, "open": 1}, {"name": "Identity Access", "total": 2, "open": 2}], "worker": {"state": "active", "last_seen": "2026-12-16T12:26:05.945012+05:30"}, "jobs": {"succeeded": 1}}
+[06:56:08Z] PASS: P00-BASE correlation ID returned and logged with route/status [initial] | X-Correlation-ID=696dd81d-bc24-4fa0-8860-6a42cec9ad92
+[06:56:08Z] PASS: P00-BASE unknown API route returns 404 [initial] | 404
+[06:56:08Z] $ <RUNTIME>/venv/Scripts/python.exe -m unittest discover -s tests -v
+    test_migration_is_ready_and_seed_replays (test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+    test_probe_completes_once_and_remains_completed (test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... ok
+    
+    ----------------------------------------------------------------------
+    Ran 2 tests in 0.048s
+    
+    OK
+[06:56:09Z] PASS: P00-BASE baseline unittest suite (2 tests) [initial] | OK
+[06:56:09Z] $ <RUNTIME>/venv/Scripts/python.exe C:\Users\<USER>\p15-runtime\src\scripts\smoke.py --api http://127.0.0.1:8000 --web http://127.0.0.1:3000
+    PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+[06:56:09Z] PASS: P00-BASE baseline scripts/smoke.py [initial] | PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+[06:56:09Z] $ node scripts/p00/ui_check.cjs data http://127.0.0.1:3000 http://127.0.0.1:8000 <evidence>/screenshots u01-initial
+    PASS: [u01-initial] desktop: HTTP 200
+    PASS: [u01-initial] desktop: heading present
+    PASS: [u01-initial] desktop: no inactive business navigation
+    PASS: [u01-initial] desktop: no horizontal overflow
+    PASS: [u01-initial] desktop: table rows equal API offerings
+    PASS: [u01-initial] desktop: worker state equals API
+    PASS: [u01-initial] desktop: completed probes equals API
+    PASS: [u01-initial] desktop: table semantics (caption, 3 col headers, row headers)
+    PASS: [u01-initial] desktop: unavailable banner absent
+    PASS: [u01-initial] desktop: keyboard Tab does not trap focus
+    PASS: [u01-initial] narrow: HTTP 200
+    PASS: [u01-initial] narrow: heading present
+    PASS: [u01-initial] narrow: no inactive business navigation
+    PASS: [u01-initial] narrow: no horizontal overflow
+    PASS: [u01-initial] narrow: table rows equal API offerings
+    PASS: [u01-initial] narrow: worker state equals API
+    PASS: [u01-initial] narrow: completed probes equals API
+    PASS: [u01-initial] narrow: table semantics (caption, 3 col headers, row headers)
+    PASS: [u01-initial] narrow: unavailable banner absent
+    PASS: [u01-initial] narrow: keyboard Tab does not trap focus
+[06:56:13Z] PASS: P00-U01 browser check [u01-initial] desktop 1280px + narrow 360px | see screenshots/u01-initial.json
+[06:56:14Z] PASS: P00-BASE listeners bound to loopback only [initial] | ['127.0.0.1:3000', '127.0.0.1:55432', '127.0.0.1:8000']
+[06:56:14Z] == P00-I01b: worker stopped -> heartbeat ages -> reported stale, not active
+[06:56:14Z] stop worker
+[06:56:14Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c UPDATE p00_worker_heartbeat SET last_seen = now() - interval '45 seconds' WHERE worker_key='main'
+[06:56:14Z] PASS: P00-I01 heartbeat older than 30 s reported as worker 'stale' | 200 {'state': 'stale', 'last_seen': '2026-12-16T12:25:29.311410+05:30'}
+[06:56:14Z] PASS: P00-I01 SSR workspace shows stale worker state from API | HTTP 200
+[06:56:14Z] start worker: <RUNTIME>/venv/Scripts/python.exe -m app.worker
+[06:56:18Z] PASS: P00-I01 worker restart returns state to 'active'; probe still single/succeeded | {'state': 'active', 'last_seen': '2026-12-16T12:26:15.002272+05:30'}
+[06:56:18Z] == P00-N01b: PostgreSQL stopped while API and web are running
+[06:56:18Z] $ pg_ctl stop
+[06:56:19Z]    pg_ctl stop: ok
+[06:56:19Z] PASS: P00-N01 liveness still 200 during DB outage | {"status":"alive"}
+[06:56:22Z] PASS: P00-N01 readiness 503 during DB outage | 503 {"status":"unavailable","code":"SCHEMA_OR_DATABASE_UNAVAILABLE"}
+[06:56:25Z] PASS: P00-N01 summary 503 DATABASE_UNAVAILABLE during outage (no stale data served) | 503 {"error":{"code":"DATABASE_UNAVAILABLE"}}
+[06:56:28Z] PASS: P00-N01 SSR workspace shows API-unavailable during outage | HTTP 200
+[06:56:28Z] $ node scripts/p00/ui_check.cjs unavailable http://127.0.0.1:3000 http://127.0.0.1:8000 <evidence>/screenshots n01-db-outage
+    PASS: [n01-db-outage] desktop: HTTP 200
+    PASS: [n01-db-outage] desktop: heading present
+    PASS: [n01-db-outage] desktop: no inactive business navigation
+    PASS: [n01-db-outage] desktop: no horizontal overflow
+    PASS: [n01-db-outage] desktop: API-unavailable status shown
+    PASS: [n01-db-outage] desktop: no table rendered
+    PASS: [n01-db-outage] desktop: not presented as empty collection
+    PASS: [n01-db-outage] desktop: keyboard Tab does not trap focus
+    PASS: [n01-db-outage] narrow: HTTP 200
+    PASS: [n01-db-outage] narrow: heading present
+    PASS: [n01-db-outage] narrow: no inactive business navigation
+    PASS: [n01-db-outage] narrow: no horizontal overflow
+    PASS: [n01-db-outage] narrow: API-unavailable status shown
+    PASS: [n01-db-outage] narrow: no table rendered
+    PASS: [n01-db-outage] narrow: not presented as empty collection
+    PASS: [n01-db-outage] narrow: keyboard Tab does not trap focus
+[06:56:37Z] PASS: P00-N01 browser check [n01-db-outage] desktop 1280px + narrow 360px | see screenshots/n01-db-outage.json
+[06:56:37Z] stop web
+[06:56:38Z] stop worker
+[06:56:38Z] stop api
+[06:56:38Z] == P00-R01: restart against the same database
+[06:56:38Z] $ pg_ctl start
+[06:56:39Z]    pg_ctl start: ok
+[06:56:39Z] $ <RUNTIME>/venv/Scripts/python.exe -m alembic upgrade head
+[06:56:39Z] $ <RUNTIME>/venv/Scripts/python.exe -m app.seed
+[06:56:40Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT (SELECT count(*) FROM p00_offering) || '/' || (SELECT count(*) FROM p00_work_item) || '/' || (SELECT count(*) FROM p00_work_item WHERE state='open') || '/' || (SELECT count(*) FROM p00_job)
+[06:56:40Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT status || '|' || completed_at FROM p00_job WHERE id='p00-probe'
+[06:56:40Z] PASS: P00-R01 restart + re-migrate + re-seed -> still 2/4/3/1, no duplicates | 2/4/3/1
+[06:56:40Z] PASS: P00-R01 completed probe not regressed (status and completed_at unchanged) | before=succeeded|2026-12-16 12:25:56.89904+05:30 after=succeeded|2026-12-16 12:25:56.89904+05:30
+[06:56:40Z] == Running stack (after-restart)
+[06:56:40Z] start api: <RUNTIME>/venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+[06:56:40Z] start worker: <RUNTIME>/venv/Scripts/python.exe -m app.worker
+[06:56:40Z] start web: <NODE> C:\Users\<USER>\p15-runtime\src\web\node_modules\next\dist\bin\next start --hostname 127.0.0.1 --port 3000
+[06:56:41Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'
+[06:56:48Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c SELECT last_seen FROM p00_worker_heartbeat WHERE worker_key='main'
+[06:56:48Z] PASS: P00-I01 continuous worker heartbeat advances (~5 s cadence) [after-restart] | 2026-12-16 12:26:41.329262+05:30 -> 2026-12-16 12:26:46.337764+05:30
+[06:56:48Z] PASS: P00-F01 readiness 200 ready/0001_p00 [after-restart] | {"status":"ready","schema_revision":"0001_p00"}
+[06:56:48Z] PASS: P00-F01 API summary: 2 offerings, 4 records, 3 open, 1 succeeded probe, worker active [after-restart] | {"mode": "local-synthetic", "offerings": [{"name": "Developer Platforms", "total": 2, "open": 1}, {"name": "Identity Access", "total": 2, "open": 2}], "worker": {"state": "active", "last_seen": "2026-12-16T12:26:46.337764+05:30"}, "jobs": {"succeeded": 1}}
+[06:56:49Z] PASS: P00-BASE correlation ID returned and logged with route/status [after-restart] | X-Correlation-ID=99ec9fef-c660-470f-bc1e-61ef23fb0037
+[06:56:49Z] PASS: P00-BASE unknown API route returns 404 [after-restart] | 404
+[06:56:49Z] $ <RUNTIME>/venv/Scripts/python.exe -m unittest discover -s tests -v
+    test_migration_is_ready_and_seed_replays (test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+    test_probe_completes_once_and_remains_completed (test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... ok
+    
+    ----------------------------------------------------------------------
+    Ran 2 tests in 0.048s
+    
+    OK
+[06:56:49Z] PASS: P00-BASE baseline unittest suite (2 tests) [after-restart] | OK
+[06:56:49Z] $ <RUNTIME>/venv/Scripts/python.exe C:\Users\<USER>\p15-runtime\src\scripts\smoke.py --api http://127.0.0.1:8000 --web http://127.0.0.1:3000
+    PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+[06:56:50Z] PASS: P00-BASE baseline scripts/smoke.py [after-restart] | PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+[06:56:50Z] $ node scripts/p00/ui_check.cjs data http://127.0.0.1:3000 http://127.0.0.1:8000 <evidence>/screenshots u01-after-restart
+    PASS: [u01-after-restart] desktop: HTTP 200
+    PASS: [u01-after-restart] desktop: heading present
+    PASS: [u01-after-restart] desktop: no inactive business navigation
+    PASS: [u01-after-restart] desktop: no horizontal overflow
+    PASS: [u01-after-restart] desktop: table rows equal API offerings
+    PASS: [u01-after-restart] desktop: worker state equals API
+    PASS: [u01-after-restart] desktop: completed probes equals API
+    PASS: [u01-after-restart] desktop: table semantics (caption, 3 col headers, row headers)
+    PASS: [u01-after-restart] desktop: unavailable banner absent
+    PASS: [u01-after-restart] desktop: keyboard Tab does not trap focus
+    PASS: [u01-after-restart] narrow: HTTP 200
+    PASS: [u01-after-restart] narrow: heading present
+    PASS: [u01-after-restart] narrow: no inactive business navigation
+    PASS: [u01-after-restart] narrow: no horizontal overflow
+    PASS: [u01-after-restart] narrow: table rows equal API offerings
+    PASS: [u01-after-restart] narrow: worker state equals API
+    PASS: [u01-after-restart] narrow: completed probes equals API
+    PASS: [u01-after-restart] narrow: table semantics (caption, 3 col headers, row headers)
+    PASS: [u01-after-restart] narrow: unavailable banner absent
+    PASS: [u01-after-restart] narrow: keyboard Tab does not trap focus
+[06:56:54Z] PASS: P00-U01 browser check [u01-after-restart] desktop 1280px + narrow 360px | see screenshots/u01-after-restart.json
+[06:56:54Z] PASS: P00-BASE listeners bound to loopback only [after-restart] | ['127.0.0.1:3000', '127.0.0.1:55432', '127.0.0.1:8000']
+[06:56:54Z] stop web
+[06:56:54Z] stop worker
+[06:56:54Z] stop api
+[06:56:55Z] == P00-V01: database marked newer than the baseline migration
+[06:56:55Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c UPDATE alembic_version SET version_num='0002_future_unknown'
+[06:56:55Z] start api: <RUNTIME>/venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+[06:56:56Z] PASS: P00-V01 readiness rejects newer/unknown revision with 503 | 503 {"status":"unavailable","code":"SCHEMA_OR_DATABASE_UNAVAILABLE"}
+[06:56:56Z] $ <RUNTIME>/venv/Scripts/python.exe -m alembic upgrade head
+    FAILED: Can't locate revision identified by '0002_future_unknown'
+[06:56:57Z] PASS: P00-V01 alembic upgrade refuses unknown newer revision (non-zero, no schema change) | rc=4294967295: FAILED: Can't locate revision identified by '0002_future_unknown'
+[06:56:57Z] stop api
+[06:56:57Z] $ C:\Users\<USER>\p15-runtime\pgsql\bin\psql.exe -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 55432 -U ops -d p00_validation -c UPDATE alembic_version SET version_num='0001_p00'
+[06:56:57Z] $ <RUNTIME>/venv/Scripts/python.exe -m alembic current
+    0001_p00 (head)
+[06:56:58Z]    restored revision 0001_p00 for evidence database
+[06:56:58Z] == RESULT: 46 PASS, 0 FAIL
