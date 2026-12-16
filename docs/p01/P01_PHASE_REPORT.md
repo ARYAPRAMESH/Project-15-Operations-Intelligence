@@ -1,0 +1,50 @@
+# P01 · Organization, identity and service management · Phase report
+
+| Field | Value |
+|---|---|
+| Phase post | [Discussion #2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) |
+| Status | Implemented and validated. **Submitted for review; depends on P00 acceptance** (stacked branch). |
+| Branch / base | `p01-identity-service-management` → base `p00-foundation` |
+| **Tested commit** | `ed1a3352562cb19fce722cbc078ce48e7b5d0166` (see `docs/evidence/p01/TESTED_COMMIT`) |
+| Repomix | `docs/evidence/p01/repomix-p01-ed1a335.xml` · SHA-256 `94ea02d4249f3ec578a9a753de4d169f7609940bf1c963031364a0c0bb0cb061` |
+| Migration head | `0002_p01` |
+
+## Implementation summary
+
+* **Identity boundary (ADR-02 and ADR-03).** Sessions are issued by the server and stored as a SHA-256 hash, and travel in an HttpOnly cookie through the same-origin Next.js BFF. The API resolves organization, actor and capabilities from the session only; caller input is never used as proof of scope. Locally, a synthetic identity adapter (`IDENTITY_ADAPTER=synthetic`) stands in for a real identity provider and is disabled outside local-synthetic mode. The OIDC adapter slot is documented for when an approved IdP exists.
+* **Deny-by-default RBAC.** Six roles (organization admin, data steward, operations manager, offering lead, leadership, auditor) map to explicit capabilities. Offering-scoped grants narrow visibility. Foreign or out-of-scope objects return **404**, and a disallowed action on a visible object returns **403**. Grants are version-bound; a revocation applies to the very next server request.
+* **Effective-dated registry** (Product Lead decision for P01). `offering_version` and `resolver_relation` use `tstzrange` with **GiST exclusion constraints**, so overlapping periods are impossible at the database level. All org-owned references are **composite foreign keys `(org_id, id)`**, so a cross-org edge fails in the database, not only in the API. An ownership transfer appends a new version and closes the prior one at the effective time; history and as-of queries are preserved.
+* **Audit.** `audit_event` is append-only (a trigger rejects UPDATE and DELETE). Each entry records the actor, target, result (including scope-safe denials), correlation ID and policy version.
+* **API:** `GET /session`, `GET|POST /admin/memberships`, `POST /admin/grants`, `PUT /admin/grants/{id}`, `GET|POST /teams`, `GET|POST /offerings`, `GET /offerings/{key}`, `GET /offerings/{key}/history?as_of`, `PUT /offerings/{key}/ownership`, `GET|POST /offerings/{key}/resolver-relations`, `PUT …/resolver-relations/{id}`, `GET /audit/events` (cursor pagination).
+* **UI** (professional design system, no third-party UI kit):
+  * Synthetic sign-in.
+  * Role-aware sidebar that lists only implemented, authorized modules.
+  * Home.
+  * Service portfolio with an as-of date.
+  * Offering detail with an **ownership timeline graphic**, transfer form, resolver management and scoped audit.
+  * Administration: members, grants and revoke, plus the team directory.
+  * Audit trail with filters and cursor paging.
+  * System status (P00 checks).
+  * The P00 shell is preserved unchanged in behaviour at `/foundation`; `scripts/smoke.py` now checks that path.
+
+## Acceptance coverage
+
+| Check | Evidence | Result |
+|---|---|---|
+| P01-F01 future-dated transfer: earlier and current owner correct | `test_f01_*`: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches | **PASS** |
+| P01-S01 no cross-org record, existence or audit leak | `test_s01_*`: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited | **PASS** |
+| P01-S02 revoked grant denied on the next request | `test_s02_*`: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409 | **PASS** |
+| P01-I01 overlap or cross-org edge rejected without partial write | `test_i01_*`: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged | **PASS** |
+| P01-U01 registry and scoped granting journey in the browser | `ui-journey.txt`: 13 steps PASS, including a browser **ownership transfer**, **add member with scoped grant**, **revoke**, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data | **PASS** |
+| Regression | P00 `test_foundation` (2/2) still passes; readiness now expects `0002_p01` | **PASS** |
+
+Totals: backend **9/9 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
+
+## Limitations and disposition requests
+
+* OIDC authorization-code with PKCE is **not exercised**: no approved IdP is available. The synthetic adapter stands in behind the same session contract (ADR-02 allows this locally).
+* CSRF for state changes relies on Next.js Server Actions' built-in origin check plus SameSite=Lax cookies. A separate CSRF token for non-local deployments is recorded for P11 deployment qualification.
+* Docker Compose is still NOT_RUN on this host (see P00 L1). `compose.yaml` was updated to run `app.seed_demo`.
+
+**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
+**CONTINUITY:** next is P02 (stacked branch `p02-operational-data`).

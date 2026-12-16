@@ -1,0 +1,25 @@
+test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
+ok
+test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
+test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "dadcc147-f7e5-4435-80a1-0dd9d6c0746e", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 6}
+ok
+test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "e42df7a3-cf02-453c-8f71-1fd65c1f4e28", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 3}
+ok
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "d7e85935-eece-4bda-8022-8eadff977fc5", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 2}
+ok
+test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "370c6065-cf21-4a14-8b14-25d76f20886f", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 4}
+ok
+test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "65547085-7c07-405e-a84d-60b9fd994afd", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "ad7f03e1-ff23-4c2f-8ff4-4df06ab04f5b", "route": "/api/v1/session", "status": 200, "elapsed_ms": 2}
+ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.354s
+
+OK
