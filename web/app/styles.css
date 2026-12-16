@@ -1,0 +1,11 @@
+:root { color-scheme: light; --ink: #172a40; --nav: #142e49; --surface: #fff; --line: #dbe4ee; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f6fa; color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+header { color: white; background: var(--nav); padding: 1rem max(1rem, calc((100% - 62rem)/2)); display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; }
+main { max-width: 64rem; margin: auto; padding: 1rem; }
+section { background: var(--surface); border: 1px solid var(--line); padding: 1rem; border-radius: .75rem; margin-block: 1rem; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+caption { text-align: left; }
+th, td { padding: .5rem; border-bottom: 1px solid var(--line); }
+dt { font-weight: 600; }
+dd { margin: 0 0 .5rem; }

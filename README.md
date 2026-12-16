@@ -1,47 +1,26 @@
-# Project 15 · Operations Intelligence
+# Project 15 Operations Intelligence · P00 baseline v0.2.0
 
-Implementation repository for **FDE-Projects-Infocreon / Project-15-Operations-Intelligence**.
-Phase specifications, feeder documents and review discussions live in the upstream
-[project discussions](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions).
+Next.js and TypeScript frontend, FastAPI API, PostgreSQL, SQLAlchemy and Alembic migrations, and a separate durable synthetic worker. This foundation is for local synthetic rehearsal. The PostgreSQL service has no exposed host port. API and Web bind to loopback in Compose. Do not use workplace tickets, live provider credentials or the demo database password outside this runtime.
 
-## What this product does
+## Run from the extracted archive
 
-Operations Intelligence helps IT service organizations turn incident and case data into
-reviewed, evidence-backed management decisions:
+```sh
+sha256sum -c SOURCE_MANIFEST.sha256
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps -a
+python3 scripts/smoke.py
+docker compose exec api python -m unittest discover -s tests -v
+```
 
-1. Import incident/case data (CSV/XLSX, later a read-only ServiceNow connector).
-2. Show which service offerings need review, with trustworthy SLA, backlog and trend metrics.
-3. Let a bounded, read-only AI investigator propose evidence-cited explanations.
-4. Let managers approve, revise, reject, delegate or defer findings and assign interventions.
-5. Measure whether interventions actually improved outcomes.
-6. Support workforce coverage and leadership planning without automated staffing decisions.
+Open http://127.0.0.1:3000. The workspace fetches from FastAPI server-side. PostgreSQL has two example offerings and four synthetic work items; three are open. The database-backed probe completes exactly once and the worker heartbeat updates every five seconds. Migration and seed are completed by the migrate service before API and worker start. The HTTP health endpoints are http://127.0.0.1:8000/health/live and http://127.0.0.1:8000/health/ready.
 
-Core principles: strict organization scoping, deny-by-default grants, versioned and audited
-changes, and independent human authority over every decision.
+Run the unittest command only on the local synthetic database. For a stop that preserves the local database, use docker compose down without deleting volumes. To rehearse a fresh start safely, use a distinct Compose project name and ensure host ports are available. Docker CLI and an engine are required for this path.
 
-**Stack:** PostgreSQL · Alembic · Python API + worker · Next.js web UI.
+## Native development option
 
-## Phase plan
+Use a dedicated PostgreSQL 17 database. Set PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD and OPS_MODE=local-synthetic explicitly. In backend create a Python 3.12 virtual environment, install requirements.lock.txt, run alembic upgrade head and python -m app.seed. Run python -m app.worker and uvicorn app.main:app on separate terminals. In web use Node 24, npm ci, npm run typecheck, npm run build and npm run start. Set OPS_API_ORIGIN to the local API URL for the server-side frontend.
 
-| Phase | Upstream discussion | Scope | Branch | Status |
-|---|---|---|---|---|
-| P00 | [#1](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1) | Enterprise stack foundation and source acceptance | `p00-foundation` | Not started |
-| P01 | [#2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) | Organization, identity and service management | `p01-identity-service-management` | Not started |
-| P02 | [#3](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/3) | Operational data management | `p02-operational-data` | Not started |
-| P03 | [#4](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/4) | Portfolio Intelligence Centre | `p03-portfolio-intelligence` | Not started |
-| P04 | [#5](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5) | Agentic Investigation Centre | `p04-agentic-investigation` | Not started |
-| P05 | [#6](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6) | Management Decision Centre | `p05-management-decisions` | Not started |
-| P06 | [#7](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7) | Continuous Improvement Centre | `p06-continuous-improvement` | Not started |
-| P07 | [#8](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/8) | Workforce Intelligence | `p07-workforce-intelligence` | Not started |
-| P08 | [#9](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/9) | Leadership and Planning Centre | `p08-leadership-planning` | Not started |
-| P09 | [#10](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/10) | Enterprise Integration Centre | `p09-enterprise-integration` | Not started |
-| P10 | [#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11) | Governed Automation (optional, disabled unless approved) | `p10-governed-automation` | Not started |
-| P11 | [#12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12) | Enterprise Qualification | `p11-enterprise-qualification` | Not started |
+## Handoff
 
-Phases run strictly in order. Each phase starts from the previous accepted commit and its
-fresh Repomix snapshot, and closes only after maintainer review.
-
-## Gap register
-
-Out-of-scope observations are tracked in `docs/gap-analysis/GAP_REGISTER.csv`
-(initialized during P00 from the Set 04 starter).
+The v2.0.0 documentation is the phase implementation authority after lead approval. P01 introduces organization and identity; P04 owns the agent; P09 owns read-only integration. P00 has no production deployment, live ticket upload or provider. See docs/BASELINE_VERIFICATION.md for the actual verification record and Set 04 for the acceptance evidence Arya must attach from the assigned repository.

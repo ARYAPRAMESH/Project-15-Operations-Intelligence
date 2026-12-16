@@ -1,0 +1,22 @@
+postgres (PostgreSQL) 17.12
+waiting for server to start.... done
+server started
+PASS: unmigrated database returns HTTP 503
+0001_p00 (head)
+{"event": "probe_completed", "job_id": "p00-probe"}
+test_migration_is_ready_and_seed_replays (test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.015s
+
+OK
+PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+NOT_RUN: browser engine unavailable in current runtime
+waiting for server to shut down.... done
+server stopped
+PASS: database outage returns 503 and workspace displays API unavailable state
+waiting for server to start.... done
+server started
+PASS: live, ready, actual summary, worker probe, SSR workspace and unknown route
+PASS: restart preserves synthetic records and completed probe

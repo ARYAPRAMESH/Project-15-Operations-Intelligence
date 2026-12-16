@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.next/
+playwright-report/
+test-results/
+*.tsbuildinfo
