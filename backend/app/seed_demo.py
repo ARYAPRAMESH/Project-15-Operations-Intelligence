@@ -199,7 +199,12 @@ SYNTHETIC_POLICY = {
     "targets": {"incident": {"P1": 8, "P2": 24, "P3": 72, "P4": 120}, "case": {"P1": 24, "P2": 48, "P3": 120, "P4": 240}},
     "pause_statuses": ["on_hold"],
     "rules": {"min_denominator": 10, "demand_ratio": 1.3, "sla_drop_pts": 0.10, "aged_backlog_days": 7,
-              "aged_backlog_share": 0.25, "reassignment_rate": 0.25, "freshness_hours": 48},
+              "aged_backlog_share": 0.25, "reassignment_rate": 0.25, "freshness_hours": 48,
+              # P06 outcome measurement (configurable per Product Lead decision)
+              "outcome_before_days": 28, "outcome_after_days": 28, "outcome_min_sample": 10,
+              "outcome_eligible_priorities": ["P1", "P2", "P3", "P4"], "outcome_require_event_coverage": True,
+              "outcome_min_coverage_share": 0.8, "outcome_max_mix_shift": 0.2, "outcome_min_effect": 0.05,
+              "recurrence_window_days": 90, "recurrence_min_members": 5},
 }
 
 
@@ -280,7 +285,62 @@ def seed_decisions(conn):
             transition(res["intervention_id"], {"to": "blocked", "reason": why, "expected_version": 2}, ctx)
 
 
-STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions]
+def seed_improvements(conn):
+    """P06: recurring issues, a completed intervention with a measured (approved) outcome, and one awaiting follow-up."""
+    if conn.execute(text("SELECT count(*) FROM improvement")).scalar_one():
+        return
+    from datetime import timedelta
+    from app import jobs
+    from app.core import principal_ctx, utcnow
+    from app.modules.decisions import decide, transition
+    from app.modules.improvement import approve_outcome, create_improvement, refresh_recurrences, submit_outcome
+    from app.modules.investigation import apply_review, create_run
+    from app.modules.portfolio import default_cutoff
+    for org in ORGS:
+        with engine.begin() as c:
+            refresh_recurrences(c, str(org_id(org)))
+    o, me = str(org_id("demo")), str(principal_id("manager@demo"))
+    with engine.begin() as c:
+        run = create_run(c, o, me, str(offering_id("demo", "erp")), "Do recurring invoice posting errors bounce between teams?", "reassignment_high")
+    jobs.drain(["investigation"])
+    with engine.begin() as c:
+        ctx = principal_ctx(c, o, me)
+        cutoff = default_cutoff(c, o)
+        fid = str(c.execute(text("SELECT id FROM finding WHERE run_id = :r"), {"r": run}).scalar_one())
+        gid = c.execute(text("""SELECT g.id FROM recurrence_group g JOIN offering f ON f.id = g.offering_id
+                                WHERE g.org_id = :o AND f.key = 'erp' ORDER BY g.member_count DESC LIMIT 1"""), {"o": o}).scalar_one_or_none()
+        erp_live = c.execute(text("SELECT id FROM intervention WHERE org_id = :o AND title LIKE 'Route ERP%'"), {"o": o}).scalar_one_or_none()
+    with engine.begin() as c:
+        apply_review(c, ctx, fid, {"decision": "accept", "reason": "Recurring pattern confirmed in the cited records.", "expected_revision": 1})
+    now = utcnow()
+    with engine.begin() as c:
+        iv = decide(c, ctx, fid, {"kind": "approve", "reason": "Standard triage should cut handoffs.", "expected_revision": 2,
+                                  "intervention": {"title": "Standardize ERP invoice triage checklist", "owner_team": "erp",
+                                                   "due_at": (now + timedelta(days=7)).isoformat(), "review_at": (now + timedelta(days=35)).isoformat()}},
+                    "seed-approve-erp-checklist")["intervention_id"]
+    transition(iv, {"to": "in_progress", "reason": "Checklist drafted with Finance Applications.", "expected_version": 1}, ctx)
+    transition(iv, {"to": "completed", "reason": "Checklist adopted by the service desk.", "expected_version": 2}, ctx)
+    with engine.begin() as c:
+        imp = create_improvement(c, ctx, {"intervention_id": iv, "recurrence_id": str(gid) if gid else None, "metric": "reassignment_rate",
+                                          "title": "Fewer handoffs on recurring ERP invoice errors",
+                                          "hypothesis": "A shared triage checklist lets the first team resolve without reassignment.",
+                                          "change_at": (cutoff - timedelta(days=28)).isoformat()})
+        c.execute(text("""INSERT INTO knowledge_gap(id, org_id, improvement_id, recurrence_id, observed_failure, owner_team_id, created_by)
+                          VALUES (gen_random_uuid(), :o, :i, :r, :f, :t, :by)"""),
+                  {"o": o, "i": imp["id"], "r": gid, "t": team_id("demo", "service-desk"), "by": me,
+                   "f": "No knowledge article explains how to tell an invoice posting error from a vendor master sync issue."})
+    with engine.begin() as c:
+        submit_outcome(c, ctx, iv, {"note": "Follow-up window complete."}, "seed-outcome-erp-1")
+    with engine.begin() as c:
+        approve_outcome(c, principal_ctx(c, o, str(principal_id("manager2@demo"))), imp["id"], 1, {})
+    if erp_live:
+        with engine.begin() as c:
+            create_improvement(c, ctx, {"intervention_id": str(erp_live), "metric": "sla_breach_rate",
+                                        "title": "Faster resolution after direct ERP routing",
+                                        "hypothesis": "Routing invoice incidents directly to Finance Applications shortens time to resolve."})
+
+
+STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements]
 
 
 def seed():

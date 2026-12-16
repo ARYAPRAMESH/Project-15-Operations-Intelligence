@@ -1,0 +1,21 @@
+{"base":"http://127.0.0.1:3000","api":"http://127.0.0.1:8000","steps":[
+ {"name":"p06-recurrences","persona":"manager@demo","org":"demo","path":"/improvement","expect":["Recurring issues","title-v1","Top recurring issues","Pipeline agent offline","Open knowledge gaps"]},
+ {"name":"p06-recurrence-evidence","persona":"manager@demo","org":"demo","path":"/improvement",
+  "actions":[{"click":"table a >> nth=0"},{"waitFor":"Each record and why it belongs"}],"expect":["Weekly occurrences","Member evidence","Normalized title matches","Knowledge gaps","Records"]},
+ {"name":"p06-register","persona":"manager@demo","org":"demo","path":"/improvements","expect":["Improvement register","Fewer handoffs on recurring ERP invoice errors","Completed","Improved","Approved and published","Not measured yet","Track an intervention"]},
+ {"name":"p06-measured","persona":"manager@demo","org":"demo","path":"/improvements",
+  "actions":[{"click":"a:has-text(\"Fewer handoffs\")"},{"waitFor":"Outcome revisions"}],
+  "expect":["1 · Work done?","2 · Did the measure change?","Completed","Improved","does not establish","16 of 39","16 of 46","Frozen plan","Approved and published","Taylor Brooks","No knowledge article"]},
+ {"name":"p06-inconclusive","persona":"manager@demo","org":"demo","path":"/improvements",
+  "actions":[{"click":"a:has-text(\"Faster resolution\")"},{"waitFor":"Limitations"}],
+  "expect":["In progress","Not measured yet","inconclusive","follow-up window ends","Why this comparison is not conclusive","can be recorded once the intervention is completed"]},
+ {"name":"p06-correct-outcome","persona":"manager@demo","org":"demo","path":"/improvements",
+  "actions":[{"click":"a:has-text(\"Fewer handoffs\")"},{"waitFor":"Outcome revisions"},{"fill":"textarea[name=\"note\"]","value":"Excluded the duplicate October extract after steward review"},
+             {"click":"button:has-text(\"Record correction\")"},{"waitFor":"Correction recorded"}],
+  "expect":["r2","corrects r1","Superseded","Awaiting approval","Approve and publish r2"]},
+ {"name":"p06-approve","persona":"manager2@demo","org":"demo","path":"/improvements",
+  "actions":[{"click":"a:has-text(\"Fewer handoffs\")"},{"waitFor":"Outcome revisions"},{"click":"button:has-text(\"Approve and publish r2\")"},{"waitFor":"approved and published"}],
+  "expect":["Approved and published","approved by Taylor Brooks"]},
+ {"name":"p06-lead-readonly","persona":"lead.identity@demo","org":"demo","path":"/improvements","expect":["Improvement register"],"forbid":["Fewer handoffs","Track an intervention","Finance ERP"]},
+ {"name":"p06-other-org","persona":"manager@other","org":"other","path":"/improvement","expect":["Recurring issues"],"forbid":["Pipeline agent offline","Developer Platforms"]}
+]}

@@ -7,3 +7,6 @@ export const IV_LABEL: Record<string, string> = { planned: "Planned", in_progres
 export const IV_COLOR: Record<string, string> = { planned: "#2563eb", in_progress: "#7c3aed", blocked: "#d97706", escalated: "#e11d48", completed: "#0f9d8a", cancelled: "#94a3b8" };
 export const DECISION_LABEL: Record<string, string> = { approve: "Approved", revise: "Sent back for revision", reject: "Rejected", delegate: "Delegated", defer: "Deferred" };
 export const DSTATE_LABEL: Record<string, string> = { awaiting: "Awaiting decision", delegated: "Delegated", deferred: "Deferred", approved: "Approved", rejected: "Rejected", revise_requested: "Revision requested" };
+export const RESULT_TONE: Record<string, string> = { improved: "ok", no_change: "neutral", worsened: "bad", inconclusive: "warn" };
+export const RESULT_LABEL: Record<string, string> = { improved: "Improved", no_change: "No material change", worsened: "Worsened", inconclusive: "Inconclusive" };
+export const OUTCOME_STATE: Record<string, string> = { submitted: "Awaiting approval", approved: "Approved and published", superseded: "Superseded" };

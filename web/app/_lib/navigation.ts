@@ -16,6 +16,8 @@ const ENTRIES: Entry[] = [
   { phase: "P04", href: "/ai-status", label: "AI provider status", icon: "cpu", group: "Investigation", anyOf: ["ai.status"] },
   { phase: "P05", href: "/decisions", label: "Decision inbox", icon: "gavel", group: "Decisions and actions", anyOf: ["decisions.make"] },
   { phase: "P05", href: "/interventions", label: "Interventions", icon: "target", group: "Decisions and actions", anyOf: ["interventions.read", "interventions.manage"] },
+  { phase: "P06", href: "/improvement", label: "Recurring issues", icon: "refresh", group: "Continuous improvement", anyOf: ["improvement.read"] },
+  { phase: "P06", href: "/improvements", label: "Improvement register", icon: "trend", group: "Continuous improvement", anyOf: ["improvement.read"] },
   { phase: "P01", href: "/services", label: "Service portfolio", icon: "layers", group: "Service management", anyOf: ["registry.read"] },
   { phase: "P02", href: "/incidents", label: "Incidents", icon: "alert", group: "Operational data", anyOf: ["records.read"] },
   { phase: "P02", href: "/cases", label: "Cases", icon: "ticket", group: "Operational data", anyOf: ["records.read"] },
