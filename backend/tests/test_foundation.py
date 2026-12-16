@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import text
 
+from app.core import EXPECTED_REVISION
 from app.db import engine
 from app.main import ready, summary
 from app.seed import seed
@@ -12,7 +13,7 @@ from app.worker import tick
 
 class FoundationTest(unittest.TestCase):
     def test_migration_is_ready_and_seed_replays(self):
-        self.assertEqual(ready()["schema_revision"], "0001_p00")
+        self.assertEqual(ready()["schema_revision"], EXPECTED_REVISION)
         seed()
         seed()
         data = summary()

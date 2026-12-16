@@ -1,0 +1,192 @@
+{
+ "base": "http://127.0.0.1:3000",
+ "steps": [
+  {
+   "name": "p01-login",
+   "path": "/login",
+   "expect": [
+    "Sign in",
+    "Dana Okafor",
+    "Contoso Sandbox Org"
+   ]
+  },
+  {
+   "name": "p01-home-admin",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/",
+   "expect": [
+    "Services in scope",
+    "Your access"
+   ]
+  },
+  {
+   "name": "p01-services",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/services",
+   "expect": [
+    "Identity Access",
+    "Developer Platforms",
+    "Register an offering"
+   ]
+  },
+  {
+   "name": "p01-service-identity",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/services/identity",
+   "expect": [
+    "Ownership timeline",
+    "Identity Engineering",
+    "Shared Platform Services"
+   ]
+  },
+  {
+   "name": "p01-service-identity-asof-2025",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/services/identity?as_of=2025-09-01",
+   "expect": [
+    "Global Service Desk"
+   ]
+  },
+  {
+   "name": "p01-admin",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/admin",
+   "expect": [
+    "Priya Shah",
+    "Grant a role"
+   ]
+  },
+  {
+   "name": "p01-admin-teams",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/admin?tab=teams",
+   "expect": [
+    "Team directory",
+    "Shared Platform Services"
+   ]
+  },
+  {
+   "name": "p01-audit",
+   "persona": "auditor@demo",
+   "org": "demo",
+   "path": "/audit",
+   "expect": [
+    "Audit trail"
+   ],
+   "forbid": [
+    "Administration"
+   ]
+  },
+  {
+   "name": "p01-lead-scoped",
+   "persona": "lead.identity@demo",
+   "org": "demo",
+   "path": "/services",
+   "expect": [
+    "Identity Access",
+    "1 offerings"
+   ],
+   "forbid": [
+    "Developer Platforms",
+    "Register an offering"
+   ]
+  },
+  {
+   "name": "p01-other-org",
+   "persona": "admin@other",
+   "org": "other",
+   "path": "/services",
+   "expect": [
+    "Sandbox Resolver Group"
+   ],
+   "forbid": [
+    "Developer Platforms",
+    "Northwind"
+   ]
+  },
+  {
+   "name": "p01-u01-transfer",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/services/developer",
+   "actions": [
+    {
+     "select": "form:has-text(\"Record transfer\") select[name=\"owner_team\"]",
+     "value": "shared"
+    },
+    {
+     "fill": "form:has-text(\"Record transfer\") input[name=\"effective_at\"]",
+     "value": "2027-03-01T09:00"
+    },
+    {
+     "click": "button:has-text(\"Record transfer\")"
+    },
+    {
+     "waitFor": "Ownership transfer recorded"
+    }
+   ],
+   "expect": [
+    "Ownership transfer recorded",
+    "Scheduled",
+    "Shared Platform Services"
+   ]
+  },
+  {
+   "name": "p01-u01-grant",
+   "persona": "admin@demo",
+   "org": "demo",
+   "path": "/admin",
+   "actions": [
+    {
+     "fill": "input[name=\"display_name\"]",
+     "value": "Taylor Brooks"
+    },
+    {
+     "fill": "input[name=\"subject\"]",
+     "value": "taylor@demo"
+    },
+    {
+     "select": "form:has-text(\"Add member\") select[name=\"role\"]",
+     "value": "offering_lead"
+    },
+    {
+     "select": "form:has-text(\"Add member\") select[name=\"scope_key\"]",
+     "value": "developer"
+    },
+    {
+     "click": "button:has-text(\"Add member\")"
+    },
+    {
+     "waitFor": "Taylor Brooks added"
+    },
+    {
+     "click": "button[aria-label=\"Revoke Offering lead from Taylor Brooks\"]"
+    },
+    {
+     "waitFor": "Grant revoked"
+    }
+   ],
+   "expect": [
+    "Grant revoked",
+    "Taylor Brooks"
+   ]
+  },
+  {
+   "name": "p01-u01-audit-after",
+   "persona": "auditor@demo",
+   "org": "demo",
+   "path": "/audit",
+   "expect": [
+    "grant.revoke",
+    "offering.ownership.transfer",
+    "membership.create"
+   ]
+  }
+ ]
+}

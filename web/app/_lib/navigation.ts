@@ -1,0 +1,19 @@
+import type { NavItem } from "../_components/nav";
+import type { Session } from "./api";
+
+/* Navigation shows implemented, authorized capabilities only (Set 02 · 13).
+   Each entry names the phase that delivered it and the capability that unlocks it. */
+type Entry = NavItem & { phase: string; anyOf: string[] };
+
+const ENTRIES: Entry[] = [
+  { phase: "P01", href: "/", label: "Home", icon: "home", group: "Workspace", anyOf: [] },
+  { phase: "P01", href: "/services", label: "Service portfolio", icon: "layers", group: "Service management", anyOf: ["registry.read"] },
+  { phase: "P01", href: "/admin", label: "Administration", icon: "users", group: "Governance", anyOf: ["admin.manage"] },
+  { phase: "P01", href: "/audit", label: "Audit trail", icon: "shield", group: "Governance", anyOf: ["audit.read"] },
+  { phase: "P00", href: "/system", label: "System status", icon: "server", group: "Governance", anyOf: ["system.read", "admin.manage"] },
+];
+
+export function navFor(s: Session): NavItem[] {
+  return ENTRIES.filter((e) => e.anyOf.length === 0 || e.anyOf.some((c) => s.capabilities.includes(c)))
+    .map(({ href, label, icon, group }) => ({ href, label, icon, group }));
+}
