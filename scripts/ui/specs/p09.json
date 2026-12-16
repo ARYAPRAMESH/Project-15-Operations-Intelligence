@@ -1,0 +1,10 @@
+{"base":"http://127.0.0.1:3000","api":"http://127.0.0.1:8000","steps":[
+ {"name":"p09-centre","persona":"steward@demo","org":"demo","path":"/integrations","expect":["Integration centre","Read-only by design","Synthetic ServiceNow · incidents","Synthetic ServiceNow · cases","New connection"],"forbid":["synthetic-test-token"]},
+ {"name":"p09-blocked-auth","persona":"steward@demo","org":"demo","path":"/integrations","actions":[{"click":"table a:has-text(\"Synthetic ServiceNow · cases\")"},{"waitFor":"Sync history and reconciliation"}],
+  "expect":["Blocked","AUTH EXPIRED","never retried","env:SYNTHETIC_SN_TOKEN","secret value is never stored"]},
+ {"name":"p09-sync-run","persona":"steward@demo","org":"demo","path":"/integrations","actions":[{"click":"table a:has-text(\"Synthetic ServiceNow · incidents\")"},{"waitFor":"Sync now"},{"click":"button:has-text(\"Sync now\")"},{"waitFor":"Checkpointed pages"}],
+  "expect":["Sync run","Dispositions","Checkpointed pages"]},
+ {"name":"p09-manager-readonly","persona":"manager@demo","org":"demo","path":"/integrations","expect":["Integration centre","Data stewards configure"],"forbid":["New connection"]},
+ {"name":"p09-lead-denied","persona":"lead.identity@demo","org":"demo","path":"/integrations","expect":["Unable to load"],"forbid":["Synthetic ServiceNow"]},
+ {"name":"p09-other-org","persona":"steward@other","org":"other","path":"/integrations","expect":["Integration centre"],"forbid":["Synthetic ServiceNow · incidents"]}
+]}
