@@ -1,0 +1,23 @@
+{"base":"http://127.0.0.1:3000","api":"http://127.0.0.1:8000","steps":[
+ {"name":"p03-dashboard","persona":"manager@demo","org":"demo","path":"/portfolio",
+  "expect":["Executive dashboard","Demand and throughput","Offering health","Developer Platform","Synthetic SLA policy v1","Data fresh","SLA compliance by offering"],
+  "apiExpect":{"path":"/api/v1/portfolio/summary?window=28","values":["totals.opened","totals.backlog","totals.aged_backlog","totals.open_breached","totals.reassignment_rate.numerator","totals.reassignment_rate.denominator"]}},
+ {"name":"p03-offering-developer","persona":"manager@demo","org":"demo","path":"/portfolio/developer",
+  "expect":["Weekly trend","SLA compliance","Rule evaluation","raised","Backlog age","Handoffs"],
+  "apiExpect":{"path":"/api/v1/portfolio/offerings/developer/metrics?window=28","values":["current.opened","current.closed","current.backlog","current.sla_compliance.numerator","current.sla_compliance.breached"]}},
+ {"name":"p03-evidence","persona":"manager@demo","org":"demo","path":"/portfolio/developer",
+  "actions":[{"click":".kpi a >> nth=0"},{"waitFor":"The exact records behind"}],
+  "expect":["Opened in window","Restricted projection","Source ID"]},
+ {"name":"p03-signals","persona":"manager@demo","org":"demo","path":"/portfolio/signals","expect":["raised","not raised for data reasons","Developer Platform"]},
+ {"name":"p03-save-brief","persona":"manager@demo","org":"demo","path":"/portfolio",
+  "actions":[{"fill":"input[name=\"title\"]","value":"December operations review"},{"click":"button:has-text(\"Save review brief\")"},{"waitFor":"Review brief saved"}],
+  "expect":["Stored review brief","December operations review","Policy v1","Signals at the time"]},
+ {"name":"p03-policy-change","persona":"manager@demo","org":"demo","path":"/portfolio/policy",
+  "actions":[{"fill":"input[name=\"incident_P2\"]","value":"12"},{"fill":"input[name=\"note\"]","value":"Tighter P2 incident target for the pilot review"},{"click":"button:has-text(\"Publish version 2\")"},{"waitFor":"is now current"}],
+  "expect":["Version 2 · current","Version history","v1 · superseded","Synthetic configuration"]},
+ {"name":"p03-brief-pinned","persona":"manager@demo","org":"demo","path":"/briefs","expect":["December operations review","v1"]},
+ {"name":"p03-lead-scoped","persona":"lead.identity@demo","org":"demo","path":"/portfolio","expect":["Identity Access","the offerings you are assigned"],"forbid":["Developer Platform","Finance ERP","Save review brief"]},
+ {"name":"p03-lead-forbidden-offering","persona":"lead.identity@demo","org":"demo","path":"/portfolio/developer","expect":["Unable to load"],"forbid":["Weekly trend"]},
+ {"name":"p03-leadership","persona":"leader@demo","org":"demo","path":"/portfolio","expect":["Executive dashboard","Offering health"],"forbid":["Data intake"]},
+ {"name":"p03-other-stale","persona":"manager@other","org":"other","path":"/portfolio?date=2026-12-14&window=28","expect":["Data stale","Source data is stale"],"forbid":["Developer Platform"]}
+]}

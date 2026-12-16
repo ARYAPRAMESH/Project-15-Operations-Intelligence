@@ -16,6 +16,19 @@ async function signIn(page, base, persona, org) {
   await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 }), form.locator("button").click()]);
 }
 
+// apiExpect: { "path": "/api/v1/...", "values": ["totals.opened", ...] } — fetch the same figures from the API as the
+// same persona and require each (en-GB formatted) to appear on the rendered page: UI/API consistency evidence.
+async function apiValues(spec, step) {
+  const api = spec.api || "http://127.0.0.1:8000";
+  const login = await fetch(`${api}/api/v1/auth/synthetic-login`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subject: step.persona, org: step.org || "demo" }) }).then((r) => r.json());
+  const data = await fetch(api + step.apiExpect.path, { headers: { Authorization: `Bearer ${login.token}` } }).then((r) => r.json());
+  return step.apiExpect.values.map((p) => {
+    const v = p.split(".").reduce((o, k) => (o == null ? o : o[k]), data);
+    return { path: p, value: v, text: typeof v === "number" ? v.toLocaleString("en-GB") : String(v) };
+  });
+}
+
 async function main() {
   const [specPath, outDir] = process.argv.slice(2);
   const spec = JSON.parse(fs.readFileSync(specPath, "utf8"));
@@ -49,6 +62,10 @@ async function main() {
       await page.waitForLoadState("networkidle");
       const body = await page.evaluate(() => document.body.innerText);
       for (const t of step.expect || []) { const ok = body.toLowerCase().includes(t.toLowerCase()); r.checks.push({ expect: t, ok }); if (!ok) r.ok = false; }
+      if (step.apiExpect) for (const v of await apiValues(spec, step)) {
+        const ok = v.value !== undefined && v.value !== null && body.includes(v.text);
+        r.checks.push({ api_value_rendered: `${v.path}=${v.text}`, ok }); if (!ok) r.ok = false;
+      }
       for (const t of step.forbid || []) { const ok = !body.toLowerCase().includes(t.toLowerCase()); r.checks.push({ forbid: t, ok }); if (!ok) r.ok = false; }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       r.checks.push({ desktop_no_horizontal_overflow: !overflow }); if (overflow) r.ok = false;
