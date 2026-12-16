@@ -1,0 +1,390 @@
+[
+  {
+    "name": "p03-dashboard",
+    "persona": "manager@demo",
+    "path": "/portfolio",
+    "checks": [
+      {
+        "expect": "Executive dashboard",
+        "ok": true
+      },
+      {
+        "expect": "Demand and throughput",
+        "ok": true
+      },
+      {
+        "expect": "Offering health",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platform",
+        "ok": true
+      },
+      {
+        "expect": "Synthetic SLA policy v1",
+        "ok": true
+      },
+      {
+        "expect": "Data fresh",
+        "ok": true
+      },
+      {
+        "expect": "SLA compliance by offering",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "totals.opened=484",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "totals.backlog=57",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "totals.aged_backlog=9",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "totals.open_breached=12",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "totals.reassignment_rate.numerator=91",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "totals.reassignment_rate.denominator=469",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio"
+  },
+  {
+    "name": "p03-offering-developer",
+    "persona": "manager@demo",
+    "path": "/portfolio/developer",
+    "checks": [
+      {
+        "expect": "Weekly trend",
+        "ok": true
+      },
+      {
+        "expect": "SLA compliance",
+        "ok": true
+      },
+      {
+        "expect": "Rule evaluation",
+        "ok": true
+      },
+      {
+        "expect": "raised",
+        "ok": true
+      },
+      {
+        "expect": "Backlog age",
+        "ok": true
+      },
+      {
+        "expect": "Handoffs",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "current.opened=95",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "current.closed=87",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "current.backlog=23",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "current.sla_compliance.numerator=18",
+        "ok": true
+      },
+      {
+        "api_value_rendered": "current.sla_compliance.breached=68",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio/developer"
+  },
+  {
+    "name": "p03-evidence",
+    "persona": "manager@demo",
+    "path": "/portfolio/developer",
+    "checks": [
+      {
+        "expect": "Opened in window",
+        "ok": true
+      },
+      {
+        "expect": "Restricted projection",
+        "ok": true
+      },
+      {
+        "expect": "Source ID",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio/evidence/05c2c08a-a091-45f6-a5df-16e100a72d8b?measure=opened"
+  },
+  {
+    "name": "p03-signals",
+    "persona": "manager@demo",
+    "path": "/portfolio/signals",
+    "checks": [
+      {
+        "expect": "raised",
+        "ok": true
+      },
+      {
+        "expect": "not raised for data reasons",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platform",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio/signals"
+  },
+  {
+    "name": "p03-save-brief",
+    "persona": "manager@demo",
+    "path": "/portfolio",
+    "checks": [
+      {
+        "expect": "Stored review brief",
+        "ok": true
+      },
+      {
+        "expect": "December operations review",
+        "ok": true
+      },
+      {
+        "expect": "Policy v1",
+        "ok": true
+      },
+      {
+        "expect": "Signals at the time",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/briefs/f1545c39-a8fc-4040-9208-cb1c80fc74bc?ok=Review%20brief%20saved%20with%20its%20policy%20and%20cut-off%20pinned."
+  },
+  {
+    "name": "p03-policy-change",
+    "persona": "manager@demo",
+    "path": "/portfolio/policy",
+    "checks": [
+      {
+        "expect": "Version 2 · current",
+        "ok": true
+      },
+      {
+        "expect": "Version history",
+        "ok": true
+      },
+      {
+        "expect": "v1 · superseded",
+        "ok": true
+      },
+      {
+        "expect": "Synthetic configuration",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio/policy?ok=New%20synthetic%20policy%20version%20is%20now%20current.%20Stored%20review%20briefs%20keep%20their%20original%20version."
+  },
+  {
+    "name": "p03-brief-pinned",
+    "persona": "manager@demo",
+    "path": "/briefs",
+    "checks": [
+      {
+        "expect": "December operations review",
+        "ok": true
+      },
+      {
+        "expect": "v1",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/briefs"
+  },
+  {
+    "name": "p03-lead-scoped",
+    "persona": "lead.identity@demo",
+    "path": "/portfolio",
+    "checks": [
+      {
+        "expect": "Identity Access",
+        "ok": true
+      },
+      {
+        "expect": "the offerings you are assigned",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platform",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "forbid": "Save review brief",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio"
+  },
+  {
+    "name": "p03-lead-forbidden-offering",
+    "persona": "lead.identity@demo",
+    "path": "/portfolio/developer",
+    "checks": [
+      {
+        "expect": "Unable to load",
+        "ok": true
+      },
+      {
+        "forbid": "Weekly trend",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio/developer"
+  },
+  {
+    "name": "p03-leadership",
+    "persona": "leader@demo",
+    "path": "/portfolio",
+    "checks": [
+      {
+        "expect": "Executive dashboard",
+        "ok": true
+      },
+      {
+        "expect": "Offering health",
+        "ok": true
+      },
+      {
+        "forbid": "Data intake",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio"
+  },
+  {
+    "name": "p03-other-stale",
+    "persona": "manager@other",
+    "path": "/portfolio?date=2026-12-14&window=28",
+    "checks": [
+      {
+        "expect": "Data stale",
+        "ok": true
+      },
+      {
+        "expect": "Source data is stale",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platform",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio?date=2026-12-14&window=28"
+  }
+]
