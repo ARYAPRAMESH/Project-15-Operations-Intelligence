@@ -1,0 +1,338 @@
+[
+  {
+    "name": "p06-recurrences",
+    "persona": "manager@demo",
+    "path": "/improvement",
+    "checks": [
+      {
+        "expect": "Recurring issues",
+        "ok": true
+      },
+      {
+        "expect": "title-v1",
+        "ok": true
+      },
+      {
+        "expect": "Top recurring issues",
+        "ok": true
+      },
+      {
+        "expect": "Pipeline agent offline",
+        "ok": true
+      },
+      {
+        "expect": "Open knowledge gaps",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvement"
+  },
+  {
+    "name": "p06-recurrence-evidence",
+    "persona": "manager@demo",
+    "path": "/improvement",
+    "checks": [
+      {
+        "expect": "Weekly occurrences",
+        "ok": true
+      },
+      {
+        "expect": "Member evidence",
+        "ok": true
+      },
+      {
+        "expect": "Normalized title matches",
+        "ok": true
+      },
+      {
+        "expect": "Knowledge gaps",
+        "ok": true
+      },
+      {
+        "expect": "Records",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvement/39687dd9-d111-45c1-85f9-d1dc346c1d7a"
+  },
+  {
+    "name": "p06-register",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "Improvement register",
+        "ok": true
+      },
+      {
+        "expect": "Fewer handoffs on recurring ERP invoice errors",
+        "ok": true
+      },
+      {
+        "expect": "Completed",
+        "ok": true
+      },
+      {
+        "expect": "Improved",
+        "ok": true
+      },
+      {
+        "expect": "Approved and published",
+        "ok": true
+      },
+      {
+        "expect": "Not measured yet",
+        "ok": true
+      },
+      {
+        "expect": "Track an intervention",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements"
+  },
+  {
+    "name": "p06-measured",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "1 · Work done?",
+        "ok": true
+      },
+      {
+        "expect": "2 · Did the measure change?",
+        "ok": true
+      },
+      {
+        "expect": "Completed",
+        "ok": true
+      },
+      {
+        "expect": "Improved",
+        "ok": true
+      },
+      {
+        "expect": "does not establish",
+        "ok": true
+      },
+      {
+        "expect": "16 of 39",
+        "ok": true
+      },
+      {
+        "expect": "16 of 46",
+        "ok": true
+      },
+      {
+        "expect": "Frozen plan",
+        "ok": true
+      },
+      {
+        "expect": "Approved and published",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "expect": "No knowledge article",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/e6e387dc-af06-4089-9fb8-9189c12c8239"
+  },
+  {
+    "name": "p06-inconclusive",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "In progress",
+        "ok": true
+      },
+      {
+        "expect": "Not measured yet",
+        "ok": true
+      },
+      {
+        "expect": "inconclusive",
+        "ok": true
+      },
+      {
+        "expect": "follow-up window ends",
+        "ok": true
+      },
+      {
+        "expect": "Why this comparison is not conclusive",
+        "ok": true
+      },
+      {
+        "expect": "can be recorded once the intervention is completed",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/7df2e1b1-cdc6-4321-bf34-b7f2152d7043"
+  },
+  {
+    "name": "p06-correct-outcome",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "r2",
+        "ok": true
+      },
+      {
+        "expect": "corrects r1",
+        "ok": true
+      },
+      {
+        "expect": "Superseded",
+        "ok": true
+      },
+      {
+        "expect": "Awaiting approval",
+        "ok": true
+      },
+      {
+        "expect": "Approve and publish r2",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/e6e387dc-af06-4089-9fb8-9189c12c8239?ok=Correction%20recorded%20as%20a%20new%20revision."
+  },
+  {
+    "name": "p06-approve",
+    "persona": "manager2@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "Approved and published",
+        "ok": true
+      },
+      {
+        "expect": "approved by Taylor Brooks",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/e6e387dc-af06-4089-9fb8-9189c12c8239?ok=Outcome%20approved%20and%20published."
+  },
+  {
+    "name": "p06-lead-readonly",
+    "persona": "lead.identity@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "Improvement register",
+        "ok": true
+      },
+      {
+        "forbid": "Fewer handoffs",
+        "ok": true
+      },
+      {
+        "forbid": "Track an intervention",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements"
+  },
+  {
+    "name": "p06-other-org",
+    "persona": "manager@other",
+    "path": "/improvement",
+    "checks": [
+      {
+        "expect": "Recurring issues",
+        "ok": true
+      },
+      {
+        "forbid": "Pipeline agent offline",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvement"
+  }
+]

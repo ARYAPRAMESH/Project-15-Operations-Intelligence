@@ -1,0 +1,70 @@
+# P06 · Continuous Improvement Centre · Phase report
+
+| Field | Value |
+|---|---|
+| Status | Implemented and validated offline. **Submitted for review; depends on P00–P05 acceptance** (stacked branch). |
+| Branch / base | `p06-improvement-tracking` → base `p05-management-decisions` |
+| **Tested commit** | `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` |
+| Repomix | `docs/evidence/p06/repomix-p06-977fde0.xml` · SHA-256 `d2ee9b4c30c24a8228234d7d8a55ad9fac9ad0da11c88cade6da5dfb3ea9776a` (181 files, security check clean) |
+| Migration head | `0007_p06` |
+
+## Implementation summary
+
+* **Configurable outcome measurement (Product Lead decision).** The synthetic measurement policy now carries these keys:
+  * `outcome_before_days` / `outcome_after_days`: follow-up windows.
+  * `outcome_min_sample`.
+  * Evidence eligibility: `outcome_eligible_priorities`, `outcome_require_event_coverage` and `outcome_min_coverage_share`.
+  * Validity: `outcome_max_mix_shift` and `outcome_min_effect`.
+  * Recurrence settings: `recurrence_window_days` and `recurrence_min_members`.
+  * They are versioned through the existing P03 policy workflow.
+* **Recurring issues.**
+  * Records are grouped when their normalized title signature (versioned `title-v1`) repeats within an offering and record type, with at least the minimum number of records in the window.
+  * Members are stored with a reason and a weight.
+  * Each group has an evidence view with a weekly occurrence chart.
+  * Managers can refresh the groups.
+* **Improvements** link one P05 intervention (unique) and optionally a recurring issue in the same offering.
+  * Creating one **freezes a baseline plan**: metric (reassignment rate or SLA breach rate), policy id and version, a full snapshot of the criteria, the change date and the windows.
+  * The plan is immutable (trigger). The comparison always recomputes as of the original follow-up cut-off under the frozen criteria, so later policy versions do not change it. The UI shows whether the current policy still matches.
+* **The comparison is observational and never causal.** Both windows show the numerator, the eligible denominator, exclusions by reason, event-coverage share and the priority mix.
+  * **Inconclusive** is reported, with reasons, when any of these hold:
+    * the follow-up window is incomplete;
+    * a sample is below the minimum;
+    * event coverage is below the threshold;
+    * the priority mix shifted beyond the limit.
+  * Otherwise the result is improved, no material change or worsened, using the minimum-effect threshold.
+  * A fixed causality disclaimer is shown and stored with every outcome.
+* **Outcomes.** `POST /interventions/{id}/outcomes`:
+  * is allowed only after the intervention is **completed**, which keeps execution separate from effect;
+  * is idempotent through `Idempotency-Key`;
+  * a correction (`corrects_revision`, with a note) supersedes the previous revision;
+  * a partial unique index guarantees **one effective result** per plan;
+  * a trigger makes outcome content immutable.
+* **Publication** requires `outcomes.approve` (operations managers) through `POST /improvements/{id}/outcomes/{rev}/approve`, and applies only to the current submitted revision.
+* **Knowledge gaps** record an observed failure and an owner team, linked to the improvement and its recurring issue.
+* **UI:**
+  * **Recurring issues**: KPIs, a ranked bar list and a table.
+  * **Recurring issue detail**: weekly chart, member evidence, knowledge gaps and linked improvements.
+  * **Improvement register**: separate *Work* and *Measured effect* columns, plus the track-an-intervention form.
+  * **Improvement detail**: "1 · Work done?" next to "2 · Did the measure change?", the causality notice, a before/after bar chart, denominators, priority-mix bars, limitations, the frozen plan, outcome revisions with correction and approval, and knowledge gaps.
+
+## Acceptance coverage
+
+| Check | Evidence | Result |
+|---|---|---|
+| P06-F01 4/10 vs 2/10 transfers | `test_f01_*`: 4/10 = 0.40 and 2/10 = 0.20 reconcile, with delta −0.20 → improved and the causality text present. Seeded demo: 16/39 (41.0%) → 16/46 (34.8%), rendered and checked in `p06-measured` | **PASS** |
+| P06-F02 removed after-window coverage or shifted severity mix | `test_f02_*`: 5 after-window records without coverage are excluded and counted → `incomplete_event_coverage` → inconclusive; a 50-point priority-mix shift → `case_mix_shift` → inconclusive; samples below the minimum and incomplete follow-up are also inconclusive. Browser: `p06-inconclusive` | **PASS** |
+| P06-I01 retry and later correction | `test_i01_*`: an outcome before completion → `NOT_COMPLETED`; a retry with the same key replays revision 1; a second submission without a correction → `OUTCOME_EXISTS`; a correction creates r2 superseding r1; a stale correction → `STALE_REVISION`; exactly one effective row; database triggers block edits to the outcome content and the plan. Browser: `p06-correct-outcome` | **PASS** |
+| P06-S01 approval without authority | `test_s01_*`: an in-scope lead can read but gets 403 on approve and correct; another org gets 404; an out-of-scope lead gets 404 on the detail and the comparison and sees nothing in the list; outcomes are unchanged afterwards; an authorized manager then approves | **PASS** |
+| P06-U01 completion and effect are separate | `test_u01_*` and browser `p06-register` / `p06-measured` / `p06-inconclusive`: Completed + Improved (approved) and In progress + Not measured (inconclusive preview) appear as distinct states. Frozen comparison: after a new policy version (min sample 500), the comparison is identical and flagged "current version differs" | **PASS** |
+| Regression | P00–P05 suites passing | **PASS** |
+
+Totals: backend **38/38 tests OK**, web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
+
+## Limitations
+
+* The recurrence signature uses normalized titles only (`title-v1`). Semantic clustering is a future signature version.
+* The seeded measured improvement uses a retrospective change date (cut-off − 28 days) so the synthetic data covers a complete follow-up window. This is stated in the seed.
+* Knowledge-gap status changes (open → addressed) are not yet exposed in the UI.
+
+**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
+**CONTINUITY:** next is P07 (stacked branch `p07-workforce-intelligence`).
