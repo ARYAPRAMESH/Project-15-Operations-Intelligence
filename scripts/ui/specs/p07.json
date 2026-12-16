@@ -1,0 +1,17 @@
+{"base":"http://127.0.0.1:3000","api":"http://127.0.0.1:8000","steps":[
+ {"name":"p07-coverage","persona":"manager@demo","org":"demo","path":"/workforce","expect":["Coverage heatmap","Gaps and unknown shifts","Femi Adeyemi","skill expired 2026-11-20","No roster evidence for this shift","fixture_coverage.csv","supplied fixture","supplementary"]},
+ {"name":"p07-skills","persona":"manager@demo","org":"demo","path":"/workforce/skills","expect":["Specialist dependency","Single point of dependency","Elif Kaya","Lapsed: Femi Adeyemi","Skills matrix","valid"]},
+ {"name":"p07-workload","persona":"manager@demo","org":"demo","path":"/workforce/workload","expect":["New work per rostered hour","Individuals are never scored or ranked","shifts without roster"]},
+ {"name":"p07-request-pairing","persona":"lead.developer@demo","org":"demo","path":"/workforce/requests",
+  "actions":[{"select":"select[name=\"kind\"]","value":"temporary_pairing"},{"select":"select[name=\"skill\"]","value":"platform-specialist"},{"select":"select[name=\"staff_ref\"]","value":"S-DV-1"},
+             {"fill":"input[name=\"window_start\"]","value":"2026-12-07"},{"fill":"input[name=\"window_end\"]","value":"2026-12-18"},
+             {"fill":"textarea[name=\"reason\"]","value":"Pair Elif with a desk analyst on pipeline incidents while Femi renews the skill."},{"click":"button:has-text(\"Submit request\")"},{"waitFor":"sent to a supervisor"}],
+  "expect":["Temporary pairing","Platform specialist","requested","Developer Platform Engineering","Operations manager (supervisor)","Elif Kaya","Noah Fischer","Cancel request"],"forbid":["Mark completed","Decline"]},
+ {"name":"p07-supervisor-approve","persona":"manager@demo","org":"demo","path":"/workforce/requests",
+  "actions":[{"click":"table a:has-text(\"Temporary pairing\") >> nth=0"},{"waitFor":"Next status"},{"fill":"textarea[name=\"reason\"]","value":"Approved for two weeks"},{"click":"button:has-text(\"Record\")"},{"waitFor":"Request approved"}],
+  "expect":["approved","Morgan Lee (operations manager)","Approved for two weeks","Mark completed"]},
+ {"name":"p07-leadership-aggregate","persona":"leader@demo","org":"demo","path":"/workforce","expect":["approved aggregates","Daily coverage by offering","With a gap"],"forbid":["Femi","Elif","Alex Moreno","Coverage heatmap"]},
+ {"name":"p07-leadership-skills","persona":"leader@demo","org":"demo","path":"/workforce/skills","expect":["Aggregate view","fewer than 3","Single point of dependency"],"forbid":["Femi","Elif","Skills matrix"]},
+ {"name":"p07-lead-scope","persona":"lead.identity@demo","org":"demo","path":"/workforce","expect":["Identity Access","12 covered"],"forbid":["Developer Platforms","Femi"]},
+ {"name":"p07-other-org","persona":"manager@other","org":"other","path":"/workforce","expect":["Coverage by shift","No shifts in scope"],"forbid":["Femi","Developer Platforms"]}
+]}
