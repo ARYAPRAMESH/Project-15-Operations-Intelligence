@@ -76,6 +76,10 @@ def generate(seed=1515):
                     hours = BASE_HOURS[pri] * slow_now * rng.lognormvariate(0, 0.55)
                     if rtype == "case":
                         hours *= 1.4
+                    pause = None
+                    if rng.random() < 0.12:  # waiting on the customer / a third party: an on-hold period
+                        pause = (opened + timedelta(hours=hours * 0.3), rng.uniform(4, 36))
+                        hours += pause[1]
                     closed = opened + timedelta(hours=hours)
                     is_closed = closed < ANCHOR - timedelta(hours=2)
                     resolver = resolvers[0]
@@ -93,6 +97,20 @@ def generate(seed=1515):
                                                "event_type": "assignment", "from_value": current, "to_value": nxt})
                                 current = nxt
                         resolver = current
+                    on_hold_now = False
+                    if pause and pause[0] < ANCHOR:
+                        resume = pause[0] + timedelta(hours=pause[1])
+                        eid += 1
+                        events.append({"organization": "demo", "instance": "synthetic", "record_type": rtype,
+                                       "source_id": sid, "event_id": f"{sid}-P{eid}", "event_at": _fmt(pause[0]),
+                                       "event_type": "status", "from_value": "in_progress", "to_value": "on_hold"})
+                        if resume < ANCHOR:
+                            eid += 1
+                            events.append({"organization": "demo", "instance": "synthetic", "record_type": rtype,
+                                           "source_id": sid, "event_id": f"{sid}-R{eid}", "event_at": _fmt(resume),
+                                           "event_type": "status", "from_value": "on_hold", "to_value": "in_progress"})
+                        else:
+                            on_hold_now = True
                     if is_closed:
                         eid += 1
                         events.append({"organization": "demo", "instance": "synthetic", "record_type": rtype,
@@ -104,7 +122,7 @@ def generate(seed=1515):
                     records.append({
                         "organization": "demo", "instance": "synthetic", "record_type": rtype, "source_id": sid,
                         "offering": offering, "opened_at": _fmt(opened), "source_updated_at": _fmt(updated),
-                        "status": ("Closed" if rng.random() < 0.7 else "Resolved") if is_closed else rng.choice(OPEN_STATUSES),
+                        "status": ("Closed" if rng.random() < 0.7 else "Resolved") if is_closed else ("On Hold" if on_hold_now else rng.choice(OPEN_STATUSES)),
                         "resolver": "Contractor Pool" if unmapped else resolver,
                         "priority": "" if rng.random() < 0.02 else pri,
                         "closed_at": _fmt(closed) if is_closed and rng.random() > 0.05 else "",
