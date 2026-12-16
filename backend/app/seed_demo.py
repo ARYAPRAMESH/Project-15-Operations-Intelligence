@@ -212,7 +212,29 @@ def seed_policy(conn):
                       "r": json.dumps(SYNTHETIC_POLICY["rules"])})
 
 
-STEPS = [seed_identity, seed_operational, seed_policy]
+AGENT_LIMITS = {"max_tool_calls": 10, "max_turns": 14, "max_total_tokens": 60000, "max_output_tokens": 1200, "timeout_seconds": 30}
+
+
+def seed_agents(conn):
+    """P04: server-side agent profiles (deployment configuration) and two demonstration investigations."""
+    for org in ORGS:
+        conn.execute(text("""INSERT INTO agent_profile(id, org_id, key, provider, model, limits, config, enabled, is_default, note)
+            VALUES (:id, :o, 'fixture-offline', 'fixture', 'deterministic-fixture-v1', CAST(:l AS jsonb), '{"scenario": "normal"}', true, true,
+                    'Offline deterministic adapter used for verification with synthetic data.') ON CONFLICT DO NOTHING"""),
+                     {"id": seed_id(org, "agent", "fixture"), "o": org_id(org), "l": json.dumps(AGENT_LIMITS)})
+        conn.execute(text("""INSERT INTO agent_profile(id, org_id, key, provider, model, endpoint_ref, secret_ref, limits, enabled, note)
+            VALUES (:id, :o, 'live-http', 'openai_compatible', 'approved-model-pending', 'approved-llm', 'env:P15_LLM_API_KEY',
+                    CAST(:l AS jsonb), false, 'Generic HTTP adapter. Live validation requires separate authorization; disabled.')
+            ON CONFLICT DO NOTHING"""), {"id": seed_id(org, "agent", "live"), "o": org_id(org), "l": json.dumps(AGENT_LIMITS)})
+    if conn.execute(text("SELECT count(*) FROM investigation_run")).scalar_one():
+        return
+    from app.modules.investigation import create_run
+    for key, question in (("developer", "Why has SLA compliance for Developer Platforms deteriorated, and are resolver handoffs involved?"),
+                          ("erp", "Is the high reassignment rate on Finance ERP linked to missed targets?")):
+        create_run(conn, str(org_id("demo")), str(principal_id("manager@demo")), str(offering_id("demo", key)), question, "sla_deterioration")
+
+
+STEPS = [seed_identity, seed_operational, seed_policy, seed_agents]
 
 
 def seed():

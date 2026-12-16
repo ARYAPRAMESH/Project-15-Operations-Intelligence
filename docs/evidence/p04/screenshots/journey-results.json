@@ -1,0 +1,314 @@
+[
+  {
+    "name": "p04-queue",
+    "persona": "manager@demo",
+    "path": "/investigations",
+    "checks": [
+      {
+        "expect": "Investigation queue",
+        "ok": true
+      },
+      {
+        "expect": "Draft ready",
+        "ok": true
+      },
+      {
+        "expect": "Suggested from signals",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "expect": "Start an investigation",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/investigations"
+  },
+  {
+    "name": "p04-start-run",
+    "persona": "manager@demo",
+    "path": "/investigations",
+    "checks": [
+      {
+        "expect": "Deterministic baseline",
+        "ok": true
+      },
+      {
+        "expect": "Evidence explorer",
+        "ok": true
+      },
+      {
+        "expect": "Tool audit",
+        "ok": true
+      },
+      {
+        "expect": "resolver_pattern",
+        "ok": true
+      },
+      {
+        "expect": "Related pattern",
+        "ok": true
+      },
+      {
+        "expect": "Network Connectivity",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/investigations/3b1f4477-f228-44b6-9e66-31460685130c?ok=Investigation%20queued%20%E2%80%94%20the%20agent%20is%20gathering%20evidence."
+  },
+  {
+    "name": "p04-finding",
+    "persona": "manager@demo",
+    "path": "/findings?status=draft",
+    "checks": [
+      {
+        "expect": "AI-drafted and not yet reviewed",
+        "ok": true
+      },
+      {
+        "expect": "Supporting",
+        "ok": true
+      },
+      {
+        "expect": "Opposing",
+        "ok": true
+      },
+      {
+        "expect": "Data gaps",
+        "ok": true
+      },
+      {
+        "expect": "Draft recommendation",
+        "ok": true
+      },
+      {
+        "expect": "Revision history",
+        "ok": true
+      },
+      {
+        "expect": "agent draft",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/findings/899593d7-e690-43db-bfea-d936eea395c0"
+  },
+  {
+    "name": "p04-review-correct",
+    "persona": "manager@demo",
+    "path": "/findings?status=draft",
+    "checks": [
+      {
+        "expect": "Revision 2",
+        "ok": true
+      },
+      {
+        "expect": "correct",
+        "ok": true
+      },
+      {
+        "expect": "pilot a routing rule",
+        "ok": true
+      },
+      {
+        "expect": "supported",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/findings/899593d7-e690-43db-bfea-d936eea395c0?ok=Review%20recorded%20as%20a%20new%20revision."
+  },
+  {
+    "name": "p04-request-evidence",
+    "persona": "manager@demo",
+    "path": "/findings?status=draft",
+    "checks": [
+      {
+        "expect": "needs evidence",
+        "ok": true
+      },
+      {
+        "expect": "request evidence",
+        "ok": true
+      },
+      {
+        "expect": "Need resolver workload data",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/findings/899593d7-e690-43db-bfea-d936eea395c0?ok=Review%20recorded%20as%20a%20new%20revision."
+  },
+  {
+    "name": "p04-findings-list",
+    "persona": "manager@demo",
+    "path": "/findings",
+    "checks": [
+      {
+        "expect": "Findings",
+        "ok": true
+      },
+      {
+        "expect": "needs evidence",
+        "ok": true
+      },
+      {
+        "expect": "draft",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/findings"
+  },
+  {
+    "name": "p04-lead-scope",
+    "persona": "lead.identity@demo",
+    "path": "/investigations",
+    "checks": [
+      {
+        "expect": "Investigation queue",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Start an investigation",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/investigations"
+  },
+  {
+    "name": "p04-ai-status",
+    "persona": "auditor@demo",
+    "path": "/ai-status",
+    "checks": [
+      {
+        "expect": "fixture-offline",
+        "ok": true
+      },
+      {
+        "expect": "live-http",
+        "ok": true
+      },
+      {
+        "expect": "disabled",
+        "ok": true
+      },
+      {
+        "expect": "value never shown",
+        "ok": true
+      },
+      {
+        "expect": "Deterministic fallback",
+        "ok": true
+      },
+      {
+        "expect": "not allowlisted",
+        "ok": true
+      },
+      {
+        "forbid": "sk-",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/ai-status"
+  },
+  {
+    "name": "p04-other-org",
+    "persona": "manager@other",
+    "path": "/investigations",
+    "checks": [
+      {
+        "expect": "Investigation queue",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/investigations"
+  }
+]

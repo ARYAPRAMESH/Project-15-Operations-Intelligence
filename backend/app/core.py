@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from app.db import engine
 
-EXPECTED_REVISION = "0004_p03"
+EXPECTED_REVISION = "0005_p04"
 POLICY_VERSION = "rbac-v1"
 SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
 
@@ -136,11 +136,21 @@ def create_session(conn, principal_id, org_id, hours=12):
 
 def load_ctx(conn, token, correlation_id):
     row = conn.execute(text("""
-        SELECT s.principal_id, s.org_id, o.key AS org_key, o.name AS org_name, p.display_name, p.subject
-        FROM app_session s JOIN principal p ON p.id = s.principal_id JOIN organization o ON o.id = s.org_id
-        JOIN membership m ON m.org_id = s.org_id AND m.principal_id = s.principal_id AND m.status = 'active'
+        SELECT s.principal_id, s.org_id FROM app_session s
         WHERE s.token_hash = :h AND s.revoked_at IS NULL AND s.expires_at > now()
     """), {"h": hash_token(token)}).mappings().one_or_none()
+    if row is None:
+        return None
+    return principal_ctx(conn, row["org_id"], row["principal_id"], correlation_id)
+
+
+def principal_ctx(conn, org_id, principal_id, correlation_id=None):
+    """Resolve a principal's CURRENT authority in an organization (used per request and by workers before publishing)."""
+    row = conn.execute(text("""
+        SELECT m.principal_id, m.org_id, o.key AS org_key, o.name AS org_name, p.display_name, p.subject
+        FROM membership m JOIN principal p ON p.id = m.principal_id JOIN organization o ON o.id = m.org_id
+        WHERE m.org_id = :o AND m.principal_id = :p AND m.status = 'active'
+    """), {"o": str(org_id), "p": str(principal_id)}).mappings().one_or_none()
     if row is None:
         return None
     grants = conn.execute(text("""

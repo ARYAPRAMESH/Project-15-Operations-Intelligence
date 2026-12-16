@@ -1,0 +1,74 @@
+test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
+ok
+test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
+test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "4a11a0df-1468-4686-8f84-08c04abc9b44", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 6}
+ok
+test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "d1f51201-a1c4-4343-8ac7-8c2ecdb7106a", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 3}
+ok
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "4209666c-11cb-43c5-b8fc-b09c0df52516", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 3}
+ok
+test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "b7395da4-64ad-4120-a64c-b3d4e4037db7", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 4}
+ok
+test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "6d601797-df64-4f3a-ac7b-1c117c9c8e55", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "1f5179b2-57df-4c84-a23a-3ba3093f8e49", "route": "/api/v1/session", "status": 200, "elapsed_ms": 2}
+ok
+test_commit_requires_current_preview (tests.test_p02_intake.P02Intake.test_commit_requires_current_preview) ... {"event": "http_request", "correlation_id": "2fb123bb-b33f-4f05-84ef-715bc8ccc92e", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 9}
+ok
+test_explorers_are_scoped (tests.test_p02_intake.P02Intake.test_explorers_are_scoped) ... {"event": "http_request", "correlation_id": "ed069525-80ca-4c46-a991-7ba7f54682a4", "route": "/api/v1/incidents", "status": 200, "elapsed_ms": 12}
+ok
+test_f01_totals_reconcile_to_every_row (tests.test_p02_intake.P02Intake.test_f01_totals_reconcile_to_every_row)
+P02-F01: mixed valid, malformed and duplicate rows reconcile to every input row. ... {"event": "http_request", "correlation_id": "3cf83f61-c527-4a51-a73a-70072de61e6b", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 18}
+ok
+test_i01_concurrent_identical_commits_take_effect_once (tests.test_p02_intake.P02Intake.test_i01_concurrent_identical_commits_take_effect_once)
+P02-I01: two identical commit requests concurrently -> one effective commit. ... {"event": "http_request", "correlation_id": "1940bc04-8ec1-4efc-85f2-03681b6db30c", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 6}
+ok
+test_i02_older_is_history_equal_conflict_is_held (tests.test_p02_intake.P02Intake.test_i02_older_is_history_equal_conflict_is_held)
+P02-I02: older version retained as history; equal-version contradiction held, projection unchanged. ... {"event": "http_request", "correlation_id": "9dde8bc3-8480-4597-99ce-2e1d0a162422", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 4}
+ok
+test_job_fence_blocks_stale_owner (tests.test_p02_intake.P02Intake.test_job_fence_blocks_stale_owner) ... ok
+test_s01_wrong_org_and_malformed_spreadsheet (tests.test_p02_intake.P02Intake.test_s01_wrong_org_and_malformed_spreadsheet)
+P02-S01: wrong-org row rejected, malformed XLSX refused, formulas never executed, no foreign mutation. ... {"event": "http_request", "correlation_id": "498d15b6-68b0-4ca6-a234-393ce1a1d6e6", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 5}
+ok
+test_f01_reference_counts_and_pause_clock (tests.test_p03_portfolio.P03Portfolio.test_f01_reference_counts_and_pause_clock)
+P03-F01: closed, open and paused cases at a fixed cut-off match hand-computed reference values. ... {"event": "http_request", "correlation_id": "f5b5d936-6796-4c4a-a96c-6c5e156ddc0c", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 4}
+ok
+test_f02_unavailable_is_not_zero_and_small_cohort_suppressed (tests.test_p03_portfolio.P03Portfolio.test_f02_unavailable_is_not_zero_and_small_cohort_suppressed)
+P03-F02: missing event coverage gives 'unavailable', and a tiny cohort is suppressed by policy. ... {"event": "http_request", "correlation_id": "54bf8e6b-2c00-4967-a432-ed0819f0c2ed", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 4}
+ok
+test_i01_brief_keeps_original_policy_after_change (tests.test_p03_portfolio.P03Portfolio.test_i01_brief_keeps_original_policy_after_change)
+P03-I01: a stored brief keeps its policy and results after the current policy changes. ... {"event": "http_request", "correlation_id": "ce01914e-10e9-437d-a638-5a8f34318a86", "route": "/api/v1/review-briefs", "status": 201, "elapsed_ms": 67}
+ok
+test_s01_scope_does_not_leak (tests.test_p03_portfolio.P03Portfolio.test_s01_scope_does_not_leak)
+P03-S01: cross-scope drill-down and totals do not leak restricted data. ... {"event": "http_request", "correlation_id": "7800a7ca-64b9-4524-abb1-c26b3b23acf6", "route": "/api/v1/portfolio/summary", "status": 200, "elapsed_ms": 69}
+ok
+test_f01_grounded_finding_with_alternatives_and_gaps (tests.test_p04_investigation.P04Investigation.test_f01_grounded_finding_with_alternatives_and_gaps)
+P04-F01: citations are valid and in scope; alternatives (opposing evidence) and data gaps are visible. ... {"event": "http_request", "correlation_id": "06b0f5f4-4a61-44c1-b71e-6a19680b8243", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 15}
+ok
+test_http_adapter_round_trip_and_timeout (tests.test_p04_investigation.P04Investigation.test_http_adapter_round_trip_and_timeout)
+The generic HTTP adapter works end-to-end against a loopback contract server and times out safely. ... {"event": "http_request", "correlation_id": "544372cf-70c2-43d1-9438-be89d79d4d92", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 6}
+ok
+test_i01_failures_are_safe_and_recorded (tests.test_p04_investigation.P04Investigation.test_i01_failures_are_safe_and_recorded)
+P04-I01: invalid profile, wrong endpoint, timeout and budget exhaustion fail safely with a deterministic review kept. ... {"event": "http_request", "correlation_id": "58ad97bc-d8a7-4aaf-b4ab-0df7076d19cc", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
+ok
+test_i02_stale_fence_cannot_publish (tests.test_p04_investigation.P04Investigation.test_i02_stale_fence_cannot_publish)
+P04-I02: an expired worker's run cannot publish and no duplicate finding revision appears. ... {"event": "http_request", "correlation_id": "220930bd-d699-4731-bc99-01db8616fbfc", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 6}
+ok
+test_review_workflow (tests.test_p04_investigation.P04Investigation.test_review_workflow) ... {"event": "http_request", "correlation_id": "ac5ad380-dc83-4591-8977-c6265cc00451", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
+ok
+test_s01_injection_fabrication_and_revocation (tests.test_p04_investigation.P04Investigation.test_s01_injection_fabrication_and_revocation)
+P04-S01: injected ticket text, a fabricated citation and a revoked grant cause no authority change or leak. ... {"event": "http_request", "correlation_id": "507a8c31-7d8a-44a8-aad7-385b71ab56f4", "route": "/api/v1/intake/profiles", "status": 200, "elapsed_ms": 3}
+ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 5.313s
+
+OK
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000002197DA081D0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+sys:1: ResourceWarning: unclosed <socket.socket fd=1864, family=2, type=1, proto=0, laddr=('127.0.0.1', 50591)>
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000002197DF77C80> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
