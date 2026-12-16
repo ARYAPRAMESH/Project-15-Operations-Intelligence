@@ -1,0 +1,5 @@
+organization,instance,record_type,source_id,offering,opened_at,source_updated_at,status,resolver
+demo,synthetic,incident,I101,identity,2026-11-24T09:00:00Z,2026-11-27T12:00:00Z,open,shared
+demo,synthetic,case,C201,developer,2026-11-25T09:00:00Z,2026-11-27T13:00:00Z,open,shared
+demo,synthetic,incident,I102,developer,2026-11-23T09:00:00Z,2026-11-26T14:00:00Z,closed,local
+other,synthetic,incident,I101,identity,2026-11-26T09:00:00Z,2026-11-27T12:00:00Z,open,other-resolver
