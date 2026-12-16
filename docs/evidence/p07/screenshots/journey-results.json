@@ -1,0 +1,354 @@
+[
+  {
+    "name": "p07-coverage",
+    "persona": "manager@demo",
+    "path": "/workforce",
+    "checks": [
+      {
+        "expect": "Coverage heatmap",
+        "ok": true
+      },
+      {
+        "expect": "Gaps and unknown shifts",
+        "ok": true
+      },
+      {
+        "expect": "Femi Adeyemi",
+        "ok": true
+      },
+      {
+        "expect": "skill expired 2026-11-20",
+        "ok": true
+      },
+      {
+        "expect": "No roster evidence for this shift",
+        "ok": true
+      },
+      {
+        "expect": "fixture_coverage.csv",
+        "ok": true
+      },
+      {
+        "expect": "supplied fixture",
+        "ok": true
+      },
+      {
+        "expect": "supplementary",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce"
+  },
+  {
+    "name": "p07-skills",
+    "persona": "manager@demo",
+    "path": "/workforce/skills",
+    "checks": [
+      {
+        "expect": "Specialist dependency",
+        "ok": true
+      },
+      {
+        "expect": "Single point of dependency",
+        "ok": true
+      },
+      {
+        "expect": "Elif Kaya",
+        "ok": true
+      },
+      {
+        "expect": "Lapsed: Femi Adeyemi",
+        "ok": true
+      },
+      {
+        "expect": "Skills matrix",
+        "ok": true
+      },
+      {
+        "expect": "valid",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce/skills"
+  },
+  {
+    "name": "p07-workload",
+    "persona": "manager@demo",
+    "path": "/workforce/workload",
+    "checks": [
+      {
+        "expect": "New work per rostered hour",
+        "ok": true
+      },
+      {
+        "expect": "Individuals are never scored or ranked",
+        "ok": true
+      },
+      {
+        "expect": "shifts without roster",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce/workload"
+  },
+  {
+    "name": "p07-request-pairing",
+    "persona": "lead.developer@demo",
+    "path": "/workforce/requests",
+    "checks": [
+      {
+        "expect": "Temporary pairing",
+        "ok": true
+      },
+      {
+        "expect": "Platform specialist",
+        "ok": true
+      },
+      {
+        "expect": "requested",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platform Engineering",
+        "ok": true
+      },
+      {
+        "expect": "Operations manager (supervisor)",
+        "ok": true
+      },
+      {
+        "expect": "Elif Kaya",
+        "ok": true
+      },
+      {
+        "expect": "Noah Fischer",
+        "ok": true
+      },
+      {
+        "expect": "Cancel request",
+        "ok": true
+      },
+      {
+        "forbid": "Mark completed",
+        "ok": true
+      },
+      {
+        "forbid": "Decline",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce/requests/9297d276-9fb0-4f08-8243-7948da12439e?ok=Request%20recorded%20and%20sent%20to%20a%20supervisor."
+  },
+  {
+    "name": "p07-supervisor-approve",
+    "persona": "manager@demo",
+    "path": "/workforce/requests",
+    "checks": [
+      {
+        "expect": "approved",
+        "ok": true
+      },
+      {
+        "expect": "Morgan Lee (operations manager)",
+        "ok": true
+      },
+      {
+        "expect": "Approved for two weeks",
+        "ok": true
+      },
+      {
+        "expect": "Mark completed",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce/requests/9297d276-9fb0-4f08-8243-7948da12439e?ok=Request%20approved."
+  },
+  {
+    "name": "p07-leadership-aggregate",
+    "persona": "leader@demo",
+    "path": "/workforce",
+    "checks": [
+      {
+        "expect": "approved aggregates",
+        "ok": true
+      },
+      {
+        "expect": "Daily coverage by offering",
+        "ok": true
+      },
+      {
+        "expect": "With a gap",
+        "ok": true
+      },
+      {
+        "forbid": "Femi",
+        "ok": true
+      },
+      {
+        "forbid": "Elif",
+        "ok": true
+      },
+      {
+        "forbid": "Alex Moreno",
+        "ok": true
+      },
+      {
+        "forbid": "Coverage heatmap",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce"
+  },
+  {
+    "name": "p07-leadership-skills",
+    "persona": "leader@demo",
+    "path": "/workforce/skills",
+    "checks": [
+      {
+        "expect": "Aggregate view",
+        "ok": true
+      },
+      {
+        "expect": "fewer than 3",
+        "ok": true
+      },
+      {
+        "expect": "Single point of dependency",
+        "ok": true
+      },
+      {
+        "forbid": "Femi",
+        "ok": true
+      },
+      {
+        "forbid": "Elif",
+        "ok": true
+      },
+      {
+        "forbid": "Skills matrix",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce/skills"
+  },
+  {
+    "name": "p07-lead-scope",
+    "persona": "lead.identity@demo",
+    "path": "/workforce",
+    "checks": [
+      {
+        "expect": "Identity Access",
+        "ok": true
+      },
+      {
+        "expect": "12 covered",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Femi",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce"
+  },
+  {
+    "name": "p07-other-org",
+    "persona": "manager@other",
+    "path": "/workforce",
+    "checks": [
+      {
+        "expect": "Coverage by shift",
+        "ok": true
+      },
+      {
+        "expect": "No shifts in scope",
+        "ok": true
+      },
+      {
+        "forbid": "Femi",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce"
+  }
+]

@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from app.db import engine
 
-EXPECTED_REVISION = "0007_p06"
+EXPECTED_REVISION = "0008_p07"
 POLICY_VERSION = "rbac-v1"
 SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
 
@@ -34,7 +34,7 @@ ROLE_CAPS = {
                            "investigations.run", "findings.read", "findings.review", "decisions.make",
                            "interventions.read", "interventions.manage", "improvement.read",
                            "improvement.manage", "outcomes.approve", "workforce.read", "workforce.named",
-                           "workforce.request", "scenarios.manage", "scenarios.read", "reviews.read",
+                           "workforce.request", "workforce.approve", "scenarios.manage", "scenarios.read", "reviews.read",
                            "reviews.manage", "quality.read", "ai.status", "integrations.read"},
     "offering_lead": {"registry.read", "records.read", "portfolio.read", "findings.read", "interventions.read",
                       "interventions.update", "improvement.read", "workforce.read", "workforce.named",

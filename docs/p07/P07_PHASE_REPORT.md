@@ -1,0 +1,66 @@
+# P07 · Workforce Intelligence · Phase report
+
+| Field | Value |
+|---|---|
+| Status | Implemented and validated offline. **Submitted for review; depends on P00–P06 acceptance** (stacked branch). |
+| Branch / base | `p07-workforce-intelligence` → base `p06-improvement-tracking` |
+| **Tested commit** | `6292061e09babbfa97a72e3a78963cf83fbb0e31` |
+| Repomix | `docs/evidence/p07/repomix-p07-6292061.xml` · SHA-256 `5296eb1f12e8eb797942ccffaad61403b5ec3ea7eab9a2a4de6b406eb8b239db` (204 files, security check clean) |
+| Migration head | `0008_p07` |
+
+## Product Lead decision applied
+
+The **supplied** `fixture_coverage.csv` is used unchanged. **Supplementary synthetic fixtures** are generated deterministically by `backend/tools/make_workforce_fixtures.py`, with fictional people only:
+
+* `synthetic_roster.csv`
+* `synthetic_skills.csv`
+* `synthetic_workforce_coverage.csv`
+
+They are loaded by a separate workforce loader that records provenance (`supplied_fixture` / `supplementary_synthetic`) and a checksum. **The P02 intake contract is not expanded.**
+
+## Implementation summary
+
+* **Coverage from evidence, not assertion.** A shift's available cover is the number of rostered people holding the shift's skill, for that offering, *valid for the whole shift*.
+  * People who are rostered but not counted are listed with the reason, for example "skill expired 2026-11-20".
+  * A shift with **no roster evidence is UNKNOWN**, with no proposed diagnosis.
+  * The supplied fixture's declared `available` is cross-checked: identity 1/1 and developer 0/1 match the derived values.
+* **No staff scoring and no automated allocation.**
+  * Workload compares new and closed work with rostered specialist hours per offering only, and shows a note where roster evidence is missing.
+  * Specialist dependency shows how many people hold a skill (critical ≤ 1, elevated 2), not how they perform.
+* **Disclosure is enforced server-side** across the API and the CSV export (`GET /workforce/export.csv`, BFF route `/workforce/export`):
+  * **named** (`workforce.named`: operations manager, offering lead within scope) sees names;
+  * **team** level sees counts only;
+  * **aggregate** (`workforce.aggregate`: leadership) sees daily or offering aggregates, with no shift staffing, no matrix and no names.
+  * Counts below the policy `workforce_min_group` (3) are suppressed as "fewer than 3" for aggregate viewers, which prevents small-group inference.
+* **Support and training requests** (backup, mentoring, cross-training, temporary pairing):
+  * The owner team is the offering's current owner team. The **approver is a supervisor** (`workforce.approve`, operations manager).
+  * Status flow: requested → approved / declined → completed, or cancelled (by the requester or a supervisor).
+  * Each request is versioned (`expected_version`), and scope is rechecked against *current* grants on every transition.
+  * The transition log is append-only (trigger) and records actor, role and reason. Every action is audited.
+* **API:** `GET /workforce/coverage`, `/workforce/skills`, `/workforce/workload`, `/workforce/dependencies`, `/workforce/export.csv`, `GET/POST /workforce/support-requests`, `GET /workforce/support-requests/{id}`, `POST /workforce/support-requests/{id}/transitions`.
+* **UI:**
+  * **Coverage**: KPIs, a heatmap (offering × shift, valid/required, colour by status), a gaps and unknown table with the evidence behind each, a per-offering bar, evidence sources with load time, and CSV export. Leadership gets an aggregate variant.
+  * **Skills and dependencies**: dependency cards and a named skills matrix (aggregate table for leadership).
+  * **Team workload**: bar chart and table.
+  * **Support requests**: list and form, plus a detail page with history and supervisor actions.
+
+## Acceptance coverage
+
+| Check | Evidence | Result |
+|---|---|---|
+| P07-F01 fully staffed vs uncovered windows | `test_f01_*`: 27 Nov 08:00, from the supplied fixture: identity is required 1 / available 1, covered; developer is required 1 / available 0, gap 1, with Femi not counted (skill expired). ERP evening is 1/2, a gap. Browser: `p07-coverage` | **PASS** |
+| P07-F02 roster removed or skill expired | `test_f02_*`: network weekend shifts have no roster → unknown, with available and gap left empty; workload flags the unrostered shifts. Expiring Elif's skill on 25 Nov increases developer gaps, sets later shifts to 0 available and makes the dependency critical with 0 specialists | **PASS** |
+| P07-S01 leadership names and indirect export | `test_s01_*`: no names or staff refs anywhere in leadership's coverage, skills, dependencies, workload or CSV export; the developer skill count is suppressed (1 < 3); leadership has no access to requests; the auditor gets 403; the identity lead's view and export are scoped; the other org sees nothing. Browser: `p07-leadership-aggregate`, `p07-leadership-skills` | **PASS** |
+| P07-I01 retry after role change | `test_i01_*`: a retry with an old version → `STALE_VERSION`; after the requester's grant is revoked, the retry is denied and the request stays approved | **PASS** |
+| P07-U01 temporary pairing request | `test_u01_*` and browser `p07-request-pairing` / `p07-supervisor-approve`: the owner team is Developer Platform Engineering, the requester Noah Fischer, the named person Elif Kaya; the lead cannot approve; the supervisor approves and completes; the trail and the audit actions are exact | **PASS** |
+| Regression | P00–P06 suites passing | **PASS** |
+
+Totals: backend **43/43 tests OK**, web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
+
+## Limitations
+
+* The roster covers one synthetic week (23–29 Nov 2026). Workload uses that window.
+* A retention policy for named workforce data is not yet configurable. It is recorded for qualification (P11).
+
+**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
+**CONTINUITY:** next is P08 (stacked branch `p08-executive-reviews`).
