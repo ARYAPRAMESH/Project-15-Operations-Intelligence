@@ -1,0 +1,3 @@
+# Keep every file byte-identical to what was committed so SOURCE_MANIFEST.sha256
+# verifies on any OS (Windows core.autocrlf=true would otherwise rewrite LF).
+* -text
