@@ -2,11 +2,32 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P05 · Management Decision Centre |
 | Status | Implemented and validated offline. **Submitted for review; depends on P00–P04 acceptance** (stacked branch). |
 | Branch / base | `p05-management-decisions` → base `p04-agentic-investigation` |
 | **Tested commit** | `d16aa0d5f93651eed32240117e796fd40f1c3291` |
 | Repomix | `docs/evidence/p05/repomix-p05-d16aa0d.xml` · SHA-256 `a59233c258087939218348ee959bafaa2f9ef9c6d88dddb901eb73954bc0f185` (164 files, security check clean) |
 | Migration head | `0006_p05` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p05-management-decisions` · `d16aa0d5f93651eed32240117e796fd40f1c3291` (`docs/evidence/p05/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
 
@@ -50,11 +71,69 @@
 
 Totals: backend **32/32 tests OK**, web typecheck and production build OK, UI journey **10/10 PASS** at 1440 px and 390 px.
 
-## Limitations
+## Outstanding limitations
 
 * An intervention's measurement plan (`measure_plan_id`) is filled in P06.
 * Deferred findings reappear as actionable in the inbox after their date; there is no notification channel.
 * Synthetic personas `manager2@demo` and `lead.developer@demo` were added for delegation and ownership scenarios.
 
-**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
-**CONTINUITY:** next is P06 (stacked branch `p06-improvement-tracking`).
+## Actual validation results
+
+These were run against the tested commit `d16aa0d5f93651eed32240117e796fd40f1c3291` on a fresh database with synthetic data (`docs/evidence/p05/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 32 tests in 6.181 s | `docs/evidence/p05/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p05/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p05/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0006_p05"}` | `docs/evidence/p05/stack-start.txt` |
+| Browser journey | **PASS**: 10 of 10 steps | `docs/evidence/p05/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p05-inbox` | manager@demo /decisions | PASS |
+| `p05-approve` | manager@demo /decisions | PASS |
+| `p05-start-work-as-lead` | lead.developer@demo /interventions?status=planned | PASS |
+| `p05-stale-concurrent` | manager@demo /interventions?status=in_progress | PASS |
+| `p05-escalate` | manager@demo /interventions/escalations | PASS |
+| `p05-cancel-terminal` | manager@demo /interventions?status=escalated | PASS |
+| `p05-delegate` | manager@demo /decisions | PASS |
+| `p05-interventions` | manager@demo /interventions | PASS |
+| `p05-auditor` | auditor@demo /interventions | PASS |
+| `p05-other-org` | manager@other /interventions | PASS |
+
+**Screenshots** (`docs/evidence/p05/screenshots/`, 20 files): `p05-approve-desktop.png`, `p05-approve-narrow.png`, `p05-auditor-desktop.png`, `p05-auditor-narrow.png`, `p05-cancel-terminal-desktop.png`, `p05-cancel-terminal-narrow.png`, `p05-delegate-desktop.png`, `p05-delegate-narrow.png`, `p05-escalate-desktop.png`, `p05-escalate-narrow.png`, `p05-inbox-desktop.png`, `p05-inbox-narrow.png`, `p05-interventions-desktop.png`, `p05-interventions-narrow.png`, `p05-other-org-desktop.png`, `p05-other-org-narrow.png`, `p05-stale-concurrent-desktop.png`, `p05-stale-concurrent-narrow.png`, `p05-start-work-as-lead-desktop.png`, `p05-start-work-as-lead-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p05/repomix-p05-d16aa0d.xml` |
+| SHA-256 | `a59233c258087939218348ee959bafaa2f9ef9c6d88dddb901eb73954bc0f185` (`repomix-p05-d16aa0d.xml.sha256`) |
+| Source | Tested commit `d16aa0d5f93651eed32240117e796fd40f1c3291` |
+| Files packed | 164 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P05 at tested commit `d16aa0d5f93651eed32240117e796fd40f1c3291` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p05-management-decisions` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+
+## CONTINUITY
+
+next is P06 (stacked branch `p06-improvement-tracking`).
