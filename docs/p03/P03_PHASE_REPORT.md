@@ -2,12 +2,33 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P03 · Portfolio Intelligence Centre |
 | Phase post | [Discussion #4](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/4) |
 | Status | Implemented and validated. **Submitted for review; depends on P00–P02 acceptance** (stacked branch). |
 | Branch / base | `p03-portfolio-intelligence` → base `p02-operational-data` |
 | **Tested commit** | `d2a27dfd5271493adb12df23a396279e77624419` |
 | Repomix | `docs/evidence/p03/repomix-p03-d2a27df.xml` · SHA-256 `75af59cb455aae351bd22ecd7f4268998b17e98c6df70e130ecc0922b538cafe` (123 files, security check clean) |
 | Migration head | `0004_p03` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p03-portfolio-intelligence` · `d2a27dfd5271493adb12df23a396279e77624419` (`docs/evidence/p03/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
 
@@ -56,10 +77,69 @@
 
 Totals: backend **20/20 tests OK**, web typecheck and production build OK, UI journey **11/11 PASS** at 1440 px and 390 px.
 
-## Limitations and disposition requests
+## Outstanding limitations
 
 * The clock is elapsed 24×7 time in UTC. A business-hours calendar and holidays are modelled in the policy (`timezone`, `clock`) but only `elapsed_24x7` is enabled, pending an approved calendar.
 * Snapshots are computed on read and cached by key. At the synthetic volume (about 2,900 records) the summary takes about 0.1 s and the 12-week trend about 0.3 s. Observed baselines will be recorded in P11.
 
-**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
-**CONTINUITY:** next is P04 (stacked branch `p04-agentic-investigation`).
+## Actual validation results
+
+These were run against the tested commit `d2a27dfd5271493adb12df23a396279e77624419` on a fresh database with synthetic data (`docs/evidence/p03/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 20 tests in 1.993 s | `docs/evidence/p03/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p03/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p03/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0004_p03"}` | `docs/evidence/p03/stack-start.txt` |
+| Browser journey | **PASS**: 11 of 11 steps | `docs/evidence/p03/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p03-dashboard` | manager@demo /portfolio | PASS |
+| `p03-offering-developer` | manager@demo /portfolio/developer | PASS |
+| `p03-evidence` | manager@demo /portfolio/developer | PASS |
+| `p03-signals` | manager@demo /portfolio/signals | PASS |
+| `p03-save-brief` | manager@demo /portfolio | PASS |
+| `p03-policy-change` | manager@demo /portfolio/policy | PASS |
+| `p03-brief-pinned` | manager@demo /briefs | PASS |
+| `p03-lead-scoped` | lead.identity@demo /portfolio | PASS |
+| `p03-lead-forbidden-offering` | lead.identity@demo /portfolio/developer | PASS |
+| `p03-leadership` | leader@demo /portfolio | PASS |
+| `p03-other-stale` | manager@other /portfolio?date=2026-12-14&window=28 | PASS |
+
+**Screenshots** (`docs/evidence/p03/screenshots/`, 22 files): `p03-brief-pinned-desktop.png`, `p03-brief-pinned-narrow.png`, `p03-dashboard-desktop.png`, `p03-dashboard-narrow.png`, `p03-evidence-desktop.png`, `p03-evidence-narrow.png`, `p03-lead-forbidden-offering-desktop.png`, `p03-lead-forbidden-offering-narrow.png`, `p03-lead-scoped-desktop.png`, `p03-lead-scoped-narrow.png`, `p03-leadership-desktop.png`, `p03-leadership-narrow.png`, `p03-offering-developer-desktop.png`, `p03-offering-developer-narrow.png`, `p03-other-stale-desktop.png`, `p03-other-stale-narrow.png`, `p03-policy-change-desktop.png`, `p03-policy-change-narrow.png`, `p03-save-brief-desktop.png`, `p03-save-brief-narrow.png`, `p03-signals-desktop.png`, `p03-signals-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p03/repomix-p03-d2a27df.xml` |
+| SHA-256 | `75af59cb455aae351bd22ecd7f4268998b17e98c6df70e130ecc0922b538cafe` (`repomix-p03-d2a27df.xml.sha256`) |
+| Source | Tested commit `d2a27dfd5271493adb12df23a396279e77624419` |
+| Files packed | 123 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P03 at tested commit `d2a27dfd5271493adb12df23a396279e77624419` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p03-portfolio-intelligence` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+
+## CONTINUITY
+
+next is P04 (stacked branch `p04-agentic-investigation`).
