@@ -2,11 +2,32 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P07 · Workforce Intelligence |
 | Status | Implemented and validated offline. **Submitted for review; depends on P00–P06 acceptance** (stacked branch). |
 | Branch / base | `p07-workforce-intelligence` → base `p06-improvement-tracking` |
 | **Tested commit** | `6292061e09babbfa97a72e3a78963cf83fbb0e31` |
 | Repomix | `docs/evidence/p07/repomix-p07-6292061.xml` · SHA-256 `5296eb1f12e8eb797942ccffaad61403b5ec3ea7eab9a2a4de6b406eb8b239db` (204 files, security check clean) |
 | Migration head | `0008_p07` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p07-workforce-intelligence` · `6292061e09babbfa97a72e3a78963cf83fbb0e31` (`docs/evidence/p07/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Product Lead decision applied
 
@@ -57,10 +78,67 @@ They are loaded by a separate workforce loader that records provenance (`supplie
 
 Totals: backend **43/43 tests OK**, web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
 
-## Limitations
+## Outstanding limitations
 
 * The roster covers one synthetic week (23–29 Nov 2026). Workload uses that window.
 * A retention policy for named workforce data is not yet configurable. It is recorded for qualification (P11).
 
-**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
-**CONTINUITY:** next is P08 (stacked branch `p08-executive-reviews`).
+## Actual validation results
+
+These were run against the tested commit `6292061e09babbfa97a72e3a78963cf83fbb0e31` on a fresh database with synthetic data (`docs/evidence/p07/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 43 tests in 7.166 s | `docs/evidence/p07/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p07/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p07/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0008_p07"}` | `docs/evidence/p07/stack-start.txt` |
+| Browser journey | **PASS**: 9 of 9 steps | `docs/evidence/p07/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p07-coverage` | manager@demo /workforce | PASS |
+| `p07-skills` | manager@demo /workforce/skills | PASS |
+| `p07-workload` | manager@demo /workforce/workload | PASS |
+| `p07-request-pairing` | lead.developer@demo /workforce/requests | PASS |
+| `p07-supervisor-approve` | manager@demo /workforce/requests | PASS |
+| `p07-leadership-aggregate` | leader@demo /workforce | PASS |
+| `p07-leadership-skills` | leader@demo /workforce/skills | PASS |
+| `p07-lead-scope` | lead.identity@demo /workforce | PASS |
+| `p07-other-org` | manager@other /workforce | PASS |
+
+**Screenshots** (`docs/evidence/p07/screenshots/`, 18 files): `p07-coverage-desktop.png`, `p07-coverage-narrow.png`, `p07-lead-scope-desktop.png`, `p07-lead-scope-narrow.png`, `p07-leadership-aggregate-desktop.png`, `p07-leadership-aggregate-narrow.png`, `p07-leadership-skills-desktop.png`, `p07-leadership-skills-narrow.png`, `p07-other-org-desktop.png`, `p07-other-org-narrow.png`, `p07-request-pairing-desktop.png`, `p07-request-pairing-narrow.png`, `p07-skills-desktop.png`, `p07-skills-narrow.png`, `p07-supervisor-approve-desktop.png`, `p07-supervisor-approve-narrow.png`, `p07-workload-desktop.png`, `p07-workload-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p07/repomix-p07-6292061.xml` |
+| SHA-256 | `5296eb1f12e8eb797942ccffaad61403b5ec3ea7eab9a2a4de6b406eb8b239db` (`repomix-p07-6292061.xml.sha256`) |
+| Source | Tested commit `6292061e09babbfa97a72e3a78963cf83fbb0e31` |
+| Files packed | 204 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P07 at tested commit `6292061e09babbfa97a72e3a78963cf83fbb0e31` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p07-workforce-intelligence` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+
+## CONTINUITY
+
+next is P08 (stacked branch `p08-executive-reviews`).
