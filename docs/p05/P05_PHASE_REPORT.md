@@ -27,6 +27,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P05_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
@@ -76,6 +77,36 @@ Totals: backend **32/32 tests OK**, web typecheck and production build OK, UI jo
 * An intervention's measurement plan (`measure_plan_id`) is filled in P06.
 * Deferred findings reappear as actionable in the inbox after their date; there is no notification channel.
 * Synthetic personas `manager2@demo` and `lead.developer@demo` were added for delegation and ownership scenarios.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P05 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p05-management-decisions` |
+| Predecessor commit | `08c10f414267040e5d456f1d94d9d6e75cd3453b` (P04 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `d16aa0d5f93651eed32240117e796fd40f1c3291` |
+| Business requirements covered | BR-013, BR-014 |
+| Parent validations | VA-07 |
+| Result ledger | [`docs/p05/P05_ACCEPTANCE_LEDGER.csv`](P05_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | Reopening cancelled or closed interventions (out of approved scope); terminal-state integrity preserved. |
+| Open decisions | None. |
+| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
+
+**Changed paths.** 19 source and documentation paths changed between the predecessor tested commit `08c10f4` and `d16aa0d` (evidence excluded):
+
+* `backend/app`: 2
+* `backend/app/modules`: 3
+* `backend/migrations/versions`: 1
+* `backend/tests`: 1
+* `docs/p04`: 1
+* `scripts/ui`: 1
+* `scripts/ui/specs`: 1
+* `web/app/(app)`: 5
+* `web/app/_components`: 3
+* `web/app/_lib`: 1
 
 ## Actual validation results
 
