@@ -27,6 +27,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P06_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
@@ -86,6 +87,35 @@ Totals: backend **38/38 tests OK**, web typecheck and production build OK, UI jo
 * The recurrence signature uses normalized titles only (`title-v1`). Semantic clustering is a future signature version.
 * The seeded measured improvement uses a retrospective change date (cut-off − 28 days) so the synthetic data covers a complete follow-up window. This is stated in the seed.
 * Knowledge-gap status changes (open → addressed) are not yet exposed in the UI.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P06 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p06-improvement-tracking` |
+| Predecessor commit | `d16aa0d5f93651eed32240117e796fd40f1c3291` (P05 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` |
+| Business requirements covered | BR-015, BR-016 |
+| Parent validations | VA-08 |
+| Result ledger | [`docs/p06/P06_ACCEPTANCE_LEDGER.csv`](P06_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | No defaults presented as approved production thresholds; windows, sample sizes and eligibility are policy configuration. |
+| Open decisions | Approved production measurement thresholds. |
+| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
+
+**Changed paths.** 14 source and documentation paths changed between the predecessor tested commit `d16aa0d` and `977fde0` (evidence excluded):
+
+* `backend/app`: 2
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/tests`: 1
+* `docs/p05`: 1
+* `scripts/ui/specs`: 1
+* `web/app/(app)`: 4
+* `web/app/_components`: 1
+* `web/app/_lib`: 1
 
 ## Actual validation results
 
