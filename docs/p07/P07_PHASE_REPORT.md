@@ -27,6 +27,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P07_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Product Lead decision applied
@@ -82,6 +83,36 @@ Totals: backend **43/43 tests OK**, web typecheck and production build OK, UI jo
 
 * The roster covers one synthetic week (23–29 Nov 2026). Workload uses that window.
 * A retention policy for named workforce data is not yet configurable. It is recorded for qualification (P11).
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P07 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p07-workforce-intelligence` |
+| Predecessor commit | `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` (P06 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `6292061e09babbfa97a72e3a78963cf83fbb0e31` |
+| Business requirements covered | BR-011, BR-012 |
+| Parent validations | VA-06 |
+| Result ledger | [`docs/p07/P07_ACCEPTANCE_LEDGER.csv`](P07_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | No change to the P02 intake contract; no live HR or roster integration. |
+| Open decisions | None. |
+| UI and adapter paths | UI in phase (captured). Adapter: synthetic roster, skills and coverage fixtures (captured). |
+
+**Changed paths.** 19 source and documentation paths changed between the predecessor tested commit `977fde0` and `6292061` (evidence excluded):
+
+* `backend/app`: 2
+* `backend/app/modules`: 2
+* `backend/fixtures`: 3
+* `backend/migrations/versions`: 1
+* `backend/tests`: 1
+* `backend/tools`: 1
+* `docs/p06`: 1
+* `scripts/ui/specs`: 1
+* `web/app/(app)`: 6
+* `web/app/_lib`: 1
 
 ## Actual validation results
 
