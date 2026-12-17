@@ -2,11 +2,32 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P06 · Continuous Improvement Centre |
 | Status | Implemented and validated offline. **Submitted for review; depends on P00–P05 acceptance** (stacked branch). |
 | Branch / base | `p06-improvement-tracking` → base `p05-management-decisions` |
 | **Tested commit** | `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` |
 | Repomix | `docs/evidence/p06/repomix-p06-977fde0.xml` · SHA-256 `d2ee9b4c30c24a8228234d7d8a55ad9fac9ad0da11c88cade6da5dfb3ea9776a` (181 files, security check clean) |
 | Migration head | `0007_p06` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p06-improvement-tracking` · `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` (`docs/evidence/p06/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
 
@@ -60,11 +81,68 @@
 
 Totals: backend **38/38 tests OK**, web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
 
-## Limitations
+## Outstanding limitations
 
 * The recurrence signature uses normalized titles only (`title-v1`). Semantic clustering is a future signature version.
 * The seeded measured improvement uses a retrospective change date (cut-off − 28 days) so the synthetic data covers a complete follow-up window. This is stated in the seed.
 * Knowledge-gap status changes (open → addressed) are not yet exposed in the UI.
 
-**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
-**CONTINUITY:** next is P07 (stacked branch `p07-workforce-intelligence`).
+## Actual validation results
+
+These were run against the tested commit `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` on a fresh database with synthetic data (`docs/evidence/p06/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 38 tests in 6.933 s | `docs/evidence/p06/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p06/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p06/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0007_p06"}` | `docs/evidence/p06/stack-start.txt` |
+| Browser journey | **PASS**: 9 of 9 steps | `docs/evidence/p06/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p06-recurrences` | manager@demo /improvement | PASS |
+| `p06-recurrence-evidence` | manager@demo /improvement | PASS |
+| `p06-register` | manager@demo /improvements | PASS |
+| `p06-measured` | manager@demo /improvements | PASS |
+| `p06-inconclusive` | manager@demo /improvements | PASS |
+| `p06-correct-outcome` | manager@demo /improvements | PASS |
+| `p06-approve` | manager2@demo /improvements | PASS |
+| `p06-lead-readonly` | lead.identity@demo /improvements | PASS |
+| `p06-other-org` | manager@other /improvement | PASS |
+
+**Screenshots** (`docs/evidence/p06/screenshots/`, 18 files): `p06-approve-desktop.png`, `p06-approve-narrow.png`, `p06-correct-outcome-desktop.png`, `p06-correct-outcome-narrow.png`, `p06-inconclusive-desktop.png`, `p06-inconclusive-narrow.png`, `p06-lead-readonly-desktop.png`, `p06-lead-readonly-narrow.png`, `p06-measured-desktop.png`, `p06-measured-narrow.png`, `p06-other-org-desktop.png`, `p06-other-org-narrow.png`, `p06-recurrence-evidence-desktop.png`, `p06-recurrence-evidence-narrow.png`, `p06-recurrences-desktop.png`, `p06-recurrences-narrow.png`, `p06-register-desktop.png`, `p06-register-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p06/repomix-p06-977fde0.xml` |
+| SHA-256 | `d2ee9b4c30c24a8228234d7d8a55ad9fac9ad0da11c88cade6da5dfb3ea9776a` (`repomix-p06-977fde0.xml.sha256`) |
+| Source | Tested commit `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` |
+| Files packed | 181 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P06 at tested commit `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p06-improvement-tracking` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+
+## CONTINUITY
+
+next is P07 (stacked branch `p07-workforce-intelligence`).

@@ -2,11 +2,32 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P08 · Leadership and Planning Centre |
 | Status | Implemented and validated offline. **Submitted for review; depends on P00–P07 acceptance** (stacked branch). |
 | Branch / base | `p08-executive-reviews` → base `p07-workforce-intelligence` |
 | **Tested commit** | `c110dc37cf6efc647f2c3c1bef9493b9774900be` |
 | Repomix | `docs/evidence/p08/repomix-p08-c110dc3.xml` · SHA-256 `30bf6e493a28e02f6ad2485caa0f0c5118c6149f1165bfdf76024217167a42b7` (223 files, security check clean) |
 | Migration head | `0009_p08` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p08-executive-reviews` · `c110dc37cf6efc647f2c3c1bef9493b9774900be` (`docs/evidence/p08/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Product Lead decision applied
 
@@ -50,10 +71,67 @@
 
 Totals: backend **48/48 tests OK**, web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
 
-## Limitations and optional enhancements
+## Outstanding limitations
 
 * **PDF export** is an optional enhancement (Product Lead decision); CSV is the approved format.
 * Scenario demand uses opened work in the synthetic roster week; it is a bounded exploration, not a forecast.
 
-**GAP-ANALYSIS RECORDS:** P15-GAP-0005: PDF export of operating reviews. NONBLOCKING_UX_PRODUCT_GAP, OPTIONAL_ENHANCEMENT per Product Lead.
-**CONTINUITY:** next is P09 (stacked branch `p09-integration-hub`).
+## Actual validation results
+
+These were run against the tested commit `c110dc37cf6efc647f2c3c1bef9493b9774900be` on a fresh database with synthetic data (`docs/evidence/p08/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 48 tests in 8.109 s | `docs/evidence/p08/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p08/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p08/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0009_p08"}` | `docs/evidence/p08/stack-start.txt` |
+| Browser journey | **PASS**: 9 of 9 steps | `docs/evidence/p08/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p08-scenarios` | manager@demo /leadership/scenarios | PASS |
+| `p08-author-scenario` | manager@demo /leadership/scenarios | PASS |
+| `p08-scenario-backup-version` | manager@demo /leadership/scenarios | PASS |
+| `p08-leader-scenario` | leader@demo /leadership/scenarios | PASS |
+| `p08-prepare-review` | manager@demo /leadership/reviews | PASS |
+| `p08-approve-review` | leader@demo /leadership/reviews | PASS |
+| `p08-weekly-history` | auditor@demo /leadership/reviews | PASS |
+| `p08-lead-denied` | lead.identity@demo /leadership/reviews | PASS |
+| `p08-other-org` | manager@other /leadership/reviews | PASS |
+
+**Screenshots** (`docs/evidence/p08/screenshots/`, 18 files): `p08-approve-review-desktop.png`, `p08-approve-review-narrow.png`, `p08-author-scenario-desktop.png`, `p08-author-scenario-narrow.png`, `p08-lead-denied-desktop.png`, `p08-lead-denied-narrow.png`, `p08-leader-scenario-desktop.png`, `p08-leader-scenario-narrow.png`, `p08-other-org-desktop.png`, `p08-other-org-narrow.png`, `p08-prepare-review-desktop.png`, `p08-prepare-review-narrow.png`, `p08-scenario-backup-version-desktop.png`, `p08-scenario-backup-version-narrow.png`, `p08-scenarios-desktop.png`, `p08-scenarios-narrow.png`, `p08-weekly-history-desktop.png`, `p08-weekly-history-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p08/repomix-p08-c110dc3.xml` |
+| SHA-256 | `30bf6e493a28e02f6ad2485caa0f0c5118c6149f1165bfdf76024217167a42b7` (`repomix-p08-c110dc3.xml.sha256`) |
+| Source | Tested commit `c110dc37cf6efc647f2c3c1bef9493b9774900be` |
+| Files packed | 223 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P08 at tested commit `c110dc37cf6efc647f2c3c1bef9493b9774900be` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p08-executive-reviews` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+* **P15-GAP-0005** · NONBLOCKING_UX_PRODUCT_GAP · OPTIONAL_ENHANCEMENT · OPEN: A formatted PDF of the approved review for distribution.
+
+## CONTINUITY
+
+next is P09 (stacked branch `p09-integration-hub`).
