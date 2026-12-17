@@ -2,12 +2,33 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P04 · Agentic Investigation Centre |
 | Phase post | [Discussion #5](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5) |
 | Status | Implemented and validated offline. **Submitted for review; depends on P00–P03 acceptance** (stacked branch). |
 | Branch / base | `p04-agentic-investigation` → base `p03-portfolio-intelligence` |
 | **Tested commit** | `08c10f414267040e5d456f1d94d9d6e75cd3453b` |
 | Repomix | `docs/evidence/p04/repomix-p04-08c10f4.xml` · SHA-256 `799bc22931d1fa4fe07904a6dd2002d83db8f66f04a88767822941ac8258d069` (144 files, security check clean) |
 | Migration head | `0005_p04` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p04-agentic-investigation` · `08c10f414267040e5d456f1d94d9d6e75cd3453b` (`docs/evidence/p04/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
 
@@ -52,11 +73,68 @@
 
 Totals: backend **26/26 tests OK**, web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
 
-## Limitations and disposition requests
+## Outstanding limitations
 
 * **Live provider validation was not run**, because it is not authorized. The generic HTTP adapter is verified only against a loopback contract server. Enabling `live-http` requires an approved endpoint in `AI_ENDPOINTS` and `P15_LLM_API_KEY` in the deployment environment.
 * The offline fixture investigator applies fixed rules. It demonstrates the guardrails and the contract, not model reasoning quality. Evaluation against a manual baseline over the identity and developer fixtures is recorded for live validation.
 * Hypotheses are stored inside the revision content (each with supporting and opposing references and a status) rather than in a separate table, so they version with the finding.
 
-**GAP-ANALYSIS RECORDS:** NO_NEW_NONBLOCKING_GAPS.
-**CONTINUITY:** next is P05 (stacked branch `p05-management-decisions`).
+## Actual validation results
+
+These were run against the tested commit `08c10f414267040e5d456f1d94d9d6e75cd3453b` on a fresh database with synthetic data (`docs/evidence/p04/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 26 tests in 5.313 s | `docs/evidence/p04/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p04/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p04/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0005_p04"}` | `docs/evidence/p04/stack-start.txt` |
+| Browser journey | **PASS**: 9 of 9 steps | `docs/evidence/p04/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p04-queue` | manager@demo /investigations | PASS |
+| `p04-start-run` | manager@demo /investigations | PASS |
+| `p04-finding` | manager@demo /findings?status=draft | PASS |
+| `p04-review-correct` | manager@demo /findings?status=draft | PASS |
+| `p04-request-evidence` | manager@demo /findings?status=draft | PASS |
+| `p04-findings-list` | manager@demo /findings | PASS |
+| `p04-lead-scope` | lead.identity@demo /investigations | PASS |
+| `p04-ai-status` | auditor@demo /ai-status | PASS |
+| `p04-other-org` | manager@other /investigations | PASS |
+
+**Screenshots** (`docs/evidence/p04/screenshots/`, 18 files): `p04-ai-status-desktop.png`, `p04-ai-status-narrow.png`, `p04-finding-desktop.png`, `p04-finding-narrow.png`, `p04-findings-list-desktop.png`, `p04-findings-list-narrow.png`, `p04-lead-scope-desktop.png`, `p04-lead-scope-narrow.png`, `p04-other-org-desktop.png`, `p04-other-org-narrow.png`, `p04-queue-desktop.png`, `p04-queue-narrow.png`, `p04-request-evidence-desktop.png`, `p04-request-evidence-narrow.png`, `p04-review-correct-desktop.png`, `p04-review-correct-narrow.png`, `p04-start-run-desktop.png`, `p04-start-run-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p04/repomix-p04-08c10f4.xml` |
+| SHA-256 | `799bc22931d1fa4fe07904a6dd2002d83db8f66f04a88767822941ac8258d069` (`repomix-p04-08c10f4.xml.sha256`) |
+| Source | Tested commit `08c10f414267040e5d456f1d94d9d6e75cd3453b` |
+| Files packed | 144 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P04 at tested commit `08c10f414267040e5d456f1d94d9d6e75cd3453b` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p04-agentic-investigation` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+
+## CONTINUITY
+
+next is P05 (stacked branch `p05-management-decisions`).
