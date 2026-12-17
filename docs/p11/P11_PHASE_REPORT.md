@@ -2,12 +2,33 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P11 · Enterprise Qualification |
 | Status | Qualification evidence recorded offline. **Submitted for review; depends on P00–P09 acceptance** (stacked branch). The owner-signed go/no-go is pending the reviewer. |
 | Branch / base | `p11-qualification` → base `p09-integration-hub` (P10 not authorized; no branch) |
 | **Tested commit** | `531ffa415153ea7aea18e18c64e701b203b01093` |
 | Repomix | `docs/evidence/p11/repomix-p11-531ffa4.xml` · SHA-256 `1024a4dcf88b441ca184f6179d8507c4c45fa3be00f0e0feaae9253804d3110f` (254 files, security check clean) |
 | Migration chain | `0001` → `0010_p09`. Unchanged by P11, which adds no application module. |
 | Environment | Single Windows host with PostgreSQL 17, FastAPI API, durable worker and Next.js 16 production build. Synthetic data only. |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p11-qualification` · `531ffa415153ea7aea18e18c64e701b203b01093` (`docs/evidence/p11/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Product Lead directions applied
 
@@ -101,12 +122,72 @@ These durations are observations, not targets. The tool result is **PASS**.
 * **Triggers:** the immutability and guard trigger inventory matches.
 * **Source database:** it is unchanged by the replay.
 
-## Limitations
+## Outstanding limitations
 
 * This is a single-host local environment. The figures describe this machine, not a production deployment. A representative pilot environment and approved targets are needed before any go/no-go.
 * There is no live source or ServiceNow downtime test. That needs separately approved live access; the synthetic expired-auth and throttling paths are covered in P09.
 * There are no CPU utilisation samples, only process memory.
 
-**GAP-ANALYSIS RECORDS:** none new; all five existing rows are reconciled in `docs/p11/FINAL_GAP_RECONCILIATION.md`.
+## Actual validation results
 
-**CONTINUITY:** this completes the authorized phase set (P10 not authorized). Next comes reviewer disposition and the owner-signed go/no-go.
+These were run against the tested commit `531ffa415153ea7aea18e18c64e701b203b01093` on a fresh database with synthetic data (`docs/evidence/p11/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 56 tests in 43.203 s | `docs/evidence/p11/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p11/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p11/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0010_p09"}` | `docs/evidence/p11/stack-start.txt` |
+| Browser journey | **PASS**: 13 of 13 steps | `docs/evidence/p11/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p11-steward-intake` | steward@demo /intake | PASS |
+| `p11-steward-integrations` | steward@demo /integrations | PASS |
+| `p11-manager-portfolio` | manager@demo /portfolio | PASS |
+| `p11-manager-investigations` | manager@demo /investigations | PASS |
+| `p11-manager-decisions` | manager@demo /decisions | PASS |
+| `p11-lead-interventions` | lead.identity@demo /interventions | PASS |
+| `p11-manager-improvements` | manager@demo /improvements | PASS |
+| `p11-manager-workforce` | manager@demo /workforce | PASS |
+| `p11-leader-reviews` | leader@demo /leadership/reviews | PASS |
+| `p11-auditor-audit` | auditor@demo /audit | PASS |
+| `p11-system-status` | admin@demo /system | PASS |
+| `p11-lead-denied-integrations` | lead.identity@demo /integrations | PASS |
+| `p11-other-org-isolated` | manager@other /leadership/reviews | PASS |
+
+**Screenshots** (`docs/evidence/p11/screenshots/`, 26 files): `p11-auditor-audit-desktop.png`, `p11-auditor-audit-narrow.png`, `p11-lead-denied-integrations-desktop.png`, `p11-lead-denied-integrations-narrow.png`, `p11-lead-interventions-desktop.png`, `p11-lead-interventions-narrow.png`, `p11-leader-reviews-desktop.png`, `p11-leader-reviews-narrow.png`, `p11-manager-decisions-desktop.png`, `p11-manager-decisions-narrow.png`, `p11-manager-improvements-desktop.png`, `p11-manager-improvements-narrow.png`, `p11-manager-investigations-desktop.png`, `p11-manager-investigations-narrow.png`, `p11-manager-portfolio-desktop.png`, `p11-manager-portfolio-narrow.png`, `p11-manager-workforce-desktop.png`, `p11-manager-workforce-narrow.png`, `p11-other-org-isolated-desktop.png`, `p11-other-org-isolated-narrow.png`, `p11-steward-intake-desktop.png`, `p11-steward-intake-narrow.png`, `p11-steward-integrations-desktop.png`, `p11-steward-integrations-narrow.png`, `p11-system-status-desktop.png`, `p11-system-status-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p11/repomix-p11-531ffa4.xml` |
+| SHA-256 | `1024a4dcf88b441ca184f6179d8507c4c45fa3be00f0e0feaae9253804d3110f` (`repomix-p11-531ffa4.xml.sha256`) |
+| Source | Tested commit `531ffa415153ea7aea18e18c64e701b203b01093` |
+| Files packed | 254 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P11 at tested commit `531ffa415153ea7aea18e18c64e701b203b01093` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p11-qualification` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+
+## CONTINUITY
+
+this completes the authorized phase set (P10 not authorized). Next comes reviewer disposition and the owner-signed go/no-go.
