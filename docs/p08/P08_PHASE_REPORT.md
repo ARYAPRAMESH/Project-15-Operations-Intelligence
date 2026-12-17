@@ -27,6 +27,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P08_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Product Lead decision applied
@@ -75,6 +76,35 @@ Totals: backend **48/48 tests OK**, web typecheck and production build OK, UI jo
 
 * **PDF export** is an optional enhancement (Product Lead decision); CSV is the approved format.
 * Scenario demand uses opened work in the synthetic roster week; it is a bounded exploration, not a forecast.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P08 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p08-executive-reviews` |
+| Predecessor commit | `6292061e09babbfa97a72e3a78963cf83fbb0e31` (P07 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `c110dc37cf6efc647f2c3c1bef9493b9774900be` |
+| Business requirements covered | BR-017, BR-018 |
+| Parent validations | VA-09, VA-10 |
+| Result ledger | [`docs/p08/P08_ACCEPTANCE_LEDGER.csv`](P08_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | PDF export (recorded as an optional enhancement, P15-GAP-0005). |
+| Open decisions | None. |
+| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
+
+**Changed paths.** 15 source and documentation paths changed between the predecessor tested commit `6292061` and `c110dc3` (evidence excluded):
+
+* `backend/app`: 2
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/tests`: 1
+* `docs/p07`: 1
+* `scripts/ui/specs`: 1
+* `web/app/(app)`: 5
+* `web/app/_components`: 1
+* `web/app/_lib`: 1
 
 ## Actual validation results
 
