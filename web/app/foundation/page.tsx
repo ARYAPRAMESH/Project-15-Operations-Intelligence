@@ -20,7 +20,9 @@ async function loadSummary(): Promise<Summary | null> {
 
 export default async function Page() {
   const summary = await loadSummary();
-  return <main>
+  return <div className="foundation">
+  <header><strong>Operations Intelligence</strong><span>Local synthetic foundation</span></header>
+  <main>
     <h1>Operations workspace</h1>
     {summary ? <>
       <section aria-labelledby="runtime"><h2 id="runtime">Runtime status</h2>
@@ -34,5 +36,6 @@ export default async function Page() {
         </table> : <p>No synthetic offerings are loaded.</p>}
       </section>
     </> : <p role="status">The baseline API is unavailable. Check the service health and refresh.</p>}
-  </main>;
+  </main>
+  </div>;
 }
