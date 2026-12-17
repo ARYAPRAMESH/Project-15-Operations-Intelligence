@@ -28,6 +28,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P04_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
@@ -78,6 +79,37 @@ Totals: backend **26/26 tests OK**, web typecheck and production build OK, UI jo
 * **Live provider validation was not run**, because it is not authorized. The generic HTTP adapter is verified only against a loopback contract server. Enabling `live-http` requires an approved endpoint in `AI_ENDPOINTS` and `P15_LLM_API_KEY` in the deployment environment.
 * The offline fixture investigator applies fixed rules. It demonstrates the guardrails and the contract, not model reasoning quality. Evaluation against a manual baseline over the identity and developer fixtures is recorded for live validation.
 * Hypotheses are stored inside the revision content (each with supporting and opposing references and a status) rather than in a separate table, so they version with the finding.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P04 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p04-agentic-investigation` |
+| Predecessor commit | `d2a27dfd5271493adb12df23a396279e77624419` (P03 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `08c10f414267040e5d456f1d94d9d6e75cd3453b` |
+| Business requirements covered | BR-007, BR-008, BR-009, BR-010, BR-023 |
+| Parent validations | VA-04, VA-05, VA-13 |
+| Result ledger | [`docs/p04/P04_ACCEPTANCE_LEDGER.csv`](P04_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | Live LLM provider validation (separately authorized); no provider credentials in code. |
+| Open decisions | Authorization of a live LLM provider. |
+| UI and adapter paths | UI in phase (captured). Adapter: configurable LLM provider with the fixture adapter (captured); live provider not run (not authorized). |
+
+**Changed paths.** 20 source and documentation paths changed between the predecessor tested commit `d2a27df` and `08c10f4` (evidence excluded):
+
+* `backend/app`: 3
+* `backend/app/ai`: 2
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/tests`: 1
+* `docs/p03`: 1
+* `scripts/ui/specs`: 1
+* `web/app`: 1
+* `web/app/(app)`: 6
+* `web/app/_components`: 1
+* `web/app/_lib`: 1
 
 ## Actual validation results
 

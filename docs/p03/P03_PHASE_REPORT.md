@@ -28,6 +28,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P03_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
@@ -81,6 +82,38 @@ Totals: backend **20/20 tests OK**, web typecheck and production build OK, UI jo
 
 * The clock is elapsed 24×7 time in UTC. A business-hours calendar and holidays are modelled in the policy (`timezone`, `clock`) but only `elapsed_24x7` is enabled, pending an approved calendar.
 * Snapshots are computed on read and cached by key. At the synthetic volume (about 2,900 records) the summary takes about 0.1 s and the 12-week trend about 0.3 s. Observed baselines will be recorded in P11.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P03 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p03-portfolio-intelligence` |
+| Predecessor commit | `b7f17a0b834c65213784c9fbb97b035054f5bd41` (P02 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `d2a27dfd5271493adb12df23a396279e77624419` |
+| Business requirements covered | BR-004, BR-005, BR-006 |
+| Parent validations | VA-03 |
+| Result ledger | [`docs/p03/P03_ACCEPTANCE_LEDGER.csv`](P03_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | Approved production SLA policies; only versioned synthetic policies, clearly labelled, are used. |
+| Open decisions | Approved production SLA policy and priority targets. |
+| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
+
+**Changed paths.** 24 source and documentation paths changed between the predecessor tested commit `b7f17a0` and `d2a27df` (evidence excluded):
+
+* `backend/app`: 3
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/tests`: 1
+* `docs/gap-analysis`: 1
+* `docs/p02`: 1
+* `scripts/ui`: 1
+* `scripts/ui/specs`: 1
+* `web/app`: 1
+* `web/app/(app)`: 8
+* `web/app/_components`: 3
+* `web/app/_lib`: 1
 
 ## Actual validation results
 
