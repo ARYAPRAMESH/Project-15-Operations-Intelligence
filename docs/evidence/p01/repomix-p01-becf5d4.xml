@@ -72,6 +72,8 @@ backend/
 docs/
   evidence/
     p00/
+      accepted-baseline/
+        repomix-p00-accepted-8b8e56b.xml.sha256
       logs/
         pip-check.txt
         pip-freeze.txt
@@ -85,6 +87,18 @@ docs/
         u01-initial.json
       p00-native-transcript.txt
       p00-results.json
+    p01/
+      screenshots/
+        journey-results.json
+      backend-tests.txt
+      repomix-p01-ed1a335.xml.sha256
+      repomix-run.txt
+      stack-start.txt
+      summary.txt
+      TESTED_COMMIT
+      ui-journey.txt
+      web-build.txt
+      web-typecheck.txt
     native-smoke.txt
   gap-analysis/
     evidence/
@@ -94,8 +108,12 @@ docs/
     README.md
   p00/
     P00_ACCEPTANCE_LEDGER.csv
+    P00_BASELINE_CLOSURE.md
     P00_PHASE_REPORT.md
     P00_SOURCE_ACCEPTANCE.md
+  p01/
+    P01_ACCEPTANCE_LEDGER.csv
+    P01_PHASE_REPORT.md
   BASELINE_VERIFICATION.md
   PROJECT_PLAN.md
 scripts/
@@ -156,477 +174,6 @@ This section contains the contents of the repository's files.
 from app.modules import identity
 
 ROUTERS = [identity.router]
-</file>
-
-<file path="backend/app/modules/identity.py">
-"""P01 · Organization, identity, administration, service registry and audit."""
-import uuid
-
-from fastapi import APIRouter, Body, Request
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
-
-from app.core import (ROLE_CAPS, ROLE_LABELS, ApiError, CurrentCtx, audit, audit_denied, clamp_limit,
-                      create_session, decode_cursor, encode_cursor, hash_token, identity_adapter, iso, jsonable,
-                      not_found, parse_time, utcnow)
-from app.db import engine
-
-router = APIRouter(prefix="/api/v1")
-SYNTHETIC_ISSUER = "synthetic-local"
-
-
-# ---------------------------------------------------------------- session
-@router.get("/auth/personas")
-def personas():
-    if identity_adapter() != "synthetic":
-        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
-    with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT p.subject, p.display_name, o.key AS org_key, o.name AS org_name, m.title,
-                   array_agg(DISTINCT g.role) FILTER (WHERE g.role IS NOT NULL) AS roles
-            FROM principal p JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
-            JOIN organization o ON o.id = m.org_id
-            LEFT JOIN role_grant g ON g.org_id = m.org_id AND g.principal_id = p.id
-                 AND (g.valid_to IS NULL OR g.valid_to > now())
-            WHERE p.issuer = :iss GROUP BY p.subject, p.display_name, o.key, o.name, m.title
-            ORDER BY o.key, p.display_name
-        """), {"iss": SYNTHETIC_ISSUER}).mappings().all()
-    return {"adapter": "synthetic", "personas": [dict(r) for r in rows]}
-
-
-@router.post("/auth/synthetic-login")
-def synthetic_login(body: dict = Body(...)):
-    """Local synthetic identity adapter (ADR-02). Disabled outside local-synthetic mode."""
-    if identity_adapter() != "synthetic":
-        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
-    subject, org_key = body.get("subject"), body.get("org")
-    with engine.begin() as conn:
-        row = conn.execute(text("""
-            SELECT p.id AS principal_id, o.id AS org_id FROM principal p
-            JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
-            JOIN organization o ON o.id = m.org_id
-            WHERE p.issuer = :iss AND p.subject = :s AND (CAST(:o AS text) IS NULL OR o.key = :o)
-            ORDER BY o.key LIMIT 1
-        """), {"iss": SYNTHETIC_ISSUER, "s": subject, "o": org_key}).mappings().one_or_none()
-        if row is None:
-            raise ApiError(401, "UNAUTHENTICATED", "Unknown synthetic identity.")
-        token = create_session(conn, row["principal_id"], row["org_id"])
-    return {"token": token, "expires_in": 12 * 3600}
-
-
-@router.post("/auth/logout")
-def logout(request: Request):
-    header = request.headers.get("authorization", "")
-    if header.startswith("Bearer "):
-        with engine.begin() as conn:
-            conn.execute(text("UPDATE app_session SET revoked_at = now() WHERE token_hash = :h"),
-                         {"h": hash_token(header[7:])})
-    return {"status": "signed_out"}
-
-
-@router.get("/session")
-def session(ctx=CurrentCtx):
-    return {"principal": {"id": ctx.principal_id, "display_name": ctx.display_name, "subject": ctx.subject},
-            "organization": {"id": ctx.org_id, "key": ctx.org_key, "name": ctx.org_name},
-            "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ctx.roles],
-            "grants": ctx.grants,
-            "offering_scope": "organization" if ctx.offering_scope is None else "restricted",
-            "capabilities": sorted(ctx.caps)}
-
-
-# ---------------------------------------------------------------- helpers
-def offering_by_key(conn, ctx, key, action="read"):
-    row = conn.execute(text("SELECT id, key, name, ownership_version FROM offering WHERE org_id=:o AND key=:k"),
-                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
-    if row is None or not ctx.sees(row["id"]):
-        if row is None:
-            audit_denied(ctx, f"offering.{action}", "offering", key, "not_found_or_foreign")
-        else:
-            audit_denied(ctx, f"offering.{action}", "offering", key, "out_of_scope")
-        raise not_found("offering")
-    return row
-
-
-def team_by_key(conn, ctx, key):
-    row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND key=:k"),
-                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
-    if row is None:
-        raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="team")
-    return row
-
-
-def owner_as_of(conn, org_id, offering_id, as_of):
-    return conn.execute(text("""
-        SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
-               lower(v.valid) AS valid_from, upper(v.valid) AS valid_to
-        FROM offering_version v JOIN team t ON t.org_id = v.org_id AND t.id = v.owner_team_id
-        WHERE v.org_id = :o AND v.offering_id = :f AND v.valid @> CAST(:t AS timestamptz)
-    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().one_or_none()
-
-
-def resolvers_as_of(conn, org_id, offering_id, as_of):
-    return conn.execute(text("""
-        SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to
-        FROM resolver_relation r JOIN team t ON t.org_id = r.org_id AND t.id = r.resolver_team_id
-        WHERE r.org_id = :o AND r.offering_id = :f AND r.valid @> CAST(:t AS timestamptz) ORDER BY t.name
-    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().all()
-
-
-# ---------------------------------------------------------------- administration
-@router.get("/admin/memberships")
-def memberships(ctx=CurrentCtx):
-    ctx.require("admin.manage")
-    with engine.connect() as conn:
-        members = conn.execute(text("""
-            SELECT p.id, p.display_name, p.subject, m.status, m.title, m.version FROM membership m
-            JOIN principal p ON p.id = m.principal_id WHERE m.org_id = :o ORDER BY p.display_name
-        """), {"o": ctx.org_id}).mappings().all()
-        grants = conn.execute(text("""
-            SELECT g.id, g.principal_id, g.role, g.scope_type, o.key AS scope_key, o.name AS scope_name,
-                   g.valid_from, g.valid_to, g.version,
-                   (g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now())) AS active
-            FROM role_grant g LEFT JOIN offering o ON o.org_id = g.org_id AND o.id = g.scope_id
-            WHERE g.org_id = :o ORDER BY g.created_at
-        """), {"o": ctx.org_id}).mappings().all()
-    out = []
-    for m in members:
-        item = jsonable(m)
-        item["grants"] = [jsonable(g) | {"label": ROLE_LABELS[g["role"]]} for g in grants
-                          if g["principal_id"] == m["id"]]
-        out.append(item)
-    return {"items": out, "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ROLE_CAPS]}
-
-
-@router.post("/admin/memberships", status_code=201)
-def add_membership(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("admin.manage")
-    subject = (body.get("subject") or "").strip().lower()
-    name = (body.get("display_name") or "").strip()
-    if not subject or not name or len(subject) > 120 or len(name) > 120:
-        raise ApiError(422, "INVALID_MEMBER", "subject and display_name are required (max 120 chars).")
-    with engine.begin() as conn:
-        pid = conn.execute(text("""
-            INSERT INTO principal(id, issuer, subject, display_name) VALUES (:id, :iss, :s, :n)
-            ON CONFLICT (issuer, subject) DO UPDATE SET display_name = principal.display_name RETURNING id
-        """), {"id": str(uuid.uuid4()), "iss": SYNTHETIC_ISSUER, "s": subject, "n": name}).scalar_one()
-        created = conn.execute(text("""
-            INSERT INTO membership(org_id, principal_id, title) VALUES (:o, :p, :t)
-            ON CONFLICT DO NOTHING RETURNING principal_id
-        """), {"o": ctx.org_id, "p": pid, "t": body.get("title")}).scalar_one_or_none()
-        if created is None:
-            raise ApiError(409, "ALREADY_MEMBER", "This identity is already a member.")
-        audit(conn, ctx, "membership.create", "principal", pid, after={"subject": subject})
-        if body.get("role"):
-            _create_grant(conn, ctx, str(pid), body["role"], body.get("scope_key"))
-    return {"id": str(pid)}
-
-
-def _create_grant(conn, ctx, principal_id, role, scope_key):
-    if role not in ROLE_CAPS:
-        raise ApiError(422, "INVALID_ROLE", "Unknown role.", field="role")
-    scope_id = None
-    if scope_key:
-        scope_id = offering_by_key(conn, ctx, scope_key)["id"]
-    member = conn.execute(text("SELECT 1 FROM membership WHERE org_id=:o AND principal_id=:p"),
-                          {"o": ctx.org_id, "p": principal_id}).scalar_one_or_none()
-    if member is None:
-        raise not_found("member")
-    gid = str(uuid.uuid4())
-    conn.execute(text("""
-        INSERT INTO role_grant(id, org_id, principal_id, role, scope_type, scope_id, created_by)
-        VALUES (:id, :o, :p, :r, :st, :sid, :by)
-    """), {"id": gid, "o": ctx.org_id, "p": principal_id, "r": role,
-           "st": "offering" if scope_id else "org", "sid": scope_id, "by": ctx.principal_id})
-    audit(conn, ctx, "grant.create", "role_grant", gid, after={"role": role, "scope": scope_key or "org"})
-    return gid
-
-
-@router.post("/admin/grants", status_code=201)
-def create_grant(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("admin.manage")
-    with engine.begin() as conn:
-        gid = _create_grant(conn, ctx, body.get("principal_id"), body.get("role"), body.get("scope_key"))
-    return {"id": gid}
-
-
-@router.put("/admin/grants/{grant_id}")
-def update_grant(grant_id: str, body: dict = Body(...), ctx=CurrentCtx):
-    """Version-bound grant change. action=revoke ends the grant now (takes effect on the next request)."""
-    ctx.require("admin.manage")
-    expected = body.get("expected_version")
-    if not isinstance(expected, int):
-        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
-    try:
-        uuid.UUID(grant_id)
-    except ValueError:
-        raise not_found("grant")
-    with engine.begin() as conn:
-        row = conn.execute(text("SELECT * FROM role_grant WHERE id=:id AND org_id=:o FOR UPDATE"),
-                           {"id": grant_id, "o": ctx.org_id}).mappings().one_or_none()
-        if row is None:
-            raise not_found("grant")
-        if row["version"] != expected:
-            raise ApiError(409, "STALE_VERSION", "The grant changed since you loaded it. Refresh and retry.",
-                           current_version=row["version"])
-        if body.get("action") == "revoke":
-            if row["valid_to"] is not None and row["valid_to"] <= utcnow():
-                raise ApiError(409, "ALREADY_REVOKED", "The grant is no longer active.")
-            conn.execute(text("UPDATE role_grant SET valid_to = greatest(now(), valid_from + interval '1 microsecond'),"
-                              " version = version + 1 WHERE id = :id"), {"id": grant_id})
-            audit(conn, ctx, "grant.revoke", "role_grant", grant_id, before={"role": row["role"]},
-                  after={"valid_to": "now"})
-        else:
-            valid_to = parse_time(body.get("valid_to"), "valid_to")
-            conn.execute(text("UPDATE role_grant SET valid_to = :vt, version = version + 1 WHERE id = :id"),
-                         {"vt": valid_to, "id": grant_id})
-            audit(conn, ctx, "grant.update", "role_grant", grant_id, after={"valid_to": iso(valid_to)})
-        version = conn.execute(text("SELECT version FROM role_grant WHERE id=:id"), {"id": grant_id}).scalar_one()
-    return {"id": grant_id, "version": version}
-
-
-# ---------------------------------------------------------------- teams
-@router.get("/teams")
-def teams(ctx=CurrentCtx):
-    ctx.require("registry.read")
-    with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT t.id, t.key, t.name, t.kind,
-              (SELECT count(*) FROM team_member tm WHERE tm.org_id = t.org_id AND tm.team_id = t.id) AS members,
-              (SELECT count(*) FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
-                 AND v.valid @> now()) AS owned_offerings,
-              (SELECT count(*) FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
-                 AND r.valid @> now()) AS resolver_links
-            FROM team t WHERE t.org_id = :o ORDER BY t.name
-        """), {"o": ctx.org_id}).mappings().all()
-    return {"items": [jsonable(r) for r in rows]}
-
-
-@router.post("/teams", status_code=201)
-def create_team(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    key, name, kind = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip(), body.get("kind")
-    if not key.replace("-", "").isalnum() or not name or kind not in ("support", "resolver"):
-        raise ApiError(422, "INVALID_TEAM", "key (letters, digits, dashes), name and kind are required.")
-    with engine.begin() as conn:
-        tid = str(uuid.uuid4())
-        try:
-            conn.execute(text("INSERT INTO team(id, org_id, key, name, kind) VALUES (:id,:o,:k,:n,:kind)"),
-                         {"id": tid, "o": ctx.org_id, "k": key, "n": name, "kind": kind})
-        except IntegrityError:
-            raise ApiError(409, "DUPLICATE_KEY", "A team with this key already exists.")
-        audit(conn, ctx, "team.create", "team", tid, after={"key": key})
-    return {"id": tid}
-
-
-# ---------------------------------------------------------------- offerings
-@router.get("/offerings")
-def offerings(as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    clause, params = ctx.scope_sql("f.id")
-    with engine.connect() as conn:
-        rows = conn.execute(text(f"""
-            SELECT f.id, f.key, f.name, f.ownership_version, t.key AS owner_team, t.name AS owner_team_name,
-                   v.criticality, v.calendar_key, lower(v.valid) AS owner_since,
-                   (SELECT count(*) FROM resolver_relation r WHERE r.org_id=f.org_id AND r.offering_id=f.id
-                      AND r.valid @> CAST(:t AS timestamptz)) AS resolver_count,
-                   (SELECT min(lower(v2.valid)) FROM offering_version v2 WHERE v2.org_id=f.org_id
-                      AND v2.offering_id=f.id AND lower(v2.valid) > CAST(:t AS timestamptz)) AS next_change_at
-            FROM offering f
-            LEFT JOIN offering_version v ON v.org_id=f.org_id AND v.offering_id=f.id AND v.valid @> CAST(:t AS timestamptz)
-            LEFT JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
-            WHERE f.org_id = :o AND {clause} ORDER BY f.name
-        """), {"o": ctx.org_id, "t": at, **params}).mappings().all()
-    return {"as_of": iso(at), "items": [jsonable(r) for r in rows]}
-
-
-@router.post("/offerings", status_code=201)
-def create_offering(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    key, name = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip()
-    criticality = body.get("criticality", "medium")
-    if not key.replace("-", "").isalnum() or not name or criticality not in ("critical", "high", "medium", "low"):
-        raise ApiError(422, "INVALID_OFFERING", "key, name and a valid criticality are required.")
-    effective = parse_time(body.get("effective_at"), "effective_at") or utcnow()
-    with engine.begin() as conn:
-        team = team_by_key(conn, ctx, body.get("owner_team"))
-        oid = str(uuid.uuid4())
-        try:
-            conn.execute(text("INSERT INTO offering(id, org_id, key, name) VALUES (:id,:o,:k,:n)"),
-                         {"id": oid, "o": ctx.org_id, "k": key, "n": name})
-        except IntegrityError:
-            raise ApiError(409, "DUPLICATE_KEY", "An offering with this key already exists.")
-        conn.execute(text("""
-            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
-                                         created_by)
-            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:from, NULL, '[)'), :by)
-        """), {"id": str(uuid.uuid4()), "o": ctx.org_id, "f": oid, "t": team["id"], "c": criticality,
-               "cal": body.get("calendar_key") or "standard", "from": effective, "by": ctx.principal_id})
-        audit(conn, ctx, "offering.create", "offering", oid, after={"key": key, "owner": team["key"]})
-    return {"id": oid, "key": key}
-
-
-@router.get("/offerings/{key}")
-def offering_detail(key: str, as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    with engine.connect() as conn:
-        off = offering_by_key(conn, ctx, key)
-        owner = owner_as_of(conn, ctx.org_id, off["id"], at)
-        resolvers = resolvers_as_of(conn, ctx.org_id, off["id"], at)
-    return {"as_of": iso(at), "offering": jsonable(off), "owner": jsonable(owner) if owner else None,
-            "resolvers": [jsonable(r) for r in resolvers]}
-
-
-@router.get("/offerings/{key}/history")
-def offering_history(key: str, as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    with engine.connect() as conn:
-        off = offering_by_key(conn, ctx, key)
-        versions = conn.execute(text("""
-            SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
-                   lower(v.valid) AS valid_from, upper(v.valid) AS valid_to, v.created_at,
-                   p.display_name AS created_by, v.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
-            FROM offering_version v JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
-            LEFT JOIN principal p ON p.id = v.created_by
-            WHERE v.org_id=:o AND v.offering_id=:f ORDER BY lower(v.valid)
-        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
-        relations = conn.execute(text("""
-            SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to,
-                   r.version, r.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
-            FROM resolver_relation r JOIN team t ON t.org_id=r.org_id AND t.id=r.resolver_team_id
-            WHERE r.org_id=:o AND r.offering_id=:f ORDER BY lower(r.valid), t.name
-        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
-    return {"as_of": iso(at), "offering": jsonable(off), "ownership": [jsonable(v) for v in versions],
-            "resolver_relations": [jsonable(r) for r in relations]}
-
-
-@router.put("/offerings/{key}/ownership")
-def transfer_ownership(key: str, body: dict = Body(...), ctx=CurrentCtx):
-    """Append a new effective-dated ownership version; the prior version is closed at effective_at."""
-    ctx.require("registry.manage")
-    expected = body.get("expected_version")
-    if not isinstance(expected, int):
-        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
-    effective = parse_time(body.get("effective_at"), "effective_at")
-    if effective is None:
-        raise ApiError(422, "EFFECTIVE_AT_REQUIRED", "effective_at is required.", field="effective_at")
-    with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "transfer")
-        locked = conn.execute(text("SELECT ownership_version FROM offering WHERE id=:id FOR UPDATE"),
-                              {"id": off["id"]}).scalar_one()
-        if locked != expected:
-            raise ApiError(409, "STALE_VERSION", "Ownership changed since you loaded it. Refresh and retry.",
-                           current_version=locked)
-        team = team_by_key(conn, ctx, body.get("owner_team"))
-        later = conn.execute(text("""SELECT count(*) FROM offering_version WHERE org_id=:o AND offering_id=:f
-                                     AND lower(valid) >= :e"""),
-                             {"o": ctx.org_id, "f": off["id"], "e": effective}).scalar_one()
-        if later:
-            raise ApiError(409, "OVERLAPPING_PERIOD",
-                           "A later ownership version already exists; effective dates cannot overlap.")
-        prior = conn.execute(text("""SELECT id, criticality, calendar_key, owner_team_id FROM offering_version
-                                     WHERE org_id=:o AND offering_id=:f AND valid @> CAST(:e AS timestamptz)"""),
-                             {"o": ctx.org_id, "f": off["id"], "e": effective}).mappings().one_or_none()
-        if prior is None:
-            raise ApiError(409, "NO_PRIOR_VERSION", "No ownership version is effective at that time.")
-        conn.execute(text("UPDATE offering_version SET valid = tstzrange(lower(valid), :e, '[)') WHERE id=:id"),
-                     {"e": effective, "id": prior["id"]})
-        new_id = str(uuid.uuid4())
-        conn.execute(text("""
-            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
-                                         created_by)
-            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:e, NULL, '[)'), :by)
-        """), {"id": new_id, "o": ctx.org_id, "f": off["id"], "t": team["id"],
-               "c": body.get("criticality") or prior["criticality"], "cal": prior["calendar_key"],
-               "e": effective, "by": ctx.principal_id})
-        conn.execute(text("UPDATE offering SET ownership_version = ownership_version + 1 WHERE id=:id"),
-                     {"id": off["id"]})
-        audit(conn, ctx, "offering.ownership.transfer", "offering", off["id"],
-              before={"version_id": str(prior["id"])},
-              after={"version_id": new_id, "owner": team["key"], "effective_at": iso(effective)})
-    return {"offering": key, "ownership_version": expected + 1, "version_id": new_id,
-            "effective_at": iso(effective), "correlation_id": ctx.correlation_id}
-
-
-@router.get("/offerings/{key}/resolver-relations")
-def resolver_relations(key: str, as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    with engine.connect() as conn:
-        off = offering_by_key(conn, ctx, key)
-        return {"as_of": iso(at), "items": [jsonable(r) for r in resolvers_as_of(conn, ctx.org_id, off["id"], at)]}
-
-
-@router.post("/offerings/{key}/resolver-relations", status_code=201)
-def add_resolver(key: str, body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    start = parse_time(body.get("effective_from"), "effective_from") or utcnow()
-    end = parse_time(body.get("effective_to"), "effective_to")
-    if end and end <= start:
-        raise ApiError(422, "INVALID_RANGE", "effective_to must be after effective_from.")
-    with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "resolver")
-        team = team_by_key(conn, ctx, body.get("resolver_team"))
-        rid = str(uuid.uuid4())
-        try:
-            with conn.begin_nested():
-                conn.execute(text("""
-                    INSERT INTO resolver_relation(id, org_id, offering_id, resolver_team_id, valid, created_by)
-                    VALUES (:id, :o, :f, :t, tstzrange(:s, :e, '[)'), :by)
-                """), {"id": rid, "o": ctx.org_id, "f": off["id"], "t": team["id"], "s": start, "e": end,
-                       "by": ctx.principal_id})
-        except IntegrityError:
-            raise ApiError(409, "OVERLAPPING_PERIOD", "This resolver link overlaps an existing period.")
-        audit(conn, ctx, "offering.resolver.add", "offering", off["id"],
-              after={"relation_id": rid, "team": team["key"], "from": iso(start), "to": iso(end)})
-    return {"id": rid}
-
-
-@router.put("/offerings/{key}/resolver-relations/{relation_id}")
-def end_resolver(key: str, relation_id: str, body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    end = parse_time(body.get("effective_to"), "effective_to") or utcnow()
-    with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "resolver")
-        row = conn.execute(text("""SELECT id, version, lower(valid) AS s, upper(valid) AS e FROM resolver_relation
-                                   WHERE id=CAST(:id AS uuid) AND org_id=:o AND offering_id=:f FOR UPDATE"""),
-                           {"id": relation_id, "o": ctx.org_id, "f": off["id"]}).mappings().one_or_none()
-        if row is None:
-            raise not_found("resolver relation")
-        if row["version"] != body.get("expected_version"):
-            raise ApiError(409, "STALE_VERSION", "The relation changed since you loaded it.")
-        if end <= row["s"]:
-            raise ApiError(422, "INVALID_RANGE", "End must be after the start of the relation.")
-        conn.execute(text("UPDATE resolver_relation SET valid = tstzrange(lower(valid), :e, '[)'),"
-                          " version = version + 1 WHERE id = :id"), {"e": end, "id": row["id"]})
-        audit(conn, ctx, "offering.resolver.end", "offering", off["id"],
-              after={"relation_id": relation_id, "to": iso(end)})
-    return {"id": relation_id, "version": row["version"] + 1}
-
-
-# ---------------------------------------------------------------- audit
-@router.get("/audit/events")
-def audit_events(target_type: str | None = None, action: str | None = None, target_id: str | None = None,
-                 limit: str | None = None,
-                 cursor: str | None = None, ctx=CurrentCtx):
-    ctx.require("audit.read")
-    lim = clamp_limit(limit)
-    after = decode_cursor(cursor)
-    with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT a.id, a.at, a.action, a.target_type, a.target_id, a.result, a.correlation_id, a.policy_version,
-                   a.actor_kind, p.display_name AS actor, a.after_ref
-            FROM audit_event a LEFT JOIN principal p ON p.id = a.actor_id
-            WHERE a.org_id = :o AND (CAST(:tt AS text) IS NULL OR a.target_type = :tt)
-              AND (CAST(:ac AS text) IS NULL OR a.action LIKE :ac || '%')
-              AND (CAST(:tid AS text) IS NULL OR a.target_id = :tid)
-              AND (CAST(:after AS bigint) IS NULL OR a.id < :after)
-            ORDER BY a.id DESC LIMIT :lim
-        """), {"o": ctx.org_id, "tt": target_type, "ac": action, "tid": target_id, "after": after, "lim": lim + 1}).mappings().all()
-    items = [jsonable(r) for r in rows[:lim]]
-    return {"items": items, "next_cursor": encode_cursor(rows[lim - 1]["id"]) if len(rows) > lim else None}
 </file>
 
 <file path="backend/app/__init__.py">
@@ -1372,148 +919,6 @@ def put(path, headers=None, json=None):
     return client.put(path, headers=headers, json=json)
 </file>
 
-<file path="backend/tests/test_p01_identity.py">
-"""P01 acceptance checks: P01-F01, P01-S01, P01-S02, P01-I01 (+ session/RBAC regressions)."""
-import unittest
-import uuid
-from datetime import datetime, timedelta, timezone
-
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
-
-from app.db import engine
-from tests.helpers import get, login, post, put
-
-
-def iso(dt):
-    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-class P01Identity(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.admin = login("admin@demo")
-        cls.other_admin = login("admin@other", "other")
-        cls.lead = login("lead.identity@demo")
-        # A fresh offering per run keeps the test independent of other runs.
-        cls.key = f"p01-{uuid.uuid4().hex[:8]}"
-        r = post("/api/v1/offerings", cls.admin, {"key": cls.key, "name": "P01 Test Offering", "owner_team": "service-desk",
-                                                  "criticality": "high", "effective_at": "2026-01-01T00:00:00Z"})
-        assert r.status_code == 201, r.text
-
-    def test_session_is_server_derived(self):
-        s = get("/api/v1/session", self.admin).json()
-        self.assertEqual(s["organization"]["key"], "demo")
-        self.assertIn("admin.manage", s["capabilities"])
-        self.assertEqual(get("/api/v1/session").status_code, 401)
-        self.assertEqual(get("/api/v1/session", {"Authorization": "Bearer forged"}).status_code, 401)
-
-    def test_f01_future_dated_transfer_resolves_correct_owner(self):
-        """P01-F01: earlier and current queries resolve the correct effective owner."""
-        future = datetime.now(timezone.utc) + timedelta(days=30)
-        version = get(f"/api/v1/offerings/{self.key}", self.admin).json()["offering"]["ownership_version"]
-        r = put(f"/api/v1/offerings/{self.key}/ownership", self.admin,
-                {"owner_team": "identity", "effective_at": iso(future), "expected_version": version})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertTrue(r.json()["correlation_id"])
-        now_owner = get(f"/api/v1/offerings/{self.key}", self.admin).json()["owner"]["owner_team"]
-        later_owner = get(f"/api/v1/offerings/{self.key}", self.admin,
-                          as_of=iso(future + timedelta(days=1))).json()["owner"]["owner_team"]
-        earlier_owner = get(f"/api/v1/offerings/{self.key}", self.admin, as_of="2026-02-01T00:00:00Z").json()["owner"]["owner_team"]
-        self.assertEqual((earlier_owner, now_owner, later_owner), ("service-desk", "service-desk", "identity"))
-        history = get(f"/api/v1/offerings/{self.key}/history", self.admin).json()["ownership"]
-        self.assertEqual(len(history), 2)
-        # Stale version and overlap are refused with 409.
-        stale = put(f"/api/v1/offerings/{self.key}/ownership", self.admin,
-                    {"owner_team": "developer", "effective_at": iso(future + timedelta(days=5)), "expected_version": version})
-        self.assertEqual(stale.status_code, 409)
-        overlap = put(f"/api/v1/offerings/{self.key}/ownership", self.admin,
-                      {"owner_team": "developer", "effective_at": iso(future - timedelta(days=5)),
-                       "expected_version": version + 1})
-        self.assertEqual(overlap.status_code, 409)
-        self.assertEqual(overlap.json()["error"]["code"], "OVERLAPPING_PERIOD")
-        events = get("/api/v1/audit/events", self.admin, action="offering.ownership").json()["items"]
-        self.assertTrue(any(e["correlation_id"] == r.json()["correlation_id"] for e in events))
-
-    def test_s01_no_cross_org_leak(self):
-        """P01-S01: another organization's offering, grant and audit are not disclosed."""
-        demo_offering = get("/api/v1/offerings/developer", self.admin).json()["offering"]["id"]
-        demo_grants = get("/api/v1/admin/memberships", self.admin).json()["items"][0]["grants"]
-        self.assertEqual(get("/api/v1/offerings/developer", self.other_admin).status_code, 404)
-        foreign_ids = [o["key"] for o in get("/api/v1/offerings", self.other_admin).json()["items"]]
-        self.assertEqual(foreign_ids, ["identity"])  # their own identity offering only
-        self.assertNotEqual(get("/api/v1/offerings/identity", self.other_admin).json()["offering"]["id"],
-                            get("/api/v1/offerings/identity", self.admin).json()["offering"]["id"])
-        r = put(f"/api/v1/admin/grants/{demo_grants[0]['id']}", self.other_admin, {"action": "revoke", "expected_version": 1})
-        self.assertEqual(r.status_code, 404)
-        audit = get("/api/v1/audit/events", self.other_admin, limit="200").json()["items"]
-        self.assertFalse(any(e["target_id"] == demo_offering for e in audit))
-        denied = get("/api/v1/audit/events", self.other_admin, action="offering.read").json()["items"]
-        self.assertTrue(any(e["result"].startswith("denied") for e in denied))
-
-    def test_s02_revoked_grant_denies_next_request(self):
-        """P01-S02: revoke before refresh -> next server request denied even with a stale UI."""
-        subject = f"temp-{uuid.uuid4().hex[:6]}@demo"
-        created = post("/api/v1/admin/memberships", self.admin,
-                       {"subject": subject, "display_name": "Temporary Analyst", "role": "offering_lead", "scope_key": "developer"})
-        self.assertEqual(created.status_code, 201, created.text)
-        temp = login(subject)
-        self.assertEqual(get("/api/v1/offerings/developer", temp).status_code, 200)
-        self.assertEqual(get("/api/v1/offerings/identity", temp).status_code, 404)  # outside grant scope
-        grant = next(g for m in get("/api/v1/admin/memberships", self.admin).json()["items"] if m["subject"] == subject
-                     for g in m["grants"])
-        revoke = put(f"/api/v1/admin/grants/{grant['id']}", self.admin, {"action": "revoke", "expected_version": grant["version"]})
-        self.assertEqual(revoke.status_code, 200, revoke.text)
-        self.assertEqual(get("/api/v1/offerings/developer", temp).status_code, 403)  # no grant -> no capability
-        again = put(f"/api/v1/admin/grants/{grant['id']}", self.admin, {"action": "revoke", "expected_version": grant["version"]})
-        self.assertEqual(again.status_code, 409)
-
-    def test_rbac_lead_cannot_manage_registry(self):
-        self.assertEqual(post("/api/v1/teams", self.lead, {"key": "x", "name": "x", "kind": "resolver"}).status_code, 403)
-        self.assertEqual(get("/api/v1/admin/memberships", self.lead).status_code, 403)
-        visible = [o["key"] for o in get("/api/v1/offerings", self.lead).json()["items"]]
-        self.assertEqual(visible, ["identity"])
-
-    def test_i01_constraints_reject_overlap_and_cross_org(self):
-        """P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write."""
-        with engine.connect() as conn:
-            ids = conn.execute(text("""
-                SELECT o.id AS offering, o.org_id, (SELECT id FROM team WHERE org_id <> o.org_id LIMIT 1) AS foreign_team,
-                       (SELECT id FROM team WHERE org_id = o.org_id LIMIT 1) AS own_team,
-                       (SELECT count(*) FROM resolver_relation) AS rr, (SELECT count(*) FROM offering_version) AS ov
-                FROM offering o WHERE o.key = :k"""), {"k": self.key}).mappings().one()
-        with self.assertRaises(IntegrityError):
-            with engine.begin() as conn:
-                conn.execute(text("INSERT INTO resolver_relation(id, org_id, offering_id, resolver_team_id, valid) "
-                                  "VALUES (gen_random_uuid(), :o, :f, :t, tstzrange(now(), NULL))"),
-                             {"o": ids["org_id"], "f": ids["offering"], "t": ids["foreign_team"]})
-        with self.assertRaises(IntegrityError):
-            with engine.begin() as conn:
-                conn.execute(text("INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, valid) "
-                                  "VALUES (gen_random_uuid(), :o, :f, :t, 'low', tstzrange('2026-03-01', '2026-04-01'))"),
-                             {"o": ids["org_id"], "f": ids["offering"], "t": ids["own_team"]})
-        api = post(f"/api/v1/offerings/{self.key}/resolver-relations", self.admin, {"resolver_team": "other-resolver"})
-        self.assertEqual(api.status_code, 422)  # foreign team key is unknown inside this organization
-        first = post(f"/api/v1/offerings/{self.key}/resolver-relations", self.admin,
-                     {"resolver_team": "shared", "effective_from": "2026-02-01T00:00:00Z"})
-        dup = post(f"/api/v1/offerings/{self.key}/resolver-relations", self.admin,
-                   {"resolver_team": "shared", "effective_from": "2026-03-01T00:00:00Z"})
-        self.assertEqual((first.status_code, dup.status_code), (201, 409))
-        with engine.connect() as conn:
-            after = conn.execute(text("SELECT (SELECT count(*) FROM resolver_relation) AS rr, "
-                                      "(SELECT count(*) FROM offering_version) AS ov")).mappings().one()
-        self.assertEqual((after["rr"], after["ov"]), (ids["rr"] + 1, ids["ov"]))  # only the valid relation persisted
-
-    def test_audit_is_append_only(self):
-        with self.assertRaises(Exception):
-            with engine.begin() as conn:
-                conn.execute(text("DELETE FROM audit_event"))
-
-
-if __name__ == "__main__":
-    unittest.main()
-</file>
-
 <file path="backend/.dockerignore">
 __pycache__/
 .venv/
@@ -1535,6 +940,10 @@ RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --ui
 COPY . .
 USER ops
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+</file>
+
+<file path="docs/evidence/p00/accepted-baseline/repomix-p00-accepted-8b8e56b.xml.sha256">
+3727e264baa47fad120982bfb2f50bfec264d6ed45e11ae716c11467ee22827d *repomix-p00-accepted-8b8e56b.xml
 </file>
 
 <file path="docs/evidence/p00/logs/pip-check.txt">
@@ -3268,6 +2677,476 @@ b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7  repomix-p00-3d
 }
 </file>
 
+<file path="docs/evidence/p01/screenshots/journey-results.json">
+[
+  {
+    "name": "p01-login",
+    "path": "/login",
+    "checks": [
+      {
+        "expect": "Sign in",
+        "ok": true
+      },
+      {
+        "expect": "Dana Okafor",
+        "ok": true
+      },
+      {
+        "expect": "Contoso Sandbox Org",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/login"
+  },
+  {
+    "name": "p01-home-admin",
+    "persona": "admin@demo",
+    "path": "/",
+    "checks": [
+      {
+        "expect": "Services in scope",
+        "ok": true
+      },
+      {
+        "expect": "Your access",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/"
+  },
+  {
+    "name": "p01-services",
+    "persona": "admin@demo",
+    "path": "/services",
+    "checks": [
+      {
+        "expect": "Identity Access",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "expect": "Register an offering",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services"
+  },
+  {
+    "name": "p01-service-identity",
+    "persona": "admin@demo",
+    "path": "/services/identity",
+    "checks": [
+      {
+        "expect": "Ownership timeline",
+        "ok": true
+      },
+      {
+        "expect": "Identity Engineering",
+        "ok": true
+      },
+      {
+        "expect": "Shared Platform Services",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services/identity"
+  },
+  {
+    "name": "p01-service-identity-asof-2025",
+    "persona": "admin@demo",
+    "path": "/services/identity?as_of=2025-09-01",
+    "checks": [
+      {
+        "expect": "Global Service Desk",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services/identity?as_of=2025-09-01"
+  },
+  {
+    "name": "p01-admin",
+    "persona": "admin@demo",
+    "path": "/admin",
+    "checks": [
+      {
+        "expect": "Priya Shah",
+        "ok": true
+      },
+      {
+        "expect": "Grant a role",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/admin"
+  },
+  {
+    "name": "p01-admin-teams",
+    "persona": "admin@demo",
+    "path": "/admin?tab=teams",
+    "checks": [
+      {
+        "expect": "Team directory",
+        "ok": true
+      },
+      {
+        "expect": "Shared Platform Services",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/admin?tab=teams"
+  },
+  {
+    "name": "p01-audit",
+    "persona": "auditor@demo",
+    "path": "/audit",
+    "checks": [
+      {
+        "expect": "Audit trail",
+        "ok": true
+      },
+      {
+        "forbid": "Administration",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/audit"
+  },
+  {
+    "name": "p01-lead-scoped",
+    "persona": "lead.identity@demo",
+    "path": "/services",
+    "checks": [
+      {
+        "expect": "Identity Access",
+        "ok": true
+      },
+      {
+        "expect": "1 offerings",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Register an offering",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services"
+  },
+  {
+    "name": "p01-other-org",
+    "persona": "admin@other",
+    "path": "/services",
+    "checks": [
+      {
+        "expect": "Sandbox Resolver Group",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Northwind",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services"
+  },
+  {
+    "name": "p01-u01-transfer",
+    "persona": "admin@demo",
+    "path": "/services/developer",
+    "checks": [
+      {
+        "expect": "Ownership transfer recorded",
+        "ok": true
+      },
+      {
+        "expect": "Scheduled",
+        "ok": true
+      },
+      {
+        "expect": "Shared Platform Services",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services/developer?ok=Ownership%20transfer%20recorded%20as%20a%20new%20effective-dated%20version."
+  },
+  {
+    "name": "p01-u01-grant",
+    "persona": "admin@demo",
+    "path": "/admin",
+    "checks": [
+      {
+        "expect": "Grant revoked",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/admin?ok=Grant%20revoked.%20The%20next%20server%20request%20from%20that%20member%20is%20denied."
+  },
+  {
+    "name": "p01-u01-audit-after",
+    "persona": "auditor@demo",
+    "path": "/audit",
+    "checks": [
+      {
+        "expect": "grant.revoke",
+        "ok": true
+      },
+      {
+        "expect": "offering.ownership.transfer",
+        "ok": true
+      },
+      {
+        "expect": "membership.create",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/audit"
+  }
+]
+</file>
+
+<file path="docs/evidence/p01/backend-tests.txt">
+test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
+ok
+test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
+test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "dadcc147-f7e5-4435-80a1-0dd9d6c0746e", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 6}
+ok
+test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "e42df7a3-cf02-453c-8f71-1fd65c1f4e28", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 3}
+ok
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "d7e85935-eece-4bda-8022-8eadff977fc5", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 2}
+ok
+test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "370c6065-cf21-4a14-8b14-25d76f20886f", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 4}
+ok
+test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "65547085-7c07-405e-a84d-60b9fd994afd", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "ad7f03e1-ff23-4c2f-8ff4-4df06ab04f5b", "route": "/api/v1/session", "status": 200, "elapsed_ms": 2}
+ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.354s
+
+OK
+</file>
+
+<file path="docs/evidence/p01/repomix-p01-ed1a335.xml.sha256">
+94ea02d4249f3ec578a9a753de4d169f7609940bf1c963031364a0c0bb0cb061 *repomix-p01-ed1a335.xml
+</file>
+
+<file path="docs/evidence/p01/repomix-run.txt">
+📦 Repomix v1.19.0
+
+No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
+
+[?25l⠋ Initializing...
+
+
+[?25l⠙ Searching for files...
+
+
+[?25l⠹ Collecting files...
+
+
+[?25l⠸ Collect file... (73/74) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (74/74) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (74/74) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Processing file... (74/74) SOURCE_MANIFEST.sha256
+
+
+[?25l⠧ Processing file... (74/74) SOURCE_MANIFEST.sha256
+
+
+[?25l⠇ Running security check... (74/74) SOURCE_MANIFEST.sha256
+
+
+[?25l⠏ Generating output...
+
+
+[?25l⠋ Calculating metrics... (74/74) compose.yaml
+
+
+[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+──────────────────────────────
+1.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 9.1%)
+2.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 7.8%)
+3.  backend/app/modules/identity.py (6,691 tokens, 26,678 chars, 7.8%)
+4.  web/app/styles.css (5,624 tokens, 17,004 chars, 6.5%)
+5.  web/app/_components/ui.tsx (4,077 tokens, 9,637 chars, 4.7%)
+
+🔎 Security Check:
+──────────────────
+✔ No suspicious files detected.
+
+
+📊 Pack Summary:
+────────────────
+  Total Files: 74 files
+ Total Tokens: 86,113 tokens
+  Total Chars: 3,07,542 chars
+       Output: <RUNTIME>\evidence\p01\repomix-p01-ed1a335.xml
+     Security: ✔ No suspicious files detected
+
+🎉 All Done!
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at https://repomix.com
+</file>
+
+<file path="docs/evidence/p01/stack-start.txt">
+synthetic demo data seeded
+stack up: db=p15_dev ready={"status":"ready","schema_revision":"0002_p01"}
+</file>
+
+<file path="docs/evidence/p01/summary.txt">
+RESULT tests=0 typecheck=0 stack=0 journey=0
+</file>
+
+<file path="docs/evidence/p01/TESTED_COMMIT">
+ed1a3352562cb19fce722cbc078ce48e7b5d0166
+</file>
+
+<file path="docs/evidence/p01/ui-journey.txt">
+PASS: p01-login (anonymous /login)
+PASS: p01-home-admin (admin@demo /)
+PASS: p01-services (admin@demo /services)
+PASS: p01-service-identity (admin@demo /services/identity)
+PASS: p01-service-identity-asof-2025 (admin@demo /services/identity?as_of=2025-09-01)
+PASS: p01-admin (admin@demo /admin)
+PASS: p01-admin-teams (admin@demo /admin?tab=teams)
+PASS: p01-audit (auditor@demo /audit)
+PASS: p01-lead-scoped (lead.identity@demo /services)
+PASS: p01-other-org (admin@other /services)
+</file>
+
 <file path="docs/evidence/native-smoke.txt">
 postgres (PostgreSQL) 17.12
 waiting for server to start.... done
@@ -3368,6 +3247,54 @@ P00,P00-R01,P00-BASE,Restart against the same database,No re-seed duplicates or 
 P00,P00-V01,P00-BASE,Mark database with a revision newer than 0001_p00 (Product Lead validation checklist),Readiness rejects with 503; migration refuses to proceed.,PASS,2/2,docs/evidence/p00/p00-native-transcript.txt; docs/evidence/p00/p00-results.json,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399
 P00,P00-BASE,P00-BASE,"Manifest, OPS_MODE guard, correlation ID, unknown route, baseline unittest + smoke, loopback listeners",Baseline behaviours intact.,PASS,12/12,docs/evidence/p00/p00-native-transcript.txt; docs/evidence/p00/p00-results.json,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399
 P00,P00-DOCKER,P00-BASE,docker compose config/up/ps; smoke; unittest in container,Compose stack healthy,NOT_RUN,0/0,Docker Engine not installed on FDE host; native path used per baseline README,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399
+</file>
+
+<file path="docs/p00/P00_BASELINE_CLOSURE.md">
+# P00 · Source-baseline closure record
+
+| Field | Value |
+|---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Review decision | **P00 · PASS WITH ACCEPTED LIMITATIONS** · [Product Lead acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522) |
+| Original baseline commit (v0.2.0, unchanged) | `98a637513c804e96a5c5553853ae2f1a4a8c31e9` |
+| **Exact runtime-tested commit** (preserved) | `3d295e041f730b5fa0bfb2dd0d48ced0f87a1399` |
+| Evidence-only commit (preserved) | `a8e001e6ab2350148de4be0fad7d0643b180c905` |
+| **Accepted main-branch commit** | **`8b8e56ba81fd6623a6d6f46b808ba459b87b04f6`**: a merge commit of PR #1 (`p00-foundation` into `main`), so the tested and evidence commits remain separately identifiable |
+| Submitted P00 Repomix (from the tested commit) | `docs/evidence/p00/repomix/repomix-p00-3d295e0.xml` · SHA-256 `b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7` |
+| **Fresh Repomix of the accepted baseline** | `docs/evidence/p00/accepted-baseline/repomix-p00-accepted-8b8e56b.xml` · SHA-256 `3727e264baa47fad120982bfb2f50bfec264d6ed45e11ae716c11467ee22827d` |
+
+## Closure activities
+
+1. **The merge is consistent with the reviewed content.** PR #1 was merged at its reviewed head, `a8e001e`. That is the same head the review covered, and the merge was refused if the head had changed. The GitHub merge API returned server errors, so the identical `--no-ff` merge commit was created locally and pushed, and GitHub then recorded PR #1 as merged with `8b8e56b`.
+2. **The merged runtime source is identical to the tested source.**
+   * `git diff 3d295e0 8b8e56b -- . ':(exclude)docs'` is **empty**, so there is no change to backend, web, migrations, Compose, scripts or tests.
+   * Every path that differs between the tested commit and `main` is under `docs/`: evidence, report, ledger, gap register and tracker. These are exactly the evidence commit's files.
+   * The tree of `8b8e56b` is **identical** to the tree of the reviewed evidence commit `a8e001e`.
+3. **Fresh sanitized Repomix.**
+   * It was generated from a clean worktree of `8b8e56b` (`git status` empty) with the same exclusions as P00: `*.xlsx`, `package-lock.json`, images and earlier Repomix files.
+   * It packs 51 files and about 44k tokens.
+   * Secretlint found **no suspicious files**, and a scan found no local paths or personal data.
+   * Verify with `sha256sum -c docs/evidence/p00/accepted-baseline/repomix-p00-accepted-8b8e56b.xml.sha256`.
+4. **Preserved.** The original tested commit, the 46/46 developer-executed validation results, the acceptance ledger and every evidence reference under `docs/evidence/p00/` are unchanged.
+5. **Execution tracker updated** (`docs/tracker/…Execution_Tracker_v2.0.0.xlsx`):
+   * **Phase tracker:** P00 is `ACCEPTED` with the tested and accepted commits and the lead disposition; P01 is recorded as authorized.
+   * **Validation ledger:** the P00-BASE note now states that Docker Compose remains NOT_RUN as an accepted limitation, not a pass.
+   * **Review log:** acceptance, L1, L2 and gap entries were added.
+   * **Decisions and risks:** `P00-L1` and `P00-L2` were added.
+6. **Gap register updated.** P15-GAP-0001 (engineering), 0002 (UX) and 0003 (resilience) now carry the reviewer's non-blocking disposition and the acceptance reference. Their classification, evidence and ownership are unchanged, and they are reconciled at the qualification or final-stage review.
+
+## Accepted limitations (traceable, not passed)
+
+| ID | Limitation | Reviewer disposition | Tracked in |
+|---|---|---|---|
+| L1 | Docker Compose execution **NOT_RUN**; Docker is unavailable on the development host | Native-path evidence accepted for P00. **Container qualification stays outstanding** before containerized deployment acceptance. | Tracker: Review log, Decisions and risks `P00-L1`, P00 row "Open dependency" |
+| L2 | No screen-reader validation | Accepted for the current phase; the accessibility evidence limitation is retained | Tracker: Review log, Decisions and risks `P00-L2` |
+
+These checks were **not executed** and are not represented as passed.
+
+## Continuity
+
+P01 · Organization, Identity and Service Management is **authorized**. The prepared P01 branch will be reconciled against this accepted baseline (`8b8e56b`) and re-validated before it is submitted. P10 remains unauthorized, and external write-back stays disabled.
 </file>
 
 <file path="docs/p00/P00_PHASE_REPORT.md">
@@ -3549,6 +3476,16 @@ These are the baseline behaviours that later phases must not break. Each has an 
 ## 5. Phase-boundary statement
 
 P00 makes **no change** to the baseline runtime: backend, web, migration, Compose and the supplied tests are untouched, and the manifest still verifies. The additions are validation tooling (`scripts/p00/`), documentation, the gap register, the tracker and evidence. Production identity, uploads, LLM use, source credentials and deployment stay excluded. P10 write-back stays disabled and is not authorized.
+</file>
+
+<file path="docs/p01/P01_ACCEPTANCE_LEDGER.csv">
+phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
+P01,P01-F01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Transfer ownership at a future date,Earlier and current queries resolve the correct effective owner.,"test_f01_*: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-S01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,"Request another organization's offering, grant and audit by ID",No record or existence leak; audit captures safe disposition.,"test_s01_*: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-S02,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Revoke an offering grant before refresh,Subsequent server request denies access even if UI had a stale action.,test_s02_*: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-I01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Submit overlapping ownership updates or a cross-org resolver edge,Database or domain constraint rejects without partial writes.,test_i01_*: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-U01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Complete registry and scoped granting journey in browser,Required screens operate on persistent authorized state.,"ui-journey.txt: 13 steps PASS, including a browser ownership transfer, add member with scoped grant, revoke, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data",PASS,docs/p01/P01_PHASE_REPORT.md#acceptance-coverage,FDE engineer
+P01,P01-REG,regression,"BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,See backend-tests.txt,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
 </file>
 
 <file path="docs/BASELINE_VERIFICATION.md">
@@ -5746,6 +5683,494 @@ ccfb8808a13dad3c873b39308a0fc2535346e0dce1c83603d64a07abee7339c7  web/package-lo
 579061481696ab1f74218dc4e8c03e972c37724e941b9ad65e989d0c4474423e  web/tsconfig.json
 </file>
 
+<file path="backend/app/modules/identity.py">
+"""P01 · Organization, identity, administration, service registry and audit."""
+import uuid
+
+from fastapi import APIRouter, Body, Request
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from app.core import (ROLE_CAPS, ROLE_LABELS, ApiError, CurrentCtx, audit, audit_denied, clamp_limit,
+                      create_session, decode_cursor, encode_cursor, hash_token, identity_adapter, iso, jsonable,
+                      not_found, parse_time, utcnow)
+from app.db import engine
+
+router = APIRouter(prefix="/api/v1")
+SYNTHETIC_ISSUER = "synthetic-local"
+
+
+# ---------------------------------------------------------------- session
+@router.get("/auth/personas")
+def personas():
+    if identity_adapter() != "synthetic":
+        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT p.subject, p.display_name, o.key AS org_key, o.name AS org_name, m.title,
+                   array_agg(DISTINCT g.role) FILTER (WHERE g.role IS NOT NULL) AS roles
+            FROM principal p JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
+            JOIN organization o ON o.id = m.org_id
+            LEFT JOIN role_grant g ON g.org_id = m.org_id AND g.principal_id = p.id
+                 AND (g.valid_to IS NULL OR g.valid_to > now())
+            WHERE p.issuer = :iss GROUP BY p.subject, p.display_name, o.key, o.name, m.title
+            ORDER BY o.key, p.display_name
+        """), {"iss": SYNTHETIC_ISSUER}).mappings().all()
+    return {"adapter": "synthetic", "personas": [dict(r) for r in rows]}
+
+
+@router.post("/auth/synthetic-login")
+def synthetic_login(body: dict = Body(...)):
+    """Local synthetic identity adapter (ADR-02). Disabled outside local-synthetic mode."""
+    if identity_adapter() != "synthetic":
+        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
+    subject, org_key = body.get("subject"), body.get("org")
+    with engine.begin() as conn:
+        row = conn.execute(text("""
+            SELECT p.id AS principal_id, o.id AS org_id FROM principal p
+            JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
+            JOIN organization o ON o.id = m.org_id
+            WHERE p.issuer = :iss AND p.subject = :s AND (CAST(:o AS text) IS NULL OR o.key = :o)
+            ORDER BY o.key LIMIT 1
+        """), {"iss": SYNTHETIC_ISSUER, "s": subject, "o": org_key}).mappings().one_or_none()
+        if row is None:
+            raise ApiError(401, "UNAUTHENTICATED", "Unknown synthetic identity.")
+        token = create_session(conn, row["principal_id"], row["org_id"])
+    return {"token": token, "expires_in": 12 * 3600}
+
+
+@router.post("/auth/logout")
+def logout(request: Request):
+    header = request.headers.get("authorization", "")
+    if header.startswith("Bearer "):
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE app_session SET revoked_at = now() WHERE token_hash = :h"),
+                         {"h": hash_token(header[7:])})
+    return {"status": "signed_out"}
+
+
+@router.get("/session")
+def session(ctx=CurrentCtx):
+    return {"principal": {"id": ctx.principal_id, "display_name": ctx.display_name, "subject": ctx.subject},
+            "organization": {"id": ctx.org_id, "key": ctx.org_key, "name": ctx.org_name},
+            "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ctx.roles],
+            "grants": ctx.grants,
+            "offering_scope": "organization" if ctx.offering_scope is None else "restricted",
+            "capabilities": sorted(ctx.caps)}
+
+
+# ---------------------------------------------------------------- helpers
+def offering_by_key(conn, ctx, key, action="read"):
+    row = conn.execute(text("SELECT id, key, name, ownership_version FROM offering WHERE org_id=:o AND key=:k"),
+                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
+    if row is None or not ctx.sees(row["id"]):
+        if row is None:
+            audit_denied(ctx, f"offering.{action}", "offering", key, "not_found_or_foreign")
+        else:
+            audit_denied(ctx, f"offering.{action}", "offering", key, "out_of_scope")
+        raise not_found("offering")
+    return row
+
+
+def team_by_key(conn, ctx, key):
+    row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND key=:k"),
+                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
+    if row is None:
+        raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="team")
+    return row
+
+
+def team_from_body(conn, ctx, body):
+    """Owner team by `owner_team_id` (contract field, team UUID) or `owner_team` (team key), always within the
+    caller's organization: a team id from another organization is indistinguishable from an unknown team."""
+    tid = body.get("owner_team_id")
+    if tid:
+        try:
+            uuid.UUID(str(tid))
+        except ValueError:
+            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
+        row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND id=:id"),
+                           {"o": ctx.org_id, "id": str(tid)}).mappings().one_or_none()
+        if row is None:
+            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
+        return row
+    return team_by_key(conn, ctx, body.get("owner_team"))
+
+
+def owner_as_of(conn, org_id, offering_id, as_of):
+    return conn.execute(text("""
+        SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
+               lower(v.valid) AS valid_from, upper(v.valid) AS valid_to
+        FROM offering_version v JOIN team t ON t.org_id = v.org_id AND t.id = v.owner_team_id
+        WHERE v.org_id = :o AND v.offering_id = :f AND v.valid @> CAST(:t AS timestamptz)
+    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().one_or_none()
+
+
+def resolvers_as_of(conn, org_id, offering_id, as_of):
+    return conn.execute(text("""
+        SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to
+        FROM resolver_relation r JOIN team t ON t.org_id = r.org_id AND t.id = r.resolver_team_id
+        WHERE r.org_id = :o AND r.offering_id = :f AND r.valid @> CAST(:t AS timestamptz) ORDER BY t.name
+    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().all()
+
+
+# ---------------------------------------------------------------- administration
+@router.get("/admin/memberships")
+def memberships(ctx=CurrentCtx):
+    ctx.require("admin.manage")
+    with engine.connect() as conn:
+        members = conn.execute(text("""
+            SELECT p.id, p.display_name, p.subject, m.status, m.title, m.version FROM membership m
+            JOIN principal p ON p.id = m.principal_id WHERE m.org_id = :o ORDER BY p.display_name
+        """), {"o": ctx.org_id}).mappings().all()
+        grants = conn.execute(text("""
+            SELECT g.id, g.principal_id, g.role, g.scope_type, o.key AS scope_key, o.name AS scope_name,
+                   g.valid_from, g.valid_to, g.version,
+                   (g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now())) AS active
+            FROM role_grant g LEFT JOIN offering o ON o.org_id = g.org_id AND o.id = g.scope_id
+            WHERE g.org_id = :o ORDER BY g.created_at
+        """), {"o": ctx.org_id}).mappings().all()
+    out = []
+    for m in members:
+        item = jsonable(m)
+        item["grants"] = [jsonable(g) | {"label": ROLE_LABELS[g["role"]]} for g in grants
+                          if g["principal_id"] == m["id"]]
+        out.append(item)
+    return {"items": out, "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ROLE_CAPS]}
+
+
+@router.post("/admin/memberships", status_code=201)
+def add_membership(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("admin.manage")
+    subject = (body.get("subject") or "").strip().lower()
+    name = (body.get("display_name") or "").strip()
+    if not subject or not name or len(subject) > 120 or len(name) > 120:
+        raise ApiError(422, "INVALID_MEMBER", "subject and display_name are required (max 120 chars).")
+    with engine.begin() as conn:
+        pid = conn.execute(text("""
+            INSERT INTO principal(id, issuer, subject, display_name) VALUES (:id, :iss, :s, :n)
+            ON CONFLICT (issuer, subject) DO UPDATE SET display_name = principal.display_name RETURNING id
+        """), {"id": str(uuid.uuid4()), "iss": SYNTHETIC_ISSUER, "s": subject, "n": name}).scalar_one()
+        created = conn.execute(text("""
+            INSERT INTO membership(org_id, principal_id, title) VALUES (:o, :p, :t)
+            ON CONFLICT DO NOTHING RETURNING principal_id
+        """), {"o": ctx.org_id, "p": pid, "t": body.get("title")}).scalar_one_or_none()
+        if created is None:
+            raise ApiError(409, "ALREADY_MEMBER", "This identity is already a member.")
+        audit(conn, ctx, "membership.create", "principal", pid, after={"subject": subject})
+        if body.get("role"):
+            _create_grant(conn, ctx, str(pid), body["role"], body.get("scope_key"))
+    return {"id": str(pid)}
+
+
+def _create_grant(conn, ctx, principal_id, role, scope_key):
+    if role not in ROLE_CAPS:
+        raise ApiError(422, "INVALID_ROLE", "Unknown role.", field="role")
+    scope_id = None
+    if scope_key:
+        scope_id = offering_by_key(conn, ctx, scope_key)["id"]
+    member = conn.execute(text("SELECT 1 FROM membership WHERE org_id=:o AND principal_id=:p"),
+                          {"o": ctx.org_id, "p": principal_id}).scalar_one_or_none()
+    if member is None:
+        raise not_found("member")
+    gid = str(uuid.uuid4())
+    conn.execute(text("""
+        INSERT INTO role_grant(id, org_id, principal_id, role, scope_type, scope_id, created_by)
+        VALUES (:id, :o, :p, :r, :st, :sid, :by)
+    """), {"id": gid, "o": ctx.org_id, "p": principal_id, "r": role,
+           "st": "offering" if scope_id else "org", "sid": scope_id, "by": ctx.principal_id})
+    audit(conn, ctx, "grant.create", "role_grant", gid, after={"role": role, "scope": scope_key or "org"})
+    return gid
+
+
+@router.post("/admin/grants", status_code=201)
+def create_grant(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("admin.manage")
+    with engine.begin() as conn:
+        gid = _create_grant(conn, ctx, body.get("principal_id"), body.get("role"), body.get("scope_key"))
+    return {"id": gid}
+
+
+@router.put("/admin/grants/{grant_id}")
+def update_grant(grant_id: str, body: dict = Body(...), ctx=CurrentCtx):
+    """Version-bound grant change. action=revoke ends the grant now (takes effect on the next request)."""
+    ctx.require("admin.manage")
+    expected = body.get("expected_version")
+    if not isinstance(expected, int):
+        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
+    try:
+        uuid.UUID(grant_id)
+    except ValueError:
+        raise not_found("grant")
+    with engine.begin() as conn:
+        row = conn.execute(text("SELECT * FROM role_grant WHERE id=:id AND org_id=:o FOR UPDATE"),
+                           {"id": grant_id, "o": ctx.org_id}).mappings().one_or_none()
+        if row is None:
+            raise not_found("grant")
+        if row["version"] != expected:
+            raise ApiError(409, "STALE_VERSION", "The grant changed since you loaded it. Refresh and retry.",
+                           current_version=row["version"])
+        if body.get("action") == "revoke":
+            if row["valid_to"] is not None and row["valid_to"] <= utcnow():
+                raise ApiError(409, "ALREADY_REVOKED", "The grant is no longer active.")
+            conn.execute(text("UPDATE role_grant SET valid_to = greatest(now(), valid_from + interval '1 microsecond'),"
+                              " version = version + 1 WHERE id = :id"), {"id": grant_id})
+            audit(conn, ctx, "grant.revoke", "role_grant", grant_id, before={"role": row["role"]},
+                  after={"valid_to": "now"})
+        else:
+            valid_to = parse_time(body.get("valid_to"), "valid_to")
+            conn.execute(text("UPDATE role_grant SET valid_to = :vt, version = version + 1 WHERE id = :id"),
+                         {"vt": valid_to, "id": grant_id})
+            audit(conn, ctx, "grant.update", "role_grant", grant_id, after={"valid_to": iso(valid_to)})
+        version = conn.execute(text("SELECT version FROM role_grant WHERE id=:id"), {"id": grant_id}).scalar_one()
+    return {"id": grant_id, "version": version}
+
+
+# ---------------------------------------------------------------- teams
+@router.get("/teams")
+def teams(ctx=CurrentCtx):
+    ctx.require("registry.read")
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT t.id, t.key, t.name, t.kind,
+              (SELECT count(*) FROM team_member tm WHERE tm.org_id = t.org_id AND tm.team_id = t.id) AS members,
+              (SELECT count(*) FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
+                 AND v.valid @> now()) AS owned_offerings,
+              (SELECT count(*) FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
+                 AND r.valid @> now()) AS resolver_links
+            FROM team t WHERE t.org_id = :o ORDER BY t.name
+        """), {"o": ctx.org_id}).mappings().all()
+    return {"items": [jsonable(r) for r in rows]}
+
+
+@router.post("/teams", status_code=201)
+def create_team(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("registry.manage")
+    key, name, kind = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip(), body.get("kind")
+    if not key.replace("-", "").isalnum() or not name or kind not in ("support", "resolver"):
+        raise ApiError(422, "INVALID_TEAM", "key (letters, digits, dashes), name and kind are required.")
+    with engine.begin() as conn:
+        tid = str(uuid.uuid4())
+        try:
+            conn.execute(text("INSERT INTO team(id, org_id, key, name, kind) VALUES (:id,:o,:k,:n,:kind)"),
+                         {"id": tid, "o": ctx.org_id, "k": key, "n": name, "kind": kind})
+        except IntegrityError:
+            raise ApiError(409, "DUPLICATE_KEY", "A team with this key already exists.")
+        audit(conn, ctx, "team.create", "team", tid, after={"key": key})
+    return {"id": tid}
+
+
+# ---------------------------------------------------------------- offerings
+@router.get("/offerings")
+def offerings(as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    clause, params = ctx.scope_sql("f.id")
+    with engine.connect() as conn:
+        rows = conn.execute(text(f"""
+            SELECT f.id, f.key, f.name, f.ownership_version, t.key AS owner_team, t.name AS owner_team_name,
+                   v.criticality, v.calendar_key, lower(v.valid) AS owner_since,
+                   (SELECT count(*) FROM resolver_relation r WHERE r.org_id=f.org_id AND r.offering_id=f.id
+                      AND r.valid @> CAST(:t AS timestamptz)) AS resolver_count,
+                   (SELECT min(lower(v2.valid)) FROM offering_version v2 WHERE v2.org_id=f.org_id
+                      AND v2.offering_id=f.id AND lower(v2.valid) > CAST(:t AS timestamptz)) AS next_change_at
+            FROM offering f
+            LEFT JOIN offering_version v ON v.org_id=f.org_id AND v.offering_id=f.id AND v.valid @> CAST(:t AS timestamptz)
+            LEFT JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
+            WHERE f.org_id = :o AND {clause} ORDER BY f.name
+        """), {"o": ctx.org_id, "t": at, **params}).mappings().all()
+    return {"as_of": iso(at), "items": [jsonable(r) for r in rows]}
+
+
+@router.post("/offerings", status_code=201)
+def create_offering(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("registry.manage")
+    key, name = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip()
+    criticality = body.get("criticality", "medium")
+    if not key.replace("-", "").isalnum() or not name or criticality not in ("critical", "high", "medium", "low"):
+        raise ApiError(422, "INVALID_OFFERING", "key, name and a valid criticality are required.")
+    effective = parse_time(body.get("effective_at"), "effective_at") or utcnow()
+    with engine.begin() as conn:
+        team = team_from_body(conn, ctx, body)
+        oid = str(uuid.uuid4())
+        try:
+            conn.execute(text("INSERT INTO offering(id, org_id, key, name) VALUES (:id,:o,:k,:n)"),
+                         {"id": oid, "o": ctx.org_id, "k": key, "n": name})
+        except IntegrityError:
+            raise ApiError(409, "DUPLICATE_KEY", "An offering with this key already exists.")
+        conn.execute(text("""
+            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
+                                         created_by)
+            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:from, NULL, '[)'), :by)
+        """), {"id": str(uuid.uuid4()), "o": ctx.org_id, "f": oid, "t": team["id"], "c": criticality,
+               "cal": body.get("calendar_key") or "standard", "from": effective, "by": ctx.principal_id})
+        audit(conn, ctx, "offering.create", "offering", oid, after={"key": key, "owner": team["key"]})
+    return {"id": oid, "key": key}
+
+
+@router.get("/offerings/{key}")
+def offering_detail(key: str, as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    with engine.connect() as conn:
+        off = offering_by_key(conn, ctx, key)
+        owner = owner_as_of(conn, ctx.org_id, off["id"], at)
+        resolvers = resolvers_as_of(conn, ctx.org_id, off["id"], at)
+    return {"as_of": iso(at), "offering": jsonable(off), "owner": jsonable(owner) if owner else None,
+            "resolvers": [jsonable(r) for r in resolvers]}
+
+
+@router.get("/offerings/{key}/history")
+def offering_history(key: str, as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    with engine.connect() as conn:
+        off = offering_by_key(conn, ctx, key)
+        versions = conn.execute(text("""
+            SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
+                   lower(v.valid) AS valid_from, upper(v.valid) AS valid_to, v.created_at,
+                   p.display_name AS created_by, v.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
+            FROM offering_version v JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
+            LEFT JOIN principal p ON p.id = v.created_by
+            WHERE v.org_id=:o AND v.offering_id=:f ORDER BY lower(v.valid)
+        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
+        relations = conn.execute(text("""
+            SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to,
+                   r.version, r.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
+            FROM resolver_relation r JOIN team t ON t.org_id=r.org_id AND t.id=r.resolver_team_id
+            WHERE r.org_id=:o AND r.offering_id=:f ORDER BY lower(r.valid), t.name
+        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
+    return {"as_of": iso(at), "offering": jsonable(off), "ownership": [jsonable(v) for v in versions],
+            "resolver_relations": [jsonable(r) for r in relations]}
+
+
+@router.put("/offerings/{key}/ownership")
+def transfer_ownership(key: str, body: dict = Body(...), ctx=CurrentCtx):
+    """Append a new effective-dated ownership version; the prior version is closed at effective_at."""
+    ctx.require("registry.manage")
+    expected = body.get("expected_version")
+    if not isinstance(expected, int):
+        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
+    effective = parse_time(body.get("effective_at"), "effective_at")
+    if effective is None:
+        raise ApiError(422, "EFFECTIVE_AT_REQUIRED", "effective_at is required.", field="effective_at")
+    with engine.begin() as conn:
+        off = offering_by_key(conn, ctx, key, "transfer")
+        locked = conn.execute(text("SELECT ownership_version FROM offering WHERE id=:id FOR UPDATE"),
+                              {"id": off["id"]}).scalar_one()
+        if locked != expected:
+            raise ApiError(409, "STALE_VERSION", "Ownership changed since you loaded it. Refresh and retry.",
+                           current_version=locked)
+        team = team_from_body(conn, ctx, body)
+        later = conn.execute(text("""SELECT count(*) FROM offering_version WHERE org_id=:o AND offering_id=:f
+                                     AND lower(valid) >= :e"""),
+                             {"o": ctx.org_id, "f": off["id"], "e": effective}).scalar_one()
+        if later:
+            raise ApiError(409, "OVERLAPPING_PERIOD",
+                           "A later ownership version already exists; effective dates cannot overlap.")
+        prior = conn.execute(text("""SELECT id, criticality, calendar_key, owner_team_id FROM offering_version
+                                     WHERE org_id=:o AND offering_id=:f AND valid @> CAST(:e AS timestamptz)"""),
+                             {"o": ctx.org_id, "f": off["id"], "e": effective}).mappings().one_or_none()
+        if prior is None:
+            raise ApiError(409, "NO_PRIOR_VERSION", "No ownership version is effective at that time.")
+        conn.execute(text("UPDATE offering_version SET valid = tstzrange(lower(valid), :e, '[)') WHERE id=:id"),
+                     {"e": effective, "id": prior["id"]})
+        new_id = str(uuid.uuid4())
+        conn.execute(text("""
+            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
+                                         created_by)
+            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:e, NULL, '[)'), :by)
+        """), {"id": new_id, "o": ctx.org_id, "f": off["id"], "t": team["id"],
+               "c": body.get("criticality") or prior["criticality"], "cal": prior["calendar_key"],
+               "e": effective, "by": ctx.principal_id})
+        conn.execute(text("UPDATE offering SET ownership_version = ownership_version + 1 WHERE id=:id"),
+                     {"id": off["id"]})
+        audit(conn, ctx, "offering.ownership.transfer", "offering", off["id"],
+              before={"version_id": str(prior["id"])},
+              after={"version_id": new_id, "owner": team["key"], "effective_at": iso(effective)})
+    return {"offering": key, "ownership_version": expected + 1, "version_id": new_id,
+            "effective_at": iso(effective), "correlation_id": ctx.correlation_id}
+
+
+@router.get("/offerings/{key}/resolver-relations")
+def resolver_relations(key: str, as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    with engine.connect() as conn:
+        off = offering_by_key(conn, ctx, key)
+        return {"as_of": iso(at), "items": [jsonable(r) for r in resolvers_as_of(conn, ctx.org_id, off["id"], at)]}
+
+
+@router.post("/offerings/{key}/resolver-relations", status_code=201)
+def add_resolver(key: str, body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("registry.manage")
+    start = parse_time(body.get("effective_from"), "effective_from") or utcnow()
+    end = parse_time(body.get("effective_to"), "effective_to")
+    if end and end <= start:
+        raise ApiError(422, "INVALID_RANGE", "effective_to must be after effective_from.")
+    with engine.begin() as conn:
+        off = offering_by_key(conn, ctx, key, "resolver")
+        team = team_by_key(conn, ctx, body.get("resolver_team"))
+        rid = str(uuid.uuid4())
+        try:
+            with conn.begin_nested():
+                conn.execute(text("""
+                    INSERT INTO resolver_relation(id, org_id, offering_id, resolver_team_id, valid, created_by)
+                    VALUES (:id, :o, :f, :t, tstzrange(:s, :e, '[)'), :by)
+                """), {"id": rid, "o": ctx.org_id, "f": off["id"], "t": team["id"], "s": start, "e": end,
+                       "by": ctx.principal_id})
+        except IntegrityError:
+            raise ApiError(409, "OVERLAPPING_PERIOD", "This resolver link overlaps an existing period.")
+        audit(conn, ctx, "offering.resolver.add", "offering", off["id"],
+              after={"relation_id": rid, "team": team["key"], "from": iso(start), "to": iso(end)})
+    return {"id": rid}
+
+
+@router.put("/offerings/{key}/resolver-relations/{relation_id}")
+def end_resolver(key: str, relation_id: str, body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("registry.manage")
+    end = parse_time(body.get("effective_to"), "effective_to") or utcnow()
+    with engine.begin() as conn:
+        off = offering_by_key(conn, ctx, key, "resolver")
+        row = conn.execute(text("""SELECT id, version, lower(valid) AS s, upper(valid) AS e FROM resolver_relation
+                                   WHERE id=CAST(:id AS uuid) AND org_id=:o AND offering_id=:f FOR UPDATE"""),
+                           {"id": relation_id, "o": ctx.org_id, "f": off["id"]}).mappings().one_or_none()
+        if row is None:
+            raise not_found("resolver relation")
+        if row["version"] != body.get("expected_version"):
+            raise ApiError(409, "STALE_VERSION", "The relation changed since you loaded it.")
+        if end <= row["s"]:
+            raise ApiError(422, "INVALID_RANGE", "End must be after the start of the relation.")
+        conn.execute(text("UPDATE resolver_relation SET valid = tstzrange(lower(valid), :e, '[)'),"
+                          " version = version + 1 WHERE id = :id"), {"e": end, "id": row["id"]})
+        audit(conn, ctx, "offering.resolver.end", "offering", off["id"],
+              after={"relation_id": relation_id, "to": iso(end)})
+    return {"id": relation_id, "version": row["version"] + 1}
+
+
+# ---------------------------------------------------------------- audit
+@router.get("/audit/events")
+def audit_events(target_type: str | None = None, action: str | None = None, target_id: str | None = None,
+                 limit: str | None = None,
+                 cursor: str | None = None, ctx=CurrentCtx):
+    ctx.require("audit.read")
+    lim = clamp_limit(limit)
+    after = decode_cursor(cursor)
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT a.id, a.at, a.action, a.target_type, a.target_id, a.result, a.correlation_id, a.policy_version,
+                   a.actor_kind, p.display_name AS actor, a.after_ref
+            FROM audit_event a LEFT JOIN principal p ON p.id = a.actor_id
+            WHERE a.org_id = :o AND (CAST(:tt AS text) IS NULL OR a.target_type = :tt)
+              AND (CAST(:ac AS text) IS NULL OR a.action LIKE :ac || '%')
+              AND (CAST(:tid AS text) IS NULL OR a.target_id = :tid)
+              AND (CAST(:after AS bigint) IS NULL OR a.id < :after)
+            ORDER BY a.id DESC LIMIT :lim
+        """), {"o": ctx.org_id, "tt": target_type, "ac": action, "tid": target_id, "after": after, "lim": lim + 1}).mappings().all()
+    items = [jsonable(r) for r in rows[:lim]]
+    return {"items": items, "next_cursor": encode_cursor(rows[lim - 1]["id"]) if len(rows) > lim else None}
+</file>
+
 <file path="backend/app/main.py">
 import json
 import logging
@@ -5880,6 +6305,174 @@ class FoundationTest(unittest.TestCase):
             )).scalar_one())
 </file>
 
+<file path="backend/tests/test_p01_identity.py">
+"""P01 acceptance checks: P01-F01, P01-S01, P01-S02, P01-I01 (+ session/RBAC regressions)."""
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from app.db import engine
+from tests.helpers import get, login, post, put
+
+
+def iso(dt):
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class P01Identity(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.admin = login("admin@demo")
+        cls.other_admin = login("admin@other", "other")
+        cls.lead = login("lead.identity@demo")
+        # A fresh offering per run keeps the test independent of other runs.
+        cls.key = f"p01-{uuid.uuid4().hex[:8]}"
+        r = post("/api/v1/offerings", cls.admin, {"key": cls.key, "name": "P01 Test Offering", "owner_team": "service-desk",
+                                                  "criticality": "high", "effective_at": "2026-01-01T00:00:00Z"})
+        assert r.status_code == 201, r.text
+
+    def test_session_is_server_derived(self):
+        s = get("/api/v1/session", self.admin).json()
+        self.assertEqual(s["organization"]["key"], "demo")
+        self.assertIn("admin.manage", s["capabilities"])
+        self.assertEqual(get("/api/v1/session").status_code, 401)
+        self.assertEqual(get("/api/v1/session", {"Authorization": "Bearer forged"}).status_code, 401)
+
+    def test_f01_future_dated_transfer_resolves_correct_owner(self):
+        """P01-F01: earlier and current queries resolve the correct effective owner."""
+        future = datetime.now(timezone.utc) + timedelta(days=30)
+        version = get(f"/api/v1/offerings/{self.key}", self.admin).json()["offering"]["ownership_version"]
+        r = put(f"/api/v1/offerings/{self.key}/ownership", self.admin,
+                {"owner_team": "identity", "effective_at": iso(future), "expected_version": version})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["correlation_id"])
+        now_owner = get(f"/api/v1/offerings/{self.key}", self.admin).json()["owner"]["owner_team"]
+        later_owner = get(f"/api/v1/offerings/{self.key}", self.admin,
+                          as_of=iso(future + timedelta(days=1))).json()["owner"]["owner_team"]
+        earlier_owner = get(f"/api/v1/offerings/{self.key}", self.admin, as_of="2026-02-01T00:00:00Z").json()["owner"]["owner_team"]
+        self.assertEqual((earlier_owner, now_owner, later_owner), ("service-desk", "service-desk", "identity"))
+        history = get(f"/api/v1/offerings/{self.key}/history", self.admin).json()["ownership"]
+        self.assertEqual(len(history), 2)
+        # Stale version and overlap are refused with 409.
+        stale = put(f"/api/v1/offerings/{self.key}/ownership", self.admin,
+                    {"owner_team": "developer", "effective_at": iso(future + timedelta(days=5)), "expected_version": version})
+        self.assertEqual(stale.status_code, 409)
+        overlap = put(f"/api/v1/offerings/{self.key}/ownership", self.admin,
+                      {"owner_team": "developer", "effective_at": iso(future - timedelta(days=5)),
+                       "expected_version": version + 1})
+        self.assertEqual(overlap.status_code, 409)
+        self.assertEqual(overlap.json()["error"]["code"], "OVERLAPPING_PERIOD")
+        events = get("/api/v1/audit/events", self.admin, action="offering.ownership").json()["items"]
+        self.assertTrue(any(e["correlation_id"] == r.json()["correlation_id"] for e in events))
+
+    def test_s01_no_cross_org_leak(self):
+        """P01-S01: another organization's offering, grant and audit are not disclosed."""
+        demo_offering = get("/api/v1/offerings/developer", self.admin).json()["offering"]["id"]
+        demo_grants = get("/api/v1/admin/memberships", self.admin).json()["items"][0]["grants"]
+        self.assertEqual(get("/api/v1/offerings/developer", self.other_admin).status_code, 404)
+        foreign_ids = [o["key"] for o in get("/api/v1/offerings", self.other_admin).json()["items"]]
+        self.assertEqual(foreign_ids, ["identity"])  # their own identity offering only
+        self.assertNotEqual(get("/api/v1/offerings/identity", self.other_admin).json()["offering"]["id"],
+                            get("/api/v1/offerings/identity", self.admin).json()["offering"]["id"])
+        r = put(f"/api/v1/admin/grants/{demo_grants[0]['id']}", self.other_admin, {"action": "revoke", "expected_version": 1})
+        self.assertEqual(r.status_code, 404)
+        audit = get("/api/v1/audit/events", self.other_admin, limit="200").json()["items"]
+        self.assertFalse(any(e["target_id"] == demo_offering for e in audit))
+        denied = get("/api/v1/audit/events", self.other_admin, action="offering.read").json()["items"]
+        self.assertTrue(any(e["result"].startswith("denied") for e in denied))
+
+    def test_s02_revoked_grant_denies_next_request(self):
+        """P01-S02: revoke before refresh -> next server request denied even with a stale UI."""
+        subject = f"temp-{uuid.uuid4().hex[:6]}@demo"
+        created = post("/api/v1/admin/memberships", self.admin,
+                       {"subject": subject, "display_name": "Temporary Analyst", "role": "offering_lead", "scope_key": "developer"})
+        self.assertEqual(created.status_code, 201, created.text)
+        temp = login(subject)
+        self.assertEqual(get("/api/v1/offerings/developer", temp).status_code, 200)
+        self.assertEqual(get("/api/v1/offerings/identity", temp).status_code, 404)  # outside grant scope
+        grant = next(g for m in get("/api/v1/admin/memberships", self.admin).json()["items"] if m["subject"] == subject
+                     for g in m["grants"])
+        revoke = put(f"/api/v1/admin/grants/{grant['id']}", self.admin, {"action": "revoke", "expected_version": grant["version"]})
+        self.assertEqual(revoke.status_code, 200, revoke.text)
+        self.assertEqual(get("/api/v1/offerings/developer", temp).status_code, 403)  # no grant -> no capability
+        again = put(f"/api/v1/admin/grants/{grant['id']}", self.admin, {"action": "revoke", "expected_version": grant["version"]})
+        self.assertEqual(again.status_code, 409)
+
+    def test_rbac_lead_cannot_manage_registry(self):
+        self.assertEqual(post("/api/v1/teams", self.lead, {"key": "x", "name": "x", "kind": "resolver"}).status_code, 403)
+        self.assertEqual(get("/api/v1/admin/memberships", self.lead).status_code, 403)
+        visible = [o["key"] for o in get("/api/v1/offerings", self.lead).json()["items"]]
+        self.assertEqual(visible, ["identity"])
+
+    def test_contract_owner_team_id(self):
+        """Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write."""
+        r = post("/api/v1/offerings", self.admin, {"key": "contract-check", "name": "Contract Check", "owner_team": "identity",
+                                                    "criticality": "low", "effective_at": "2026-01-01T00:00:00Z"})
+        self.assertEqual(r.status_code, 201, r.text)
+        with engine.connect() as conn:
+            own, foreign, org = conn.execute(text("""SELECT (SELECT t.id FROM team t JOIN organization o ON o.id=t.org_id WHERE o.key='demo' AND t.key='developer'),
+                (SELECT t.id FROM team t JOIN organization o ON o.id=t.org_id WHERE o.key='other' LIMIT 1),
+                (SELECT id FROM organization WHERE key='demo')""")).one()
+            versions = lambda: conn.execute(text("SELECT count(*) FROM offering_version v JOIN offering f ON f.id=v.offering_id "  # noqa: E731
+                                                 "WHERE f.key='contract-check' AND f.org_id=:o"), {"o": org}).scalar_one()
+            before = versions()
+        ver = get("/api/v1/offerings/contract-check", self.admin).json()["offering"]["ownership_version"]
+        bad = put("/api/v1/offerings/contract-check/ownership", self.admin,
+                  {"owner_team_id": str(foreign), "effective_at": "2026-06-01T00:00:00Z", "expected_version": ver})
+        self.assertEqual((bad.status_code, bad.json()["error"]["code"]), (422, "UNKNOWN_TEAM"))
+        ok = put("/api/v1/offerings/contract-check/ownership", self.admin,
+                 {"owner_team_id": str(own), "effective_at": "2026-06-01T00:00:00Z", "expected_version": ver})
+        self.assertEqual(ok.status_code, 200, ok.text)
+        with engine.connect() as conn:
+            self.assertEqual(conn.execute(text("SELECT count(*) FROM offering_version v JOIN offering f ON f.id=v.offering_id "
+                                               "WHERE f.key='contract-check' AND f.org_id=:o"), {"o": org}).scalar_one(), before + 1)
+        owner = get("/api/v1/offerings/contract-check", self.admin, as_of="2026-07-01T00:00:00Z").json()["owner"]["owner_team"]
+        earlier = get("/api/v1/offerings/contract-check", self.admin, as_of="2026-03-01T00:00:00Z").json()["owner"]["owner_team"]
+        self.assertEqual((earlier, owner), ("identity", "developer"))
+
+    def test_i01_constraints_reject_overlap_and_cross_org(self):
+        """P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write."""
+        with engine.connect() as conn:
+            ids = conn.execute(text("""
+                SELECT o.id AS offering, o.org_id, (SELECT id FROM team WHERE org_id <> o.org_id LIMIT 1) AS foreign_team,
+                       (SELECT id FROM team WHERE org_id = o.org_id LIMIT 1) AS own_team,
+                       (SELECT count(*) FROM resolver_relation) AS rr, (SELECT count(*) FROM offering_version) AS ov
+                FROM offering o WHERE o.key = :k"""), {"k": self.key}).mappings().one()
+        with self.assertRaises(IntegrityError):
+            with engine.begin() as conn:
+                conn.execute(text("INSERT INTO resolver_relation(id, org_id, offering_id, resolver_team_id, valid) "
+                                  "VALUES (gen_random_uuid(), :o, :f, :t, tstzrange(now(), NULL))"),
+                             {"o": ids["org_id"], "f": ids["offering"], "t": ids["foreign_team"]})
+        with self.assertRaises(IntegrityError):
+            with engine.begin() as conn:
+                conn.execute(text("INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, valid) "
+                                  "VALUES (gen_random_uuid(), :o, :f, :t, 'low', tstzrange('2026-03-01', '2026-04-01'))"),
+                             {"o": ids["org_id"], "f": ids["offering"], "t": ids["own_team"]})
+        api = post(f"/api/v1/offerings/{self.key}/resolver-relations", self.admin, {"resolver_team": "other-resolver"})
+        self.assertEqual(api.status_code, 422)  # foreign team key is unknown inside this organization
+        first = post(f"/api/v1/offerings/{self.key}/resolver-relations", self.admin,
+                     {"resolver_team": "shared", "effective_from": "2026-02-01T00:00:00Z"})
+        dup = post(f"/api/v1/offerings/{self.key}/resolver-relations", self.admin,
+                   {"resolver_team": "shared", "effective_from": "2026-03-01T00:00:00Z"})
+        self.assertEqual((first.status_code, dup.status_code), (201, 409))
+        with engine.connect() as conn:
+            after = conn.execute(text("SELECT (SELECT count(*) FROM resolver_relation) AS rr, "
+                                      "(SELECT count(*) FROM offering_version) AS ov")).mappings().one()
+        self.assertEqual((after["rr"], after["ov"]), (ids["rr"] + 1, ids["ov"]))  # only the valid relation persisted
+
+    def test_audit_is_append_only(self):
+        with self.assertRaises(Exception):
+            with engine.begin() as conn:
+                conn.execute(text("DELETE FROM audit_event"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+</file>
+
 <file path="backend/requirements.lock.txt">
 alembic==1.20.1
 annotated-doc==0.0.7
@@ -5914,13 +6507,6 @@ httpx==0.29.0
 psycopg[binary]==3.3.9
 SQLAlchemy==2.1.9
 uvicorn==0.55.0
-</file>
-
-<file path="docs/gap-analysis/GAP_REGISTER.csv">
-gap_id,project,observed_phase,observed_date,repository,tested_commit,repomix_hash,phase_post_url,role_or_user_journey,actual_observation,expected_or_desired_outcome,approved_requirement_or_phase,classification,business_impact,architecture_or_security_impact,evidence_ref,decision_now,final_stage_candidate,owner,status,approval_ref
-P15-GAP-0001,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,FDE engineer / native developer setup on Windows (README 'Native development option'),"backend/requirements.lock.txt lists 21 packages, but on Windows `pip install -r requirements.lock.txt` also installs tzdata==2026.6 (psycopg declares tzdata for sys_platform==win32). The installed environment therefore differs from the lock by one package. Linux (Docker image) is unaffected.","Lock file fully describes the installed environment on every supported developer platform (e.g. a platform marker entry for tzdata), so environments are reproducible.",P00 baseline native development option; reproducibility controls owned by P11 Enterprise Qualification,NONBLOCKING_UX_PRODUCT_GAP,Low. Install and runtime succeed; only strict lock-to-environment reproducibility on Windows is affected.,None to runtime behaviour or security. Supply-chain reproducibility consideration only. Baseline file not modified in P00 (manifest must stay intact).,docs/evidence/p00/logs/pip-freeze.txt vs backend/requirements.lock.txt (tzdata is the only extra line); docs/evidence/p00/logs/pip-check.txt,DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,
-P15-GAP-0002,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,Operator viewing root workspace Runtime status,"The workspace shows only the worker state word (waiting / active / stale). The API already returns worker.last_seen, but the UI does not show it and does not explain the 30-second staleness rule, so an operator cannot tell how stale a 'stale' worker is.","Runtime status shows the last heartbeat time (and optionally the staleness threshold) next to the state, using the existing API field. No new API or schema.","P00 required runtime UI (root workspace with runtime status), delivered as specified",NONBLOCKING_UX_PRODUCT_GAP,Low. Diagnostic clarity for operators during local runtime issues.,None. Presentation of an existing API field only.,docs/evidence/p00/screenshots/u01-initial-desktop.png; docs/evidence/p00/p00-native-transcript.txt (P00-I01 stale-worker checks); docs/evidence/p00/screenshots/u01-initial.json (api.worker.last_seen),DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,
-P15-GAP-0003,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,Any user opening the workspace while PostgreSQL is unavailable,"During a database outage, /health/ready and /api/v1/foundation/summary take about 3.0 s to return 503 (psycopg connect_timeout=3, measured max 3008 ms over 12 requests). The SSR fetch timeout is 3.5 s, so the unavailable page renders after about 3 s with a 0.5 s margin. Behaviour is correct (503 plus an explicit unavailable state), but slow.","Fail-fast degraded state, or a wider and documented margin between the API database timeout and the web fetch timeout, so slow networks cannot flip a healthy-but-slow response into 'unavailable' or delay the degraded page.",P00-N01 (passes); resilience and recovery baselines are owned by P11 per the Product Lead decision,NONBLOCKING_UX_PRODUCT_GAP,Low. A roughly 3 s wait before the unavailable message during outages.,None to integrity (no stale data is served). Timeout tuning belongs with the P11 recovery baselines.,docs/evidence/p00/logs/api.log (503 elapsed_ms around 3000 vs 200 responses at most 147 ms); docs/evidence/p00/screenshots/n01-db-outage-*.png,DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,
 </file>
 
 <file path="scripts/smoke.py">
@@ -6305,6 +6891,188 @@ Use a dedicated PostgreSQL 17 database. Set PGHOST, PGPORT, PGDATABASE, PGUSER, 
 ## Handoff
 
 The v2.0.0 documentation is the phase implementation authority after lead approval. P01 introduces organization and identity; P04 owns the agent; P09 owns read-only integration. P00 has no production deployment, live ticket upload or provider. See docs/BASELINE_VERIFICATION.md for the actual verification record and Set 04 for the acceptance evidence Arya must attach from the assigned repository.
+</file>
+
+<file path="docs/gap-analysis/GAP_REGISTER.csv">
+gap_id,project,observed_phase,observed_date,repository,tested_commit,repomix_hash,phase_post_url,role_or_user_journey,actual_observation,expected_or_desired_outcome,approved_requirement_or_phase,classification,business_impact,architecture_or_security_impact,evidence_ref,decision_now,final_stage_candidate,owner,status,approval_ref
+P15-GAP-0001,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,FDE engineer / native developer setup on Windows (README 'Native development option'),"backend/requirements.lock.txt lists 21 packages, but on Windows `pip install -r requirements.lock.txt` also installs tzdata==2026.6 (psycopg declares tzdata for sys_platform==win32). The installed environment therefore differs from the lock by one package. Linux (Docker image) is unaffected.","Lock file fully describes the installed environment on every supported developer platform (e.g. a platform marker entry for tzdata), so environments are reproducible.",P00 baseline native development option; reproducibility controls owned by P11 Enterprise Qualification,NONBLOCKING_UX_PRODUCT_GAP,Low. Install and runtime succeed; only strict lock-to-environment reproducibility on Windows is affected.,None to runtime behaviour or security. Supply-chain reproducibility consideration only. Baseline file not modified in P00 (manifest must stay intact).,docs/evidence/p00/logs/pip-freeze.txt vs backend/requirements.lock.txt (tzdata is the only extra line); docs/evidence/p00/logs/pip-check.txt,DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,Reviewed and accepted as non-blocking (Non-blocking engineering gap) in P00 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522; reconcile at qualification or final-stage review
+P15-GAP-0002,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,Operator viewing root workspace Runtime status,"The workspace shows only the worker state word (waiting / active / stale). The API already returns worker.last_seen, but the UI does not show it and does not explain the 30-second staleness rule, so an operator cannot tell how stale a 'stale' worker is.","Runtime status shows the last heartbeat time (and optionally the staleness threshold) next to the state, using the existing API field. No new API or schema.","P00 required runtime UI (root workspace with runtime status), delivered as specified",NONBLOCKING_UX_PRODUCT_GAP,Low. Diagnostic clarity for operators during local runtime issues.,None. Presentation of an existing API field only.,docs/evidence/p00/screenshots/u01-initial-desktop.png; docs/evidence/p00/p00-native-transcript.txt (P00-I01 stale-worker checks); docs/evidence/p00/screenshots/u01-initial.json (api.worker.last_seen),DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,Reviewed and accepted as non-blocking (Non-blocking UX gap) in P00 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522; reconcile at qualification or final-stage review
+P15-GAP-0003,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,Any user opening the workspace while PostgreSQL is unavailable,"During a database outage, /health/ready and /api/v1/foundation/summary take about 3.0 s to return 503 (psycopg connect_timeout=3, measured max 3008 ms over 12 requests). The SSR fetch timeout is 3.5 s, so the unavailable page renders after about 3 s with a 0.5 s margin. Behaviour is correct (503 plus an explicit unavailable state), but slow.","Fail-fast degraded state, or a wider and documented margin between the API database timeout and the web fetch timeout, so slow networks cannot flip a healthy-but-slow response into 'unavailable' or delay the degraded page.",P00-N01 (passes); resilience and recovery baselines are owned by P11 per the Product Lead decision,NONBLOCKING_UX_PRODUCT_GAP,Low. A roughly 3 s wait before the unavailable message during outages.,None to integrity (no stale data is served). Timeout tuning belongs with the P11 recovery baselines.,docs/evidence/p00/logs/api.log (503 elapsed_ms around 3000 vs 200 responses at most 147 ms); docs/evidence/p00/screenshots/n01-db-outage-*.png,DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,Reviewed and accepted as non-blocking (Non-blocking resilience gap) in P00 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522; reconcile at qualification or final-stage review
+</file>
+
+<file path="docs/p01/P01_PHASE_REPORT.md">
+# P01 · Organization, identity and service management · Phase report
+
+| Field | Value |
+|---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P01 · Organization, identity and service management |
+| Phase post | [Discussion #2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) |
+| Status | Implemented and validated. **Submitted for review; depends on P00 acceptance** (stacked branch). |
+| Branch / base | `p01-identity-service-management` → base `p00-foundation` |
+| **Tested commit** | `ed1a3352562cb19fce722cbc078ce48e7b5d0166` (see `docs/evidence/p01/TESTED_COMMIT`) |
+| Repomix | `docs/evidence/p01/repomix-p01-ed1a335.xml` · SHA-256 `94ea02d4249f3ec578a9a753de4d169f7609940bf1c963031364a0c0bb0cb061` |
+| Migration head | `0002_p01` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p01-identity-service-management` · `ed1a3352562cb19fce722cbc078ce48e7b5d0166` (`docs/evidence/p01/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P01_ACCEPTANCE_LEDGER.csv` |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
+
+## Implementation summary
+
+* **Identity boundary (ADR-02 and ADR-03).** Sessions are issued by the server and stored as a SHA-256 hash, and travel in an HttpOnly cookie through the same-origin Next.js BFF. The API resolves organization, actor and capabilities from the session only; caller input is never used as proof of scope. Locally, a synthetic identity adapter (`IDENTITY_ADAPTER=synthetic`) stands in for a real identity provider and is disabled outside local-synthetic mode. The OIDC adapter slot is documented for when an approved IdP exists.
+* **Deny-by-default RBAC.** Six roles (organization admin, data steward, operations manager, offering lead, leadership, auditor) map to explicit capabilities. Offering-scoped grants narrow visibility. Foreign or out-of-scope objects return **404**, and a disallowed action on a visible object returns **403**. Grants are version-bound; a revocation applies to the very next server request.
+* **Effective-dated registry** (Product Lead decision for P01). `offering_version` and `resolver_relation` use `tstzrange` with **GiST exclusion constraints**, so overlapping periods are impossible at the database level. All org-owned references are **composite foreign keys `(org_id, id)`**, so a cross-org edge fails in the database, not only in the API. An ownership transfer appends a new version and closes the prior one at the effective time; history and as-of queries are preserved.
+* **Audit.** `audit_event` is append-only (a trigger rejects UPDATE and DELETE). Each entry records the actor, target, result (including scope-safe denials), correlation ID and policy version.
+* **API:** `GET /session`, `GET|POST /admin/memberships`, `POST /admin/grants`, `PUT /admin/grants/{id}`, `GET|POST /teams`, `GET|POST /offerings`, `GET /offerings/{key}`, `GET /offerings/{key}/history?as_of`, `PUT /offerings/{key}/ownership`, `GET|POST /offerings/{key}/resolver-relations`, `PUT …/resolver-relations/{id}`, `GET /audit/events` (cursor pagination).
+* **UI** (professional design system, no third-party UI kit):
+  * Synthetic sign-in.
+  * Role-aware sidebar that lists only implemented, authorized modules.
+  * Home.
+  * Service portfolio with an as-of date.
+  * Offering detail with an **ownership timeline graphic**, transfer form, resolver management and scoped audit.
+  * Administration: members, grants and revoke, plus the team directory.
+  * Audit trail with filters and cursor paging.
+  * System status (P00 checks).
+  * The P00 shell is preserved unchanged in behaviour at `/foundation`; `scripts/smoke.py` now checks that path.
+
+## Acceptance coverage
+
+| Check | Evidence | Result |
+|---|---|---|
+| P01-F01 future-dated transfer: earlier and current owner correct | `test_f01_*`: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches | **PASS** |
+| P01-S01 no cross-org record, existence or audit leak | `test_s01_*`: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited | **PASS** |
+| P01-S02 revoked grant denied on the next request | `test_s02_*`: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409 | **PASS** |
+| P01-I01 overlap or cross-org edge rejected without partial write | `test_i01_*`: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged | **PASS** |
+| P01-U01 registry and scoped granting journey in the browser | `ui-journey.txt`: 13 steps PASS, including a browser **ownership transfer**, **add member with scoped grant**, **revoke**, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data | **PASS** |
+| Regression | P00 `test_foundation` (2/2) still passes; readiness now expects `0002_p01` | **PASS** |
+
+Totals: backend **9/9 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
+
+## Outstanding limitations
+
+* OIDC authorization-code with PKCE is **not exercised**: no approved IdP is available. The synthetic adapter stands in behind the same session contract (ADR-02 allows this locally).
+* CSRF for state changes relies on Next.js Server Actions' built-in origin check plus SameSite=Lax cookies. A separate CSRF token for non-local deployments is recorded for P11 deployment qualification.
+* Docker Compose is still NOT_RUN on this host (see P00 L1). `compose.yaml` was updated to run `app.seed_demo`.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P01 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p01-identity-service-management` |
+| Predecessor commit | `3d295e041f730b5fa0bfb2dd0d48ced0f87a1399` (P00 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `ed1a3352562cb19fce722cbc078ce48e7b5d0166` |
+| Business requirements covered | BR-003, BR-021, BR-022 |
+| Parent validations | VA-02, VA-12 |
+| Result ledger | [`docs/p01/P01_ACCEPTANCE_LEDGER.csv`](P01_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | A real OIDC identity provider; the synthetic identity adapter is enabled only in local-synthetic mode. |
+| Open decisions | Choice of the approved production identity provider. |
+| UI and adapter paths | UI in phase (captured). Adapter: synthetic identity adapter (captured through sign-in). |
+
+**Changed paths.** 36 source and documentation paths changed between the predecessor tested commit `3d295e0` and `ed1a335` (evidence excluded):
+
+* `backend/app`: 3
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/requirements.lock.txt`: 1
+* `backend/requirements.txt`: 1
+* `backend/tests`: 4
+* `compose.yaml`: 1
+* `docs/gap-analysis`: 1
+* `docs/p00`: 2
+* `docs/tracker`: 1
+* `scripts/smoke.py`: 1
+* `scripts/ui`: 1
+* `scripts/ui/specs`: 1
+* `web/app`: 2
+* `web/app/(app)`: 7
+* `web/app/_components`: 3
+* `web/app/_lib`: 2
+* `web/app/foundation`: 1
+* `web/app/login`: 1
+
+## Actual validation results
+
+These were run against the tested commit `ed1a3352562cb19fce722cbc078ce48e7b5d0166` on a fresh database with synthetic data (`docs/evidence/p01/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 9 tests in 0.354 s | `docs/evidence/p01/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p01/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p01/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0002_p01"}` | `docs/evidence/p01/stack-start.txt` |
+| Browser journey | **PASS**: 13 of 13 steps | `docs/evidence/p01/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p01-login` | anonymous /login | PASS |
+| `p01-home-admin` | admin@demo / | PASS |
+| `p01-services` | admin@demo /services | PASS |
+| `p01-service-identity` | admin@demo /services/identity | PASS |
+| `p01-service-identity-asof-2025` | admin@demo /services/identity?as_of=2025-09-01 | PASS |
+| `p01-admin` | admin@demo /admin | PASS |
+| `p01-admin-teams` | admin@demo /admin?tab=teams | PASS |
+| `p01-audit` | auditor@demo /audit | PASS |
+| `p01-lead-scoped` | lead.identity@demo /services | PASS |
+| `p01-other-org` | admin@other /services | PASS |
+| `p01-u01-transfer` | admin@demo /services/developer | PASS |
+| `p01-u01-grant` | admin@demo /admin | PASS |
+| `p01-u01-audit-after` | auditor@demo /audit | PASS |
+
+**Screenshots** (`docs/evidence/p01/screenshots/`, 26 files): `p01-admin-desktop.png`, `p01-admin-narrow.png`, `p01-admin-teams-desktop.png`, `p01-admin-teams-narrow.png`, `p01-audit-desktop.png`, `p01-audit-narrow.png`, `p01-home-admin-desktop.png`, `p01-home-admin-narrow.png`, `p01-lead-scoped-desktop.png`, `p01-lead-scoped-narrow.png`, `p01-login-desktop.png`, `p01-login-narrow.png`, `p01-other-org-desktop.png`, `p01-other-org-narrow.png`, `p01-service-identity-asof-2025-desktop.png`, `p01-service-identity-asof-2025-narrow.png`, `p01-service-identity-desktop.png`, `p01-service-identity-narrow.png`, `p01-services-desktop.png`, `p01-services-narrow.png`, `p01-u01-audit-after-desktop.png`, `p01-u01-audit-after-narrow.png`, `p01-u01-grant-desktop.png`, `p01-u01-grant-narrow.png`, `p01-u01-transfer-desktop.png`, `p01-u01-transfer-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p01/repomix-p01-ed1a335.xml` |
+| SHA-256 | `94ea02d4249f3ec578a9a753de4d169f7609940bf1c963031364a0c0bb0cb061` (`repomix-p01-ed1a335.xml.sha256`) |
+| Source | Tested commit `ed1a3352562cb19fce722cbc078ce48e7b5d0166` |
+| Files packed | 74 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P01 at tested commit `ed1a3352562cb19fce722cbc078ce48e7b5d0166` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p01-identity-service-management` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+
+## CONTINUITY
+
+next is P02 (stacked branch `p02-operational-data`).
 </file>
 
 </files>
