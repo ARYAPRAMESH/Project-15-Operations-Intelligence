@@ -28,6 +28,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P01_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
@@ -66,6 +67,45 @@ Totals: backend **9/9 tests OK** (`backend-tests.txt`), web typecheck and produc
 * OIDC authorization-code with PKCE is **not exercised**: no approved IdP is available. The synthetic adapter stands in behind the same session contract (ADR-02 allows this locally).
 * CSRF for state changes relies on Next.js Server Actions' built-in origin check plus SameSite=Lax cookies. A separate CSRF token for non-local deployments is recorded for P11 deployment qualification.
 * Docker Compose is still NOT_RUN on this host (see P00 L1). `compose.yaml` was updated to run `app.seed_demo`.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P01 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p01-identity-service-management` |
+| Predecessor commit | `3d295e041f730b5fa0bfb2dd0d48ced0f87a1399` (P00 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `ed1a3352562cb19fce722cbc078ce48e7b5d0166` |
+| Business requirements covered | BR-003, BR-021, BR-022 |
+| Parent validations | VA-02, VA-12 |
+| Result ledger | [`docs/p01/P01_ACCEPTANCE_LEDGER.csv`](P01_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | A real OIDC identity provider; the synthetic identity adapter is enabled only in local-synthetic mode. |
+| Open decisions | Choice of the approved production identity provider. |
+| UI and adapter paths | UI in phase (captured). Adapter: synthetic identity adapter (captured through sign-in). |
+
+**Changed paths.** 36 source and documentation paths changed between the predecessor tested commit `3d295e0` and `ed1a335` (evidence excluded):
+
+* `backend/app`: 3
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/requirements.lock.txt`: 1
+* `backend/requirements.txt`: 1
+* `backend/tests`: 4
+* `compose.yaml`: 1
+* `docs/gap-analysis`: 1
+* `docs/p00`: 2
+* `docs/tracker`: 1
+* `scripts/smoke.py`: 1
+* `scripts/ui`: 1
+* `scripts/ui/specs`: 1
+* `web/app`: 2
+* `web/app/(app)`: 7
+* `web/app/_components`: 3
+* `web/app/_lib`: 2
+* `web/app/foundation`: 1
+* `web/app/login`: 1
 
 ## Actual validation results
 
