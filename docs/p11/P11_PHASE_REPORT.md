@@ -28,6 +28,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P11_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Product Lead directions applied
@@ -127,6 +128,31 @@ These durations are observations, not targets. The tool result is **PASS**.
 * This is a single-host local environment. The figures describe this machine, not a production deployment. A representative pilot environment and approved targets are needed before any go/no-go.
 * There is no live source or ServiceNow downtime test. That needs separately approved live access; the synthetic expired-auth and throttling paths are covered in P09.
 * There are no CPU utilisation samples, only process memory.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P11 · tested 2026-12-17 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p11-qualification` |
+| Predecessor commit | `bff4c8e39d6803849f09d5dd072c248777ac709f` (P09 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `531ffa415153ea7aea18e18c64e701b203b01093` |
+| Business requirements covered | BR-021, BR-022, BR-024 |
+| Parent validations | VA-12, VA-14 |
+| Result ledger | [`docs/p11/P11_ACCEPTANCE_LEDGER.csv`](P11_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | P10 external write-back; numerical acceptance targets (none approved yet); new application modules. |
+| Open decisions | Approved performance and recovery targets; owner-signed go/no-go. |
+| UI and adapter paths | UI in phase (multi-role walkthrough captured). Adapters: as delivered in P04 and P09; no new adapter. |
+
+**Changed paths.** 6 source and documentation paths changed between the predecessor tested commit `bff4c8e` and `531ffa4` (evidence excluded):
+
+* `backend/tests`: 1
+* `backend/tools`: 2
+* `docs/p09`: 1
+* `docs/p11`: 1
+* `scripts/ui/specs`: 1
 
 ## Actual validation results
 
