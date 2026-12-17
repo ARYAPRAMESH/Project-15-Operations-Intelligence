@@ -1,0 +1,291 @@
+{
+  "mode": "data",
+  "label": "u01-initial",
+  "checks": [
+    {
+      "name": "desktop: HTTP 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "desktop: heading present",
+      "ok": true,
+      "detail": "Operations workspace"
+    },
+    {
+      "name": "desktop: no inactive business navigation",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "tableRight": 1119
+      }
+    },
+    {
+      "name": "desktop: table rows equal API offerings",
+      "ok": true,
+      "detail": {
+        "ui": [
+          {
+            "name": "Developer Platforms",
+            "open": 1,
+            "total": 2
+          },
+          {
+            "name": "Identity Access",
+            "open": 2,
+            "total": 2
+          }
+        ],
+        "api": [
+          {
+            "name": "Developer Platforms",
+            "open": 1,
+            "total": 2
+          },
+          {
+            "name": "Identity Access",
+            "open": 2,
+            "total": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "desktop: worker state equals API",
+      "ok": true,
+      "detail": "active"
+    },
+    {
+      "name": "desktop: completed probes equals API",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "desktop: table semantics (caption, 3 col headers, row headers)",
+      "ok": true,
+      "detail": {
+        "caption": "Synthetic incidents and cases",
+        "colHeaders": 3,
+        "rowHeaders": 2
+      }
+    },
+    {
+      "name": "desktop: unavailable banner absent",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "desktop: keyboard Tab does not trap focus",
+      "ok": true,
+      "detail": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ]
+    },
+    {
+      "name": "narrow: HTTP 200",
+      "ok": true,
+      "detail": 200
+    },
+    {
+      "name": "narrow: heading present",
+      "ok": true,
+      "detail": "Operations workspace"
+    },
+    {
+      "name": "narrow: no inactive business navigation",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "narrow: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 360,
+        "innerWidth": 360,
+        "tableRight": 327
+      }
+    },
+    {
+      "name": "narrow: table rows equal API offerings",
+      "ok": true,
+      "detail": {
+        "ui": [
+          {
+            "name": "Developer Platforms",
+            "open": 1,
+            "total": 2
+          },
+          {
+            "name": "Identity Access",
+            "open": 2,
+            "total": 2
+          }
+        ],
+        "api": [
+          {
+            "name": "Developer Platforms",
+            "open": 1,
+            "total": 2
+          },
+          {
+            "name": "Identity Access",
+            "open": 2,
+            "total": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "narrow: worker state equals API",
+      "ok": true,
+      "detail": "active"
+    },
+    {
+      "name": "narrow: completed probes equals API",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "narrow: table semantics (caption, 3 col headers, row headers)",
+      "ok": true,
+      "detail": {
+        "caption": "Synthetic incidents and cases",
+        "colHeaders": 3,
+        "rowHeaders": 2
+      }
+    },
+    {
+      "name": "narrow: unavailable banner absent",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "narrow: keyboard Tab does not trap focus",
+      "ok": true,
+      "detail": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ]
+    }
+  ],
+  "pass": true,
+  "api": {
+    "mode": "local-synthetic",
+    "offerings": [
+      {
+        "name": "Developer Platforms",
+        "total": 2,
+        "open": 1
+      },
+      {
+        "name": "Identity Access",
+        "total": 2,
+        "open": 2
+      }
+    ],
+    "worker": {
+      "state": "active",
+      "last_seen": "2026-12-16T12:26:09.518593+05:30"
+    },
+    "jobs": {
+      "succeeded": 1
+    }
+  },
+  "desktop": {
+    "screenshot": "u01-initial-desktop.png",
+    "dom": {
+      "h1": "Operations workspace",
+      "status": null,
+      "rows": [
+        {
+          "name": "Developer Platforms",
+          "open": 1,
+          "total": 2
+        },
+        {
+          "name": "Identity Access",
+          "open": 2,
+          "total": 2
+        }
+      ],
+      "dl": {
+        "Worker": "active",
+        "Completed probes": "1"
+      },
+      "caption": "Synthetic incidents and cases",
+      "colHeaders": 3,
+      "rowHeaders": 2,
+      "navLinks": 0,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "tableRight": 1119
+    },
+    "keyboard": {
+      "focusPath": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ],
+      "endKeyScrollY": 0
+    }
+  },
+  "narrow": {
+    "screenshot": "u01-initial-narrow.png",
+    "dom": {
+      "h1": "Operations workspace",
+      "status": null,
+      "rows": [
+        {
+          "name": "Developer Platforms",
+          "open": 1,
+          "total": 2
+        },
+        {
+          "name": "Identity Access",
+          "open": 2,
+          "total": 2
+        }
+      ],
+      "dl": {
+        "Worker": "active",
+        "Completed probes": "1"
+      },
+      "caption": "Synthetic incidents and cases",
+      "colHeaders": 3,
+      "rowHeaders": 2,
+      "navLinks": 0,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "tableRight": 327
+    },
+    "keyboard": {
+      "focusPath": [
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY",
+        "BODY"
+      ],
+      "endKeyScrollY": 0
+    }
+  }
+}
