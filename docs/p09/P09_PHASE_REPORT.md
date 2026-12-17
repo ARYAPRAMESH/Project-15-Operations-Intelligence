@@ -27,6 +27,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P09_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Product Lead decision applied
@@ -102,6 +103,36 @@ These are the required contents of a phase completion submission (Product Lead c
 * The evidence uses the deterministic synthetic adapter only. The live ServiceNow table and field discovery is pending separate approval, as directed.
 * The `hourly` and `daily` schedules are stored as configuration. Syncs run on request through the durable job runner; there is no scheduler daemon in this local environment.
 * External write-back does not exist (P10 not authorized).
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P09 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p09-integration-hub` |
+| Predecessor commit | `c110dc37cf6efc647f2c3c1bef9493b9774900be` (P08 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `bff4c8e39d6803849f09d5dd072c248777ac709f` |
+| Business requirements covered | BR-019, BR-020 |
+| Parent validations | VA-11, VA-12 |
+| Result ledger | [`docs/p09/P09_ACCEPTANCE_LEDGER.csv`](P09_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | Live ServiceNow access (separate approval); any external write-back (P10 not authorized). |
+| Open decisions | Approval of live ServiceNow access and the actual table and field discovery. |
+| UI and adapter paths | UI in phase (captured). Adapter: deterministic synthetic ServiceNow-style adapter (captured); HTTP adapter exercised against a loopback test source only. |
+
+**Changed paths.** 14 source and documentation paths changed between the predecessor tested commit `c110dc3` and `bff4c8e` (evidence excluded):
+
+* `backend/app`: 2
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/tests`: 1
+* `docs/gap-analysis`: 1
+* `docs/p08`: 1
+* `scripts/ui/specs`: 1
+* `web/app/(app)`: 3
+* `web/app/_components`: 1
+* `web/app/_lib`: 1
 
 ## Actual validation results
 
