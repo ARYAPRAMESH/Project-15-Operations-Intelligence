@@ -1,0 +1,15 @@
+{"base":"http://127.0.0.1:3000","api":"http://127.0.0.1:8000","steps":[
+ {"name":"p11-steward-intake","persona":"steward@demo","org":"demo","path":"/intake","expect":["Data intake"]},
+ {"name":"p11-steward-integrations","persona":"steward@demo","org":"demo","path":"/integrations","expect":["Integration centre","Read-only by design"]},
+ {"name":"p11-manager-portfolio","persona":"manager@demo","org":"demo","path":"/portfolio","expect":["Executive dashboard"]},
+ {"name":"p11-manager-investigations","persona":"manager@demo","org":"demo","path":"/investigations","expect":["Investigations"]},
+ {"name":"p11-manager-decisions","persona":"manager@demo","org":"demo","path":"/decisions","expect":["Decision"]},
+ {"name":"p11-lead-interventions","persona":"lead.identity@demo","org":"demo","path":"/interventions","expect":["Interventions"]},
+ {"name":"p11-manager-improvements","persona":"manager@demo","org":"demo","path":"/improvements","expect":["Improvement"]},
+ {"name":"p11-manager-workforce","persona":"manager@demo","org":"demo","path":"/workforce","expect":["Coverage"]},
+ {"name":"p11-leader-reviews","persona":"leader@demo","org":"demo","path":"/leadership/reviews","expect":["Operating reviews","Weekly operating review"]},
+ {"name":"p11-auditor-audit","persona":"auditor@demo","org":"demo","path":"/audit","expect":["Audit"]},
+ {"name":"p11-system-status","persona":"admin@demo","org":"demo","path":"/system","expect":["System status"]},
+ {"name":"p11-lead-denied-integrations","persona":"lead.identity@demo","org":"demo","path":"/integrations","expect":["Unable to load"],"forbid":["Synthetic ServiceNow"]},
+ {"name":"p11-other-org-isolated","persona":"manager@other","org":"other","path":"/leadership/reviews","expect":["Operating reviews"],"forbid":["Weekly operating review"]}
+]}

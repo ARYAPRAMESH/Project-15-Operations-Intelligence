@@ -1,0 +1,278 @@
+[
+  {
+    "name": "p11-steward-intake",
+    "persona": "steward@demo",
+    "path": "/intake",
+    "checks": [
+      {
+        "expect": "Data intake",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/intake"
+  },
+  {
+    "name": "p11-steward-integrations",
+    "persona": "steward@demo",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Integration centre",
+        "ok": true
+      },
+      {
+        "expect": "Read-only by design",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations"
+  },
+  {
+    "name": "p11-manager-portfolio",
+    "persona": "manager@demo",
+    "path": "/portfolio",
+    "checks": [
+      {
+        "expect": "Executive dashboard",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/portfolio"
+  },
+  {
+    "name": "p11-manager-investigations",
+    "persona": "manager@demo",
+    "path": "/investigations",
+    "checks": [
+      {
+        "expect": "Investigations",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/investigations"
+  },
+  {
+    "name": "p11-manager-decisions",
+    "persona": "manager@demo",
+    "path": "/decisions",
+    "checks": [
+      {
+        "expect": "Decision",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/decisions"
+  },
+  {
+    "name": "p11-lead-interventions",
+    "persona": "lead.identity@demo",
+    "path": "/interventions",
+    "checks": [
+      {
+        "expect": "Interventions",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions"
+  },
+  {
+    "name": "p11-manager-improvements",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "Improvement",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements"
+  },
+  {
+    "name": "p11-manager-workforce",
+    "persona": "manager@demo",
+    "path": "/workforce",
+    "checks": [
+      {
+        "expect": "Coverage",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/workforce"
+  },
+  {
+    "name": "p11-leader-reviews",
+    "persona": "leader@demo",
+    "path": "/leadership/reviews",
+    "checks": [
+      {
+        "expect": "Operating reviews",
+        "ok": true
+      },
+      {
+        "expect": "Weekly operating review",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/reviews"
+  },
+  {
+    "name": "p11-auditor-audit",
+    "persona": "auditor@demo",
+    "path": "/audit",
+    "checks": [
+      {
+        "expect": "Audit",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/audit"
+  },
+  {
+    "name": "p11-system-status",
+    "persona": "admin@demo",
+    "path": "/system",
+    "checks": [
+      {
+        "expect": "System status",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/system"
+  },
+  {
+    "name": "p11-lead-denied-integrations",
+    "persona": "lead.identity@demo",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Unable to load",
+        "ok": true
+      },
+      {
+        "forbid": "Synthetic ServiceNow",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations"
+  },
+  {
+    "name": "p11-other-org-isolated",
+    "persona": "manager@other",
+    "path": "/leadership/reviews",
+    "checks": [
+      {
+        "expect": "Operating reviews",
+        "ok": true
+      },
+      {
+        "forbid": "Weekly operating review",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/reviews"
+  }
+]
