@@ -28,6 +28,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
 | 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P02_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
@@ -81,6 +82,40 @@ Totals: backend **16/16 tests OK**, web typecheck and production build OK, UI jo
 * Upload parsing is synchronous inside the request, bounded by 5 MB and 20k rows. Only the commit is a durable job, which is sufficient for the synthetic scale. Larger extracts would move staging to a job in P11 if the observed baselines require it.
 * XLSX formula cells without cached values import as blank. This is recorded as **P15-GAP-0004** (non-blocking, deferred to final-stage review).
 * Docker Compose is still NOT_RUN on this host (P00 L1).
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P02 · tested 2026-12-16 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p02-operational-data` |
+| Predecessor commit | `ed1a3352562cb19fce722cbc078ce48e7b5d0166` (P01 tested commit; submitted, awaiting formal acceptance) |
+| Current tested commit | `b7f17a0b834c65213784c9fbb97b035054f5bd41` |
+| Business requirements covered | BR-001, BR-002 |
+| Parent validations | VA-01 |
+| Result ledger | [`docs/p02/P02_ACCEPTANCE_LEDGER.csv`](P02_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | An additional manual conflict-resolution workflow (Product Lead decision); live source connectors (P09). |
+| Open decisions | None. |
+| UI and adapter paths | UI in phase (captured). Adapter: file upload intake only; connector paths belong to P09. |
+
+**Changed paths.** 28 source and documentation paths changed between the predecessor tested commit `ed1a335` and `b7f17a0` (evidence excluded):
+
+* `backend/app`: 5
+* `backend/app/modules`: 2
+* `backend/fixtures`: 3
+* `backend/migrations/versions`: 1
+* `backend/requirements.lock.txt`: 1
+* `backend/requirements.txt`: 1
+* `backend/tests`: 1
+* `docs/p01`: 1
+* `scripts/ui/fixtures`: 1
+* `scripts/ui/specs`: 1
+* `web/app/(app)`: 7
+* `web/app/_components`: 2
+* `web/app/_lib`: 1
+* `web/next.config.mjs`: 1
 
 ## Actual validation results
 
