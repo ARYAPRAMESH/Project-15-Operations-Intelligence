@@ -94,6 +94,23 @@ def team_by_key(conn, ctx, key):
     return row
 
 
+def team_from_body(conn, ctx, body):
+    """Owner team by `owner_team_id` (contract field, team UUID) or `owner_team` (team key), always within the
+    caller's organization: a team id from another organization is indistinguishable from an unknown team."""
+    tid = body.get("owner_team_id")
+    if tid:
+        try:
+            uuid.UUID(str(tid))
+        except ValueError:
+            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
+        row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND id=:id"),
+                           {"o": ctx.org_id, "id": str(tid)}).mappings().one_or_none()
+        if row is None:
+            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
+        return row
+    return team_by_key(conn, ctx, body.get("owner_team"))
+
+
 def owner_as_of(conn, org_id, offering_id, as_of):
     return conn.execute(text("""
         SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
@@ -288,7 +305,7 @@ def create_offering(body: dict = Body(...), ctx=CurrentCtx):
         raise ApiError(422, "INVALID_OFFERING", "key, name and a valid criticality are required.")
     effective = parse_time(body.get("effective_at"), "effective_at") or utcnow()
     with engine.begin() as conn:
-        team = team_by_key(conn, ctx, body.get("owner_team"))
+        team = team_from_body(conn, ctx, body)
         oid = str(uuid.uuid4())
         try:
             conn.execute(text("INSERT INTO offering(id, org_id, key, name) VALUES (:id,:o,:k,:n)"),
@@ -358,7 +375,7 @@ def transfer_ownership(key: str, body: dict = Body(...), ctx=CurrentCtx):
         if locked != expected:
             raise ApiError(409, "STALE_VERSION", "Ownership changed since you loaded it. Refresh and retry.",
                            current_version=locked)
-        team = team_by_key(conn, ctx, body.get("owner_team"))
+        team = team_from_body(conn, ctx, body)
         later = conn.execute(text("""SELECT count(*) FROM offering_version WHERE org_id=:o AND offering_id=:f
                                      AND lower(valid) >= :e"""),
                              {"o": ctx.org_id, "f": off["id"], "e": effective}).scalar_one()

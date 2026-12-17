@@ -99,6 +99,32 @@ class P01Identity(unittest.TestCase):
         visible = [o["key"] for o in get("/api/v1/offerings", self.lead).json()["items"]]
         self.assertEqual(visible, ["identity"])
 
+    def test_contract_owner_team_id(self):
+        """Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write."""
+        r = post("/api/v1/offerings", self.admin, {"key": "contract-check", "name": "Contract Check", "owner_team": "identity",
+                                                    "criticality": "low", "effective_at": "2026-01-01T00:00:00Z"})
+        self.assertEqual(r.status_code, 201, r.text)
+        with engine.connect() as conn:
+            own, foreign, org = conn.execute(text("""SELECT (SELECT t.id FROM team t JOIN organization o ON o.id=t.org_id WHERE o.key='demo' AND t.key='developer'),
+                (SELECT t.id FROM team t JOIN organization o ON o.id=t.org_id WHERE o.key='other' LIMIT 1),
+                (SELECT id FROM organization WHERE key='demo')""")).one()
+            versions = lambda: conn.execute(text("SELECT count(*) FROM offering_version v JOIN offering f ON f.id=v.offering_id "  # noqa: E731
+                                                 "WHERE f.key='contract-check' AND f.org_id=:o"), {"o": org}).scalar_one()
+            before = versions()
+        ver = get("/api/v1/offerings/contract-check", self.admin).json()["offering"]["ownership_version"]
+        bad = put("/api/v1/offerings/contract-check/ownership", self.admin,
+                  {"owner_team_id": str(foreign), "effective_at": "2026-06-01T00:00:00Z", "expected_version": ver})
+        self.assertEqual((bad.status_code, bad.json()["error"]["code"]), (422, "UNKNOWN_TEAM"))
+        ok = put("/api/v1/offerings/contract-check/ownership", self.admin,
+                 {"owner_team_id": str(own), "effective_at": "2026-06-01T00:00:00Z", "expected_version": ver})
+        self.assertEqual(ok.status_code, 200, ok.text)
+        with engine.connect() as conn:
+            self.assertEqual(conn.execute(text("SELECT count(*) FROM offering_version v JOIN offering f ON f.id=v.offering_id "
+                                               "WHERE f.key='contract-check' AND f.org_id=:o"), {"o": org}).scalar_one(), before + 1)
+        owner = get("/api/v1/offerings/contract-check", self.admin, as_of="2026-07-01T00:00:00Z").json()["owner"]["owner_team"]
+        earlier = get("/api/v1/offerings/contract-check", self.admin, as_of="2026-03-01T00:00:00Z").json()["owner"]["owner_team"]
+        self.assertEqual((earlier, owner), ("identity", "developer"))
+
     def test_i01_constraints_reject_overlap_and_cross_org(self):
         """P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write."""
         with engine.connect() as conn:
