@@ -2,12 +2,33 @@
 
 | Field | Value |
 |---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P02 · Operational data management |
 | Phase post | [Discussion #3](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/3) |
 | Status | Implemented and validated. **Submitted for review; depends on P00 and P01 acceptance** (stacked branch). |
 | Branch / base | `p02-operational-data` → base `p01-identity-service-management` |
 | **Tested commit** | `b7f17a0b834c65213784c9fbb97b035054f5bd41` (see `docs/evidence/p02/TESTED_COMMIT`) |
 | Repomix | `docs/evidence/p02/repomix-p02-b7f17a0.xml` · SHA-256 `767a669f44e321cc8d68ffb3d941966ca6f0c390a120d50a659c5c427fd50499` (102 files, security check clean) |
 | Migration head | `0003_p02` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p02-operational-data` · `b7f17a0b834c65213784c9fbb97b035054f5bd41` (`docs/evidence/p02/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
 
 ## Implementation summary
 
@@ -55,11 +76,70 @@
 
 Totals: backend **16/16 tests OK**, web typecheck and production build OK, UI journey **11/11 PASS** at 1440 px and 390 px with no page overflow.
 
-## Limitations and disposition requests
+## Outstanding limitations
 
 * Upload parsing is synchronous inside the request, bounded by 5 MB and 20k rows. Only the commit is a durable job, which is sufficient for the synthetic scale. Larger extracts would move staging to a job in P11 if the observed baselines require it.
 * XLSX formula cells without cached values import as blank. This is recorded as **P15-GAP-0004** (non-blocking, deferred to final-stage review).
 * Docker Compose is still NOT_RUN on this host (P00 L1).
 
-**GAP-ANALYSIS RECORDS:** P15-GAP-0004 added.
-**CONTINUITY:** next is P03 (stacked branch `p03-portfolio-intelligence`).
+## Actual validation results
+
+These were run against the tested commit `b7f17a0b834c65213784c9fbb97b035054f5bd41` on a fresh database with synthetic data (`docs/evidence/p02/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 16 tests in 1.332 s | `docs/evidence/p02/backend-tests.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p02/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p02/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0003_p02"}` | `docs/evidence/p02/stack-start.txt` |
+| Browser journey | **PASS**: 11 of 11 steps | `docs/evidence/p02/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p02-intake` | steward@demo /intake | PASS |
+| `p02-u01-upload-preview` | steward@demo /intake | PASS |
+| `p02-u01-commit` | steward@demo /intake | PASS |
+| `p02-quality` | steward@demo /quality | PASS |
+| `p02-conflict-record` | steward@demo /quality | PASS |
+| `p02-incidents-all` | manager@demo /incidents | PASS |
+| `p02-incidents` | manager@demo /incidents?q=UI-10 | PASS |
+| `p02-cases-filter` | manager@demo /cases?offering=erp&state=closed | PASS |
+| `p02-lead-scoped` | lead.identity@demo /incidents | PASS |
+| `p02-lead-no-intake` | lead.identity@demo /intake | PASS |
+| `p02-other-org` | steward@other /incidents | PASS |
+
+**Screenshots** (`docs/evidence/p02/screenshots/`, 22 files): `p02-cases-filter-desktop.png`, `p02-cases-filter-narrow.png`, `p02-conflict-record-desktop.png`, `p02-conflict-record-narrow.png`, `p02-incidents-all-desktop.png`, `p02-incidents-all-narrow.png`, `p02-incidents-desktop.png`, `p02-incidents-narrow.png`, `p02-intake-desktop.png`, `p02-intake-narrow.png`, `p02-lead-no-intake-desktop.png`, `p02-lead-no-intake-narrow.png`, `p02-lead-scoped-desktop.png`, `p02-lead-scoped-narrow.png`, `p02-other-org-desktop.png`, `p02-other-org-narrow.png`, `p02-quality-desktop.png`, `p02-quality-narrow.png`, `p02-u01-commit-desktop.png`, `p02-u01-commit-narrow.png`, `p02-u01-upload-preview-desktop.png`, `p02-u01-upload-preview-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p02/repomix-p02-b7f17a0.xml` |
+| SHA-256 | `767a669f44e321cc8d68ffb3d941966ca6f0c390a120d50a659c5c427fd50499` (`repomix-p02-b7f17a0.xml.sha256`) |
+| Source | Tested commit `b7f17a0b834c65213784c9fbb97b035054f5bd41` |
+| Files packed | 102 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P02 at tested commit `b7f17a0b834c65213784c9fbb97b035054f5bd41` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p02-operational-data` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+* **P15-GAP-0004** · NONBLOCKING_UX_PRODUCT_GAP · DEFERRED_TO_FINAL_STAGE_REVIEW · OPEN: The steward is told when an optional field was blank because the source cell held an uncached formula.
+
+## CONTINUITY
+
+next is P03 (stacked branch `p03-portfolio-intelligence`).
