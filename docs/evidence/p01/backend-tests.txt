@@ -1,41 +1,44 @@
 test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
 test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
 ok
-test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another) ... {"event": "http_request", "correlation_id": "3b374bda-b13c-4ed3-8e3f-dbfb1bc69745", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 24}
+test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another) ... {"event": "http_request", "correlation_id": "9d443770-ef1f-44e3-b7eb-6ac35fcaf759", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 22}
 ok
 test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
-Manage authority in offering A plus a read-only lead role in B: write allowed in A only. ... {"event": "http_request", "correlation_id": "04f87e78-f3f8-4bc2-bff1-4614ff8de1c1", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only. ... {"event": "http_request", "correlation_id": "c821032b-c408-49f4-91b0-d26ca18442a3", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 21}
 ok
 test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
-An administrator role scoped to one offering cannot perform organization-level administration. ... {"event": "http_request", "correlation_id": "42a3a0ba-6d7a-4881-883b-378a01b12c54", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 23}
+An administrator role scoped to one offering cannot perform organization-level administration. ... {"event": "http_request", "correlation_id": "3bee833b-f54f-4ba5-9b5e-110d3e8740c5", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
 ok
 test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
-Organization-wide auditor (read) + manage authority in A: B is readable but not writable. ... {"event": "http_request", "correlation_id": "c878908d-00af-424d-89d0-6815c41faea7", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 21}
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable. ... {"event": "http_request", "correlation_id": "017a2db3-3404-4730-9786-cd30fa6a3c49", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 16}
 ok
-test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant) ... {"event": "http_request", "correlation_id": "0f8cf274-d16c-4670-a5bc-f1f6369ec323", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 25}
+test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant) ... {"event": "http_request", "correlation_id": "cbbb8930-3ff8-4a85-b2df-83ea0ee386b5", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 18}
+ok
+test_team_directory_aggregates_follow_read_scope (tests.test_p01_authz_binding.P01AuthorizationBinding.test_team_directory_aggregates_follow_read_scope)
+P01-FIND-002: restricted counts cover only readable offerings; changing an unauthorized offering does not ... {"event": "http_request", "correlation_id": "d3a56a34-9b04-40d0-bc21-2323bcdcc2c1", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 31}
 ok
 test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
 test_contract_owner_team_id (tests.test_p01_identity.P01Identity.test_contract_owner_team_id)
-Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write. ... {"event": "http_request", "correlation_id": "a8239624-d30d-4e4f-b6b5-b395d6d9f72e", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 28}
+Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write. ... {"event": "http_request", "correlation_id": "e348d190-6096-4c1a-b09b-c47eaabe7d39", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 15}
 ok
 test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
-P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "f1e5487e-5490-4c53-8806-acfdd8a83f19", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 13}
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "06aba9f9-e4c4-409b-9bc6-8f0448fd6917", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 12}
 ok
 test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
-P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "62995b05-f20f-42a1-b215-893c9b814576", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 12}
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "432f55e8-bcd4-4072-965e-370adbff660b", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 13}
 ok
-test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "f9ea84b7-9627-4d16-87af-713384314dc2", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 11}
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "4e170c48-c7b6-439f-b4e0-4bcd13397d99", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 10}
 ok
 test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
-P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "5c75612a-3410-4b9a-8311-e6b6dda4316c", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 14}
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "5b5b4820-d319-4f67-b980-6ae026f79da0", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 16}
 ok
 test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
-P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "8b50ab8f-cfa8-40b8-82c1-3c5b01b65e18", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 25}
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "13b2e216-e999-4b57-aa40-fd12ce9c8142", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 18}
 ok
-test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "77472e44-48f7-4e9a-a48e-fea747d78a7f", "route": "/api/v1/session", "status": 200, "elapsed_ms": 9}
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "8509dc4e-d260-4521-928e-0f206f69db02", "route": "/api/v1/session", "status": 200, "elapsed_ms": 8}
 ok
 
 ----------------------------------------------------------------------
-Ran 15 tests in 3.602s
+Ran 16 tests in 3.688s
 
 OK

@@ -89,10 +89,12 @@ docs/
       p00-native-transcript.txt
       p00-results.json
     p01/
+      find-001/
+        before-fix-becf5d4.txt
       screenshots/
         journey-results.json
       backend-tests.txt
-      repomix-p01-becf5d4.xml.sha256
+      repomix-p01-155d740.xml.sha256
       repomix-run.txt
       stack-start.txt
       summary.txt
@@ -680,153 +682,6 @@ def post(path, headers=None, json=None, **kwargs):
 
 def put(path, headers=None, json=None):
     return client.put(path, headers=headers, json=json)
-</file>
-
-<file path="backend/tests/test_p01_authz_binding.py">
-"""P01-FIND-001: capability and scope binding across multiple grants.
-
-Every capability must stay bound to the scope of the grant that confers it:
-- a capability granted in one offering never authorizes the same action in another offering;
-- combining organization-level read authority with an offering-level grant never widens write authority;
-- organization-level operations need the capability from an organization-level grant;
-- revoking one grant removes exactly its capability and scope, leaving independent grants intact.
-"""
-import unittest
-import uuid
-from datetime import datetime, timedelta, timezone
-
-from tests.helpers import get, login, post, put
-
-FUTURE = (datetime.now(timezone.utc) + timedelta(days=400)).replace(microsecond=0)
-
-
-def iso(dt):
-    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-class P01AuthorizationBinding(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.admin = login("admin@demo")
-        tag = uuid.uuid4().hex[:6]
-        cls.a, cls.b = f"authz-a-{tag}", f"authz-b-{tag}"
-        for key, name in ((cls.a, "Authorization Check A"), (cls.b, "Authorization Check B")):
-            r = post("/api/v1/offerings", cls.admin, {"key": key, "name": name, "owner_team": "service-desk",
-                                                      "criticality": "medium", "effective_at": "2026-01-01T00:00:00Z"})
-            assert r.status_code == 201, r.text
-
-    # ------------------------------------------------------------ helpers
-    def member(self, *grants):
-        """Create a synthetic member with the given (role, scope_key|None) grants; return (headers, subject)."""
-        subject = f"authz-{uuid.uuid4().hex[:8]}@demo"
-        role, scope = grants[0]
-        r = post("/api/v1/admin/memberships", self.admin,
-                 {"subject": subject, "display_name": "Authorization Check Member", "role": role, "scope_key": scope})
-        self.assertEqual(r.status_code, 201, r.text)
-        for role, scope in grants[1:]:
-            g = post("/api/v1/admin/grants", self.admin, {"principal_id": r.json()["id"], "role": role, "scope_key": scope})
-            self.assertEqual(g.status_code, 201, g.text)
-        return login(subject), subject
-
-    def grants_of(self, subject):
-        return next(m["grants"] for m in get("/api/v1/admin/memberships", self.admin).json()["items"]
-                    if m["subject"] == subject)
-
-    def transfer(self, who, key, days):
-        version = get(f"/api/v1/offerings/{key}", self.admin).json()["offering"]["ownership_version"]
-        return put(f"/api/v1/offerings/{key}/ownership", who,
-                   {"owner_team": "identity", "effective_at": iso(FUTURE + timedelta(days=days)),
-                    "expected_version": version})
-
-    def add_resolver(self, who, key, team="shared"):
-        return post(f"/api/v1/offerings/{key}/resolver-relations", who,
-                    {"resolver_team": team, "effective_from": iso(FUTURE)})
-
-    # ------------------------------------------------------------ checks
-    def test_multiple_roles_across_offering_scopes(self):
-        """Manage authority in offering A plus a read-only lead role in B: write allowed in A only."""
-        who, _ = self.member(("org_admin", self.a), ("offering_lead", self.b))
-        self.assertEqual(get(f"/api/v1/offerings/{self.a}", who).status_code, 200)
-        self.assertEqual(get(f"/api/v1/offerings/{self.b}", who).status_code, 200)
-        self.assertEqual(self.transfer(who, self.a, 1).status_code, 200)
-        denied = self.transfer(who, self.b, 2)
-        self.assertEqual(denied.status_code, 403, denied.text)
-        self.assertEqual(denied.json()["error"]["capability"], "registry.manage")
-        self.assertEqual(self.add_resolver(who, self.b).status_code, 403)
-        # Offerings outside every grant stay invisible (404), not merely forbidden.
-        self.assertEqual(get("/api/v1/offerings/identity", who).status_code, 404)
-        self.assertEqual(sorted(o["key"] for o in get("/api/v1/offerings", who).json()["items"]), sorted([self.a, self.b]))
-        detail_b = get(f"/api/v1/offerings/{self.b}", who).json()
-        self.assertFalse(detail_b["can_manage"])
-        self.assertTrue(get(f"/api/v1/offerings/{self.a}", who).json()["can_manage"])
-
-    def test_capability_in_one_offering_does_not_authorize_another(self):
-        who, _ = self.member(("org_admin", self.a), ("org_admin", self.b))
-        other, _ = self.member(("org_admin", self.a))
-        self.assertEqual(self.add_resolver(who, self.b).status_code, 201)
-        self.assertEqual(self.add_resolver(other, self.b).status_code, 404)  # B is outside every grant of `other`
-        # Audit authority scoped to A shows only A's offering events.
-        targets = {e["target_type"] for e in get("/api/v1/audit/events", other, limit="100").json()["items"]}
-        self.assertLessEqual(targets, {"offering"})
-        ids = {e["target_id"] for e in get("/api/v1/audit/events", other, limit="100").json()["items"]}
-        a_id = get(f"/api/v1/offerings/{self.a}", self.admin).json()["offering"]["id"]
-        self.assertLessEqual(ids, {a_id, self.a})
-
-    def test_org_read_plus_offering_grant_does_not_widen_write(self):
-        """Organization-wide auditor (read) + manage authority in A: B is readable but not writable."""
-        who, _ = self.member(("auditor", None), ("org_admin", self.a))
-        self.assertEqual(get(f"/api/v1/offerings/{self.b}", who).status_code, 200)
-        self.assertEqual(get("/api/v1/offerings/identity", who).status_code, 200)
-        self.assertEqual(self.transfer(who, self.a, 3).status_code, 200)
-        self.assertEqual(self.transfer(who, self.b, 4).status_code, 403)
-        self.assertEqual(self.add_resolver(who, "identity").status_code, 403)
-        self.assertEqual(post("/api/v1/offerings", who, {"key": f"x-{uuid.uuid4().hex[:6]}", "name": "Widening Probe",
-                                                         "owner_team": "identity", "criticality": "low"}).status_code, 403)
-        # Organization-wide audit read still comes from the auditor grant.
-        self.assertEqual(get("/api/v1/audit/events", who).status_code, 200)
-        session = get("/api/v1/session", who).json()
-        self.assertIn("audit.read", session["org_capabilities"])
-        self.assertNotIn("registry.manage", session["org_capabilities"])
-
-    def test_org_level_operations_require_org_level_authority(self):
-        """An administrator role scoped to one offering cannot perform organization-level administration."""
-        who, _ = self.member(("org_admin", self.a))
-        self.assertEqual(get("/api/v1/admin/memberships", who).status_code, 403)
-        self.assertEqual(post("/api/v1/admin/memberships", who, {"subject": f"probe-{uuid.uuid4().hex[:6]}@demo",
-                                                                 "display_name": "Probe Member"}).status_code, 403)
-        target, target_subject = self.member(("offering_lead", self.a))
-        gid = self.grants_of(target_subject)[0]["id"]
-        self.assertEqual(post("/api/v1/admin/grants", who, {"principal_id": str(uuid.uuid4()), "role": "auditor"}).status_code, 403)
-        self.assertEqual(put(f"/api/v1/admin/grants/{gid}", who, {"action": "revoke", "expected_version": 1}).status_code, 403)
-        self.assertEqual(post("/api/v1/teams", who, {"key": f"t-{uuid.uuid4().hex[:6]}", "name": "Probe Team",
-                                                    "kind": "resolver"}).status_code, 403)
-        self.assertEqual(post("/api/v1/offerings", who, {"key": f"o-{uuid.uuid4().hex[:6]}", "name": "Probe Offering",
-                                                        "owner_team": "identity", "criticality": "low"}).status_code, 403)
-        # The organization-level administrator keeps every organization-level operation.
-        self.assertEqual(get("/api/v1/admin/memberships", self.admin).status_code, 200)
-        # Team directory is limited to teams related to the offerings the caller may read.
-        teams = {t["key"] for t in get("/api/v1/teams", who).json()["items"]}
-        self.assertIn("service-desk", teams)  # owner of A
-        self.assertLessEqual(teams, {"service-desk", "identity", "shared"})  # only A's owners and resolvers
-        self.assertGreater(len(get("/api/v1/teams", self.admin).json()["items"]), len(teams))
-
-    def test_revocation_removes_only_that_grant(self):
-        who, subject = self.member(("auditor", None), ("org_admin", self.a), ("org_admin", self.b))
-        self.assertEqual(self.transfer(who, self.a, 5).status_code, 200)
-        grant_a = next(g for g in self.grants_of(subject) if g["role"] == "org_admin" and g["scope_key"] == self.a)
-        r = put(f"/api/v1/admin/grants/{grant_a['id']}", self.admin, {"action": "revoke", "expected_version": grant_a["version"]})
-        self.assertEqual(r.status_code, 200, r.text)
-        # Same session, next request: write in A gone; A still readable via the auditor grant; B write intact.
-        self.assertEqual(self.transfer(who, self.a, 6).status_code, 403)
-        self.assertEqual(get(f"/api/v1/offerings/{self.a}", who).status_code, 200)
-        self.assertEqual(self.add_resolver(who, self.b, team="network").status_code, 201)
-        self.assertEqual(get("/api/v1/audit/events", who).status_code, 200)
-        roles = sorted((g["role"], g["scope_key"]) for g in get("/api/v1/session", who).json()["grants"])
-        self.assertEqual(roles, sorted([("auditor", None), ("org_admin", self.b)]))
-
-
-if __name__ == "__main__":
-    unittest.main()
 </file>
 
 <file path="backend/.dockerignore">
@@ -2587,6 +2442,70 @@ b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7  repomix-p00-3d
 }
 </file>
 
+<file path="docs/evidence/p01/find-001/before-fix-becf5d4.txt">
+test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another) ... {"event": "http_request", "correlation_id": "18e83327-d9ef-49e8-852d-76dfd7b6e298", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 33}
+FAIL
+test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only. ... {"event": "http_request", "correlation_id": "354124c9-3530-4d1d-a1db-40c75b210c06", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 24}
+FAIL
+test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
+An administrator role scoped to one offering cannot perform organization-level administration. ... {"event": "http_request", "correlation_id": "d9ec3240-c5f3-43f1-a7f1-5415a3ff7f6a", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+FAIL
+test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable. ... {"event": "http_request", "correlation_id": "fffa5224-5fad-4480-9d62-fc019bd63db5", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 28}
+FAIL
+test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant) ... {"event": "http_request", "correlation_id": "f1d8cf32-2351-4f20-a14c-a6f9f4c258db", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 22}
+FAIL
+
+======================================================================
+FAIL: test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 85, in test_capability_in_one_offering_does_not_authorize_another
+    self.assertLessEqual(targets, {"offering"})
+AssertionError: {'principal', 'offering', 'role_grant'} not less than or equal to {'offering'}
+
+======================================================================
+FAIL: test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 68, in test_multiple_roles_across_offering_scopes
+    self.assertEqual(denied.status_code, 403, denied.text)
+AssertionError: 200 != 403 : {"offering":"authz-b-9da93e","ownership_version":2,"version_id":"58d4eaae-df0b-43f2-b7ba-9dbf4ab69682","effective_at":"2028-01-28T04:51:00Z","correlation_id":"d0514b9b-7286-429d-a8cc-5ca1e07d0d2e"}
+
+======================================================================
+FAIL: test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
+An administrator role scoped to one offering cannot perform organization-level administration.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 109, in test_org_level_operations_require_org_level_authority
+    self.assertEqual(get("/api/v1/admin/memberships", who).status_code, 403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 96, in test_org_read_plus_offering_grant_does_not_widen_write
+    self.assertEqual(self.transfer(who, self.b, 4).status_code, 403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 135, in test_revocation_removes_only_that_grant
+    self.assertEqual(self.transfer(who, self.a, 6).status_code, 403)
+AssertionError: 200 != 403
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.715s
+
+FAILED (failures=5)
+</file>
+
 <file path="docs/evidence/p01/screenshots/journey-results.json">
 [
   {
@@ -2931,8 +2850,8 @@ b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7  repomix-p00-3d
 ]
 </file>
 
-<file path="docs/evidence/p01/repomix-p01-becf5d4.xml.sha256">
-4b337652c0dd6fed82d5f78d3529bbe3ee2db6451a9f8986d9045e3eba94e450 *repomix-p01-becf5d4.xml
+<file path="docs/evidence/p01/repomix-p01-155d740.xml.sha256">
+bedaeec48fe583e3730b6b30ab07198aaa00cd7d9b1622e194112f0a8c57df8a *repomix-p01-155d740.xml
 </file>
 
 <file path="docs/evidence/p01/stack-start.txt">
@@ -5372,6 +5291,179 @@ class FoundationTest(unittest.TestCase):
             )).scalar_one())
 </file>
 
+<file path="backend/tests/test_p01_authz_binding.py">
+"""P01-FIND-001: capability and scope binding across multiple grants.
+
+Every capability must stay bound to the scope of the grant that confers it:
+- a capability granted in one offering never authorizes the same action in another offering;
+- combining organization-level read authority with an offering-level grant never widens write authority;
+- organization-level operations need the capability from an organization-level grant;
+- revoking one grant removes exactly its capability and scope, leaving independent grants intact;
+- P01-FIND-002: team directory aggregates are limited to the caller's read scope.
+"""
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from tests.helpers import get, login, post, put
+
+FUTURE = (datetime.now(timezone.utc) + timedelta(days=400)).replace(microsecond=0)
+
+
+def iso(dt):
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class P01AuthorizationBinding(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.admin = login("admin@demo")
+        tag = uuid.uuid4().hex[:6]
+        cls.a, cls.b = f"authz-a-{tag}", f"authz-b-{tag}"
+        for key, name in ((cls.a, "Authorization Check A"), (cls.b, "Authorization Check B")):
+            r = post("/api/v1/offerings", cls.admin, {"key": key, "name": name, "owner_team": "service-desk",
+                                                      "criticality": "medium", "effective_at": "2026-01-01T00:00:00Z"})
+            assert r.status_code == 201, r.text
+
+    # ------------------------------------------------------------ helpers
+    def member(self, *grants):
+        """Create a synthetic member with the given (role, scope_key|None) grants; return (headers, subject)."""
+        subject = f"authz-{uuid.uuid4().hex[:8]}@demo"
+        role, scope = grants[0]
+        r = post("/api/v1/admin/memberships", self.admin,
+                 {"subject": subject, "display_name": "Authorization Check Member", "role": role, "scope_key": scope})
+        self.assertEqual(r.status_code, 201, r.text)
+        for role, scope in grants[1:]:
+            g = post("/api/v1/admin/grants", self.admin, {"principal_id": r.json()["id"], "role": role, "scope_key": scope})
+            self.assertEqual(g.status_code, 201, g.text)
+        return login(subject), subject
+
+    def grants_of(self, subject):
+        return next(m["grants"] for m in get("/api/v1/admin/memberships", self.admin).json()["items"]
+                    if m["subject"] == subject)
+
+    def transfer(self, who, key, days):
+        version = get(f"/api/v1/offerings/{key}", self.admin).json()["offering"]["ownership_version"]
+        return put(f"/api/v1/offerings/{key}/ownership", who,
+                   {"owner_team": "identity", "effective_at": iso(FUTURE + timedelta(days=days)),
+                    "expected_version": version})
+
+    def add_resolver(self, who, key, team="shared"):
+        return post(f"/api/v1/offerings/{key}/resolver-relations", who,
+                    {"resolver_team": team, "effective_from": iso(FUTURE)})
+
+    # ------------------------------------------------------------ checks
+    def test_multiple_roles_across_offering_scopes(self):
+        """Manage authority in offering A plus a read-only lead role in B: write allowed in A only."""
+        who, _ = self.member(("org_admin", self.a), ("offering_lead", self.b))
+        self.assertEqual(get(f"/api/v1/offerings/{self.a}", who).status_code, 200)
+        self.assertEqual(get(f"/api/v1/offerings/{self.b}", who).status_code, 200)
+        self.assertEqual(self.transfer(who, self.a, 1).status_code, 200)
+        denied = self.transfer(who, self.b, 2)
+        self.assertEqual(denied.status_code, 403, denied.text)
+        self.assertEqual(denied.json()["error"]["capability"], "registry.manage")
+        self.assertEqual(self.add_resolver(who, self.b).status_code, 403)
+        # Offerings outside every grant stay invisible (404), not merely forbidden.
+        self.assertEqual(get("/api/v1/offerings/identity", who).status_code, 404)
+        self.assertEqual(sorted(o["key"] for o in get("/api/v1/offerings", who).json()["items"]), sorted([self.a, self.b]))
+        detail_b = get(f"/api/v1/offerings/{self.b}", who).json()
+        self.assertFalse(detail_b["can_manage"])
+        self.assertTrue(get(f"/api/v1/offerings/{self.a}", who).json()["can_manage"])
+
+    def test_capability_in_one_offering_does_not_authorize_another(self):
+        who, _ = self.member(("org_admin", self.a), ("org_admin", self.b))
+        other, _ = self.member(("org_admin", self.a))
+        self.assertEqual(self.add_resolver(who, self.b).status_code, 201)
+        self.assertEqual(self.add_resolver(other, self.b).status_code, 404)  # B is outside every grant of `other`
+        # Audit authority scoped to A shows only A's offering events.
+        targets = {e["target_type"] for e in get("/api/v1/audit/events", other, limit="100").json()["items"]}
+        self.assertLessEqual(targets, {"offering"})
+        ids = {e["target_id"] for e in get("/api/v1/audit/events", other, limit="100").json()["items"]}
+        a_id = get(f"/api/v1/offerings/{self.a}", self.admin).json()["offering"]["id"]
+        self.assertLessEqual(ids, {a_id, self.a})
+
+    def test_org_read_plus_offering_grant_does_not_widen_write(self):
+        """Organization-wide auditor (read) + manage authority in A: B is readable but not writable."""
+        who, _ = self.member(("auditor", None), ("org_admin", self.a))
+        self.assertEqual(get(f"/api/v1/offerings/{self.b}", who).status_code, 200)
+        self.assertEqual(get("/api/v1/offerings/identity", who).status_code, 200)
+        self.assertEqual(self.transfer(who, self.a, 3).status_code, 200)
+        self.assertEqual(self.transfer(who, self.b, 4).status_code, 403)
+        self.assertEqual(self.add_resolver(who, "identity").status_code, 403)
+        self.assertEqual(post("/api/v1/offerings", who, {"key": f"x-{uuid.uuid4().hex[:6]}", "name": "Widening Probe",
+                                                         "owner_team": "identity", "criticality": "low"}).status_code, 403)
+        # Organization-wide audit read still comes from the auditor grant.
+        self.assertEqual(get("/api/v1/audit/events", who).status_code, 200)
+        session = get("/api/v1/session", who).json()
+        self.assertIn("audit.read", session["org_capabilities"])
+        self.assertNotIn("registry.manage", session["org_capabilities"])
+
+    def test_org_level_operations_require_org_level_authority(self):
+        """An administrator role scoped to one offering cannot perform organization-level administration."""
+        who, _ = self.member(("org_admin", self.a))
+        self.assertEqual(get("/api/v1/admin/memberships", who).status_code, 403)
+        self.assertEqual(post("/api/v1/admin/memberships", who, {"subject": f"probe-{uuid.uuid4().hex[:6]}@demo",
+                                                                 "display_name": "Probe Member"}).status_code, 403)
+        target, target_subject = self.member(("offering_lead", self.a))
+        gid = self.grants_of(target_subject)[0]["id"]
+        self.assertEqual(post("/api/v1/admin/grants", who, {"principal_id": str(uuid.uuid4()), "role": "auditor"}).status_code, 403)
+        self.assertEqual(put(f"/api/v1/admin/grants/{gid}", who, {"action": "revoke", "expected_version": 1}).status_code, 403)
+        self.assertEqual(post("/api/v1/teams", who, {"key": f"t-{uuid.uuid4().hex[:6]}", "name": "Probe Team",
+                                                    "kind": "resolver"}).status_code, 403)
+        self.assertEqual(post("/api/v1/offerings", who, {"key": f"o-{uuid.uuid4().hex[:6]}", "name": "Probe Offering",
+                                                        "owner_team": "identity", "criticality": "low"}).status_code, 403)
+        # The organization-level administrator keeps every organization-level operation.
+        self.assertEqual(get("/api/v1/admin/memberships", self.admin).status_code, 200)
+        # Team directory is limited to teams related to the offerings the caller may read.
+        teams = {t["key"] for t in get("/api/v1/teams", who).json()["items"]}
+        self.assertIn("service-desk", teams)  # owner of A
+        self.assertLessEqual(teams, {"service-desk", "identity", "shared"})  # only A's owners and resolvers
+        self.assertGreater(len(get("/api/v1/teams", self.admin).json()["items"]), len(teams))
+
+    def test_team_directory_aggregates_follow_read_scope(self):
+        """P01-FIND-002: restricted counts cover only readable offerings; changing an unauthorized offering does not
+        change them, while organization-wide readers keep organization-wide counts."""
+        who, _ = self.member(("offering_lead", self.a))
+
+        def counts(headers):
+            return {t["key"]: (t["owned_offerings"], t["resolver_links"])
+                    for t in get("/api/v1/teams", headers).json()["items"]}
+
+        before, admin_before = counts(who), counts(self.admin)
+        # Restricted view: service-desk owns exactly A among readable offerings, although it owns many in the org.
+        self.assertEqual(before["service-desk"][0], 1)
+        self.assertGreater(admin_before["service-desk"][0], 1)
+        # Change an offering outside the caller's scope: a new resolver link and a new owned offering.
+        tag = uuid.uuid4().hex[:6]
+        link = post("/api/v1/offerings/identity/resolver-relations", self.admin, {"resolver_team": "local"})  # effective now
+        self.assertEqual(link.status_code, 201, link.text)
+        self.assertEqual(post("/api/v1/offerings", self.admin, {"key": f"agg-{tag}", "name": "Aggregate Probe",
+                                                                "owner_team": "service-desk", "criticality": "low",
+                                                                "effective_at": "2026-01-01T00:00:00Z"}).status_code, 201)
+        self.assertEqual(counts(who), before)
+        after_admin = counts(self.admin)
+        self.assertEqual(after_admin["service-desk"][0], admin_before["service-desk"][0] + 1)
+        self.assertEqual(after_admin["local"][1], admin_before["local"][1] + 1)
+
+    def test_revocation_removes_only_that_grant(self):
+        who, subject = self.member(("auditor", None), ("org_admin", self.a), ("org_admin", self.b))
+        self.assertEqual(self.transfer(who, self.a, 5).status_code, 200)
+        grant_a = next(g for g in self.grants_of(subject) if g["role"] == "org_admin" and g["scope_key"] == self.a)
+        r = put(f"/api/v1/admin/grants/{grant_a['id']}", self.admin, {"action": "revoke", "expected_version": grant_a["version"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        # Same session, next request: write in A gone; A still readable via the auditor grant; B write intact.
+        self.assertEqual(self.transfer(who, self.a, 6).status_code, 403)
+        self.assertEqual(get(f"/api/v1/offerings/{self.a}", who).status_code, 200)
+        self.assertEqual(self.add_resolver(who, self.b, team="network").status_code, 201)
+        self.assertEqual(get("/api/v1/audit/events", who).status_code, 200)
+        roles = sorted((g["role"], g["scope_key"]) for g in get("/api/v1/session", who).json()["grants"])
+        self.assertEqual(roles, sorted([("auditor", None), ("org_admin", self.b)]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+</file>
+
 <file path="backend/tests/test_p01_identity.py">
 """P01 acceptance checks: P01-F01, P01-S01, P01-S02, P01-I01 (+ session/RBAC regressions)."""
 import unittest
@@ -5576,129 +5668,6 @@ SQLAlchemy==2.1.9
 uvicorn==0.55.0
 </file>
 
-<file path="docs/evidence/p01/backend-tests.txt">
-test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
-test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
-ok
-test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
-test_contract_owner_team_id (tests.test_p01_identity.P01Identity.test_contract_owner_team_id)
-Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write. ... {"event": "http_request", "correlation_id": "0c089d89-59b3-4b24-9374-fa699b7cb7e5", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 16}
-ok
-test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
-P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "3312499d-e60f-4775-b0f9-4a65ab9d7687", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 16}
-ok
-test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
-P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "3706ddae-806d-4e69-bcf5-936a1ebe0850", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 16}
-ok
-test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "21832b39-1dc0-4fa3-8786-fcd5a5abb3db", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 12}
-ok
-test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
-P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "44e3876e-de31-42da-9bd9-63e9d566e7c6", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 18}
-ok
-test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
-P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "2489b7d1-a442-46c3-a9d6-91c75e819ff6", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 28}
-ok
-test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "3e789ff0-6942-463a-a9d4-914f595b7694", "route": "/api/v1/session", "status": 200, "elapsed_ms": 10}
-ok
-
-----------------------------------------------------------------------
-Ran 10 tests in 1.722s
-
-OK
-</file>
-
-<file path="docs/evidence/p01/repomix-run.txt">
-📦 Repomix v1.19.0
-
-No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
-You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
-
-[?25l⠋ Initializing...
-
-
-[?25l⠙ Searching for files...
-
-
-[?25l⠹ Searching for files...
-
-
-[?25l⠸ Searching for files...
-
-
-[?25l⠼ Searching for files...
-
-
-[?25l⠴ Collecting files...
-
-
-[?25l⠦ Processing file... (86/86) SOURCE_MANIFEST.sha256
-
-
-[?25l⠧ Processing file... (86/86) SOURCE_MANIFEST.sha256
-
-
-[?25l⠇ Processing file... (86/86) SOURCE_MANIFEST.sha256
-
-
-[?25l⠏ Processing file... (86/86) SOURCE_MANIFEST.sha256
-
-
-[?25l⠋ Processing file... (86/86) SOURCE_MANIFEST.sha256
-
-
-[?25l⠙ Running security check... (50/86) docs/p00/P00_SOURCE_ACCEPTANCE.md
-
-
-[?25l⠹ Generating output...
-
-
-[?25l⠸ Generating output...
-
-
-[?25l⠼ Calculating metrics... (86/86) docs/p01/P01_PHASE_REPORT.md
-
-
-[?25l✔ Packing completed successfully!
-[?25h
-📈 Top 5 Files by Token Count:
-──────────────────────────────
-1.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 8.1%)
-2.  backend/app/modules/identity.py (6,900 tokens, 27,549 chars, 7.1%)
-3.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 6.9%)
-4.  web/app/styles.css (5,624 tokens, 17,004 chars, 5.8%)
-5.  web/app/_components/ui.tsx (4,077 tokens, 9,637 chars, 4.2%)
-
-🔎 Security Check:
-──────────────────
-✔ No suspicious files detected.
-
-📄 Binary Files Detected:
-─────────────────────────
-2 files detected as binary by content inspection:
-1. docs/evidence/p01/web-build.txt
-2. docs/evidence/p01/web-typecheck.txt
-
-These files have been excluded from the output.
-Please review these files if you expected them to contain text content.
-
-📊 Pack Summary:
-────────────────
-  Total Files: 86 files
- Total Tokens: 96,625 tokens
-  Total Chars: 3,44,878 chars
-       Output: <RUNTIME>\evidence\p01\repomix-p01-becf5d4.xml
-     Security: ✔ No suspicious files detected
-
-🎉 All Done!
-Your repository has been successfully packed.
-
-💡 Repomix is now available in your browser! Try it at https://repomix.com
-</file>
-
-<file path="docs/evidence/p01/TESTED_COMMIT">
-becf5d435f0e2ef14fba57f532a414c96450f079
-</file>
-
 <file path="docs/evidence/p01/ui-journey.txt">
 PASS: p01-login (anonymous /login)
 PASS: p01-home-admin (admin@demo /)
@@ -5713,16 +5682,6 @@ PASS: p01-other-org (admin@other /services)
 PASS: p01-u01-transfer (admin@demo /services/developer)
 PASS: p01-u01-grant (admin@demo /admin)
 PASS: p01-u01-audit-after (auditor@demo /audit)
-</file>
-
-<file path="docs/p01/P01_ACCEPTANCE_LEDGER.csv">
-phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
-P01,P01-F01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Transfer ownership at a future date,Earlier and current queries resolve the correct effective owner.,"test_contract_owner_team_id: a transfer by owner_team_id resolves the earlier and later owner correctly, and a foreign-organization team id is rejected with no new version. test_f01_*: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-S01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,"Request another organization's offering, grant and audit by ID",No record or existence leak; audit captures safe disposition.,"test_s01_*: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-S02,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Revoke an offering grant before refresh,Subsequent server request denies access even if UI had a stale action.,test_s02_*: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-I01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Submit overlapping ownership updates or a cross-org resolver edge,Database or domain constraint rejects without partial writes.,test_i01_*: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-U01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Complete registry and scoped granting journey in browser,Required screens operate on persistent authorized state.,"ui-journey.txt: 13 steps PASS, including a browser ownership transfer, add member with scoped grant, revoke, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data",PASS,docs/p01/P01_PHASE_REPORT.md#acceptance-coverage,FDE engineer
-P01,P01-REG,regression,"BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,See backend-tests.txt,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
 </file>
 
 <file path="scripts/smoke.py">
@@ -6613,6 +6572,210 @@ Use a dedicated PostgreSQL 17 database. Set PGHOST, PGPORT, PGDATABASE, PGUSER, 
 The v2.0.0 documentation is the phase implementation authority after lead approval. P01 introduces organization and identity; P04 owns the agent; P09 owns read-only integration. P00 has no production deployment, live ticket upload or provider. See docs/BASELINE_VERIFICATION.md for the actual verification record and Set 04 for the acceptance evidence Arya must attach from the assigned repository.
 </file>
 
+<file path="docs/evidence/p01/backend-tests.txt">
+test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
+ok
+test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another) ... {"event": "http_request", "correlation_id": "3b374bda-b13c-4ed3-8e3f-dbfb1bc69745", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 24}
+ok
+test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only. ... {"event": "http_request", "correlation_id": "04f87e78-f3f8-4bc2-bff1-4614ff8de1c1", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+ok
+test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
+An administrator role scoped to one offering cannot perform organization-level administration. ... {"event": "http_request", "correlation_id": "42a3a0ba-6d7a-4881-883b-378a01b12c54", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 23}
+ok
+test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable. ... {"event": "http_request", "correlation_id": "c878908d-00af-424d-89d0-6815c41faea7", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 21}
+ok
+test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant) ... {"event": "http_request", "correlation_id": "0f8cf274-d16c-4670-a5bc-f1f6369ec323", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 25}
+ok
+test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
+test_contract_owner_team_id (tests.test_p01_identity.P01Identity.test_contract_owner_team_id)
+Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write. ... {"event": "http_request", "correlation_id": "a8239624-d30d-4e4f-b6b5-b395d6d9f72e", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 28}
+ok
+test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "f1e5487e-5490-4c53-8806-acfdd8a83f19", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 13}
+ok
+test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "62995b05-f20f-42a1-b215-893c9b814576", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 12}
+ok
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "f9ea84b7-9627-4d16-87af-713384314dc2", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 11}
+ok
+test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "5c75612a-3410-4b9a-8311-e6b6dda4316c", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 14}
+ok
+test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "8b50ab8f-cfa8-40b8-82c1-3c5b01b65e18", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 25}
+ok
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "77472e44-48f7-4e9a-a48e-fea747d78a7f", "route": "/api/v1/session", "status": 200, "elapsed_ms": 9}
+ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 3.602s
+
+OK
+</file>
+
+<file path="docs/evidence/p01/repomix-run.txt">
+📦 Repomix v1.19.0
+
+No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
+
+[?25l⠋ Initializing...
+
+
+[?25l⠙ Searching for files...
+
+
+[?25l⠹ Searching for files...
+
+
+[?25l⠸ Searching for files...
+
+
+[?25l⠼ Searching for files...
+
+
+[?25l⠴ Searching for files...
+
+
+[?25l⠦ Searching for files...
+
+
+[?25l⠧ Searching for files...
+
+
+[?25l⠇ Collecting files...
+
+
+[?25l⠏ Collect file... (49/89) docs/gap-analysis/README.md
+
+
+[?25l⠋ Collect file... (49/89) docs/gap-analysis/README.md
+
+
+[?25l⠙ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠧ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠇ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠏ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠋ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠙ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠧ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠇ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠏ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠋ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠙ Processing file... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Running security check... (87/87) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Writing output file...
+
+
+[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+──────────────────────────────
+1.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 7.8%)
+2.  backend/app/modules/identity.py (7,363 tokens, 29,392 chars, 7.3%)
+3.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 6.6%)
+4.  web/app/styles.css (5,624 tokens, 17,004 chars, 5.6%)
+5.  web/app/_components/ui.tsx (4,077 tokens, 9,637 chars, 4%)
+
+🔎 Security Check:
+──────────────────
+✔ No suspicious files detected.
+
+📄 Binary Files Detected:
+─────────────────────────
+2 files detected as binary by content inspection:
+1. docs/evidence/p01/web-build.txt
+2. docs/evidence/p01/web-typecheck.txt
+
+These files have been excluded from the output.
+Please review these files if you expected them to contain text content.
+
+📊 Pack Summary:
+────────────────
+  Total Files: 87 files
+ Total Tokens: 1,00,928 tokens
+  Total Chars: 3,61,959 chars
+       Output: <RUNTIME>\evidence\p01\repomix-p01-155d740.xml
+     Security: ✔ No suspicious files detected
+
+🎉 All Done!
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at https://repomix.com
+</file>
+
+<file path="docs/evidence/p01/TESTED_COMMIT">
+155d740bfc465dbce555b50a62b290138eb354ad
+</file>
+
+<file path="docs/p01/P01_ACCEPTANCE_LEDGER.csv">
+phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
+P01,P01-F01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,155d740bfc465dbce555b50a62b290138eb354ad,Migrated and seeded synthetic database at predecessor P00,Transfer ownership at a future date,Earlier and current queries resolve the correct effective owner.,"test_contract_owner_team_id: a transfer by owner_team_id resolves the earlier and later owner correctly, and a foreign-organization team id is rejected with no new version. test_f01_*: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-S01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,155d740bfc465dbce555b50a62b290138eb354ad,Migrated and seeded synthetic database at predecessor P00,"Request another organization's offering, grant and audit by ID",No record or existence leak; audit captures safe disposition.,"test_s01_*: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-S02,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,155d740bfc465dbce555b50a62b290138eb354ad,Migrated and seeded synthetic database at predecessor P00,Revoke an offering grant before refresh,Subsequent server request denies access even if UI had a stale action.,test_s02_*: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-I01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,155d740bfc465dbce555b50a62b290138eb354ad,Migrated and seeded synthetic database at predecessor P00,Submit overlapping ownership updates or a cross-org resolver edge,Database or domain constraint rejects without partial writes.,test_i01_*: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-U01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,155d740bfc465dbce555b50a62b290138eb354ad,Migrated and seeded synthetic database at predecessor P00,Complete registry and scoped granting journey in browser,Required screens operate on persistent authorized state.,"ui-journey.txt: 13 steps PASS, including a browser ownership transfer, add member with scoped grant, revoke, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data",PASS,docs/p01/P01_PHASE_REPORT.md#acceptance-coverage,FDE engineer
+P01,P01-FIND-001,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,155d740bfc465dbce555b50a62b290138eb354ad,Migrated and seeded synthetic database at predecessor P00; members created with several grants across two fresh offerings,"Run backend/tests/test_p01_authz_binding.py: multi-scope roles, cross-offering write, org-wide read plus offering grant, organization-level operations by an offering-scoped admin, selective revocation",Each capability is honoured only in the scope of the grant conferring it; organization-level operations need an organization-level grant; revoking one grant leaves independent grants intact,"Before the fix (becf5d4) 5/5 FAIL, e.g. cross-offering ownership transfer 200 instead of 403. After the fix 5/5 PASS: out-of-scope writes 403, unrelated offerings 404, offering-scoped admin 403 on members, grants, teams and offering creation, audit narrowed to scope, revocation removes only manage-in-A",PASS,docs/evidence/p01/backend-tests.txt; docs/evidence/p01/find-001/before-fix-becf5d4.txt,FDE engineer
+P01,P01-REG,regression,"BR-003, BR-021, BR-022",p01-identity-service-management,155d740bfc465dbce555b50a62b290138eb354ad,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,"15/15 OK: P00 test_foundation 2, P01 test_p01_identity 8, P01-FIND-001 test_p01_authz_binding 5",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+</file>
+
 <file path="backend/app/modules/identity.py">
 """P01 · Organization, identity, administration, service registry and audit."""
 import uuid
@@ -6865,15 +7028,19 @@ def update_grant(grant_id: str, body: dict = Body(...), ctx=CurrentCtx):
 # ---------------------------------------------------------------- teams
 @router.get("/teams")
 def teams(ctx=CurrentCtx):
+    """Team directory. Without organization-level read, both the listed teams and the owned_offerings /
+    resolver_links aggregates are limited to offerings in the caller's registry.read scope (P01-FIND-002)."""
     ctx.require("registry.read")
     with engine.connect() as conn:
         rows = conn.execute(text("""
             SELECT t.id, t.key, t.name, t.kind,
               (SELECT count(*) FROM team_member tm WHERE tm.org_id = t.org_id AND tm.team_id = t.id) AS members,
               (SELECT count(*) FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
-                 AND v.valid @> now()) AS owned_offerings,
+                 AND v.valid @> now()
+                 AND (CAST(:org_wide AS boolean) OR v.offering_id = ANY(CAST(:scope_ids AS uuid[])))) AS owned_offerings,
               (SELECT count(*) FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
-                 AND r.valid @> now()) AS resolver_links
+                 AND r.valid @> now()
+                 AND (CAST(:org_wide AS boolean) OR r.offering_id = ANY(CAST(:scope_ids AS uuid[])))) AS resolver_links
             FROM team t WHERE t.org_id = :o AND (CAST(:org_wide AS boolean) OR EXISTS (
                 SELECT 1 FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
                   AND v.offering_id = ANY(CAST(:scope_ids AS uuid[]))
@@ -7124,6 +7291,7 @@ gap_id,project,observed_phase,observed_date,repository,tested_commit,repomix_has
 P15-GAP-0001,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,FDE engineer / native developer setup on Windows (README 'Native development option'),"backend/requirements.lock.txt lists 21 packages, but on Windows `pip install -r requirements.lock.txt` also installs tzdata==2026.6 (psycopg declares tzdata for sys_platform==win32). The installed environment therefore differs from the lock by one package. Linux (Docker image) is unaffected.","Lock file fully describes the installed environment on every supported developer platform (e.g. a platform marker entry for tzdata), so environments are reproducible.",P00 baseline native development option; reproducibility controls owned by P11 Enterprise Qualification,NONBLOCKING_UX_PRODUCT_GAP,Low. Install and runtime succeed; only strict lock-to-environment reproducibility on Windows is affected.,None to runtime behaviour or security. Supply-chain reproducibility consideration only. Baseline file not modified in P00 (manifest must stay intact).,docs/evidence/p00/logs/pip-freeze.txt vs backend/requirements.lock.txt (tzdata is the only extra line); docs/evidence/p00/logs/pip-check.txt,DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,Reviewed and accepted as non-blocking (Non-blocking engineering gap) in P00 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522; reconcile at qualification or final-stage review
 P15-GAP-0002,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,Operator viewing root workspace Runtime status,"The workspace shows only the worker state word (waiting / active / stale). The API already returns worker.last_seen, but the UI does not show it and does not explain the 30-second staleness rule, so an operator cannot tell how stale a 'stale' worker is.","Runtime status shows the last heartbeat time (and optionally the staleness threshold) next to the state, using the existing API field. No new API or schema.","P00 required runtime UI (root workspace with runtime status), delivered as specified",NONBLOCKING_UX_PRODUCT_GAP,Low. Diagnostic clarity for operators during local runtime issues.,None. Presentation of an existing API field only.,docs/evidence/p00/screenshots/u01-initial-desktop.png; docs/evidence/p00/p00-native-transcript.txt (P00-I01 stale-worker checks); docs/evidence/p00/screenshots/u01-initial.json (api.worker.last_seen),DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,Reviewed and accepted as non-blocking (Non-blocking UX gap) in P00 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522; reconcile at qualification or final-stage review
 P15-GAP-0003,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,Any user opening the workspace while PostgreSQL is unavailable,"During a database outage, /health/ready and /api/v1/foundation/summary take about 3.0 s to return 503 (psycopg connect_timeout=3, measured max 3008 ms over 12 requests). The SSR fetch timeout is 3.5 s, so the unavailable page renders after about 3 s with a 0.5 s margin. Behaviour is correct (503 plus an explicit unavailable state), but slow.","Fail-fast degraded state, or a wider and documented margin between the API database timeout and the web fetch timeout, so slow networks cannot flip a healthy-but-slow response into 'unavailable' or delay the degraded page.",P00-N01 (passes); resilience and recovery baselines are owned by P11 per the Product Lead decision,NONBLOCKING_UX_PRODUCT_GAP,Low. A roughly 3 s wait before the unavailable message during outages.,None to integrity (no stale data is served). Timeout tuning belongs with the P11 recovery baselines.,docs/evidence/p00/logs/api.log (503 elapsed_ms around 3000 vs 200 responses at most 147 ms); docs/evidence/p00/screenshots/n01-db-outage-*.png,DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,Reviewed and accepted as non-blocking (Non-blocking resilience gap) in P00 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522; reconcile at qualification or final-stage review
+P01-FIND-001,Project 15 Operations Intelligence,P01,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,155d740bfc465dbce555b50a62b290138eb354ad,bedaeec48fe583e3730b6b30ab07198aaa00cd7d9b1622e194112f0a8c57df8a,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2,"Any principal holding several role grants across different scopes (offering-scoped and organization-level); registry, administration, team directory and audit endpoints","Found by Product Lead source inspection of becf5d4 (backend/app/core.py load_ctx and Ctx; backend/app/modules/identity.py). Capabilities from all active grants and all offering scopes were aggregated as two independent unions, so a capability from one grant applied in the scope of any other grant. Confirmed by execution: the targeted tests failed 5/5 on becf5d4 (cross-offering ownership transfer returned 200 instead of 403; an offering-scoped org_admin could manage members and grants; offering-scoped audit read returned organization-wide events).","Each capability is authorized only within the scope of the grant conferring it; multiple grants never broaden an individual grant; organization-level operations require organization-level authority; revocation removes exactly the revoked capability and scope; deny-by-default, organization isolation and immediate revocation preserved.","P01 (BR-003, BR-021, BR-022; VA-02, VA-12)",CURRENT_PHASE_ACCEPTANCE_DEFECT,High. A principal with manage authority in one offering could change ownership and resolver relationships of other offerings it could only read; an administrator scoped to one offering could add members and issue or revoke organization-wide grants; scoped audit readers saw organization-wide audit. Every later phase depends on this shared authorization control.,"Corrected inside the approved P01 authorization architecture: Ctx keeps a per-capability scope map (organization-wide or a set of offerings); offering writes require the capability for that offering; membership, grant, team and offering creation require organization-level grants; offering list, team directory and audit scoped by their read capability. No new framework, no migration, no API removal; session adds org_capabilities and offering detail adds can_manage/can_audit.",backend/tests/test_p01_authz_binding.py; docs/evidence/p01/find-001/before-fix-becf5d4.txt (5/5 FAIL); docs/evidence/p01/backend-tests.txt (15/15 OK); docs/p01/P01_PHASE_REPORT.md#corrective-update--p01-find-001-capability-and-scope-binding,FIX_IN_CURRENT_PHASE,NO,FDE (Arya),CORRECTED_PENDING_REVIEW,"Required by Product Lead P01 review (SUBSTANTIALLY COMPLETE, TARGETED CORRECTION REQUIRED), https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2; correction at 155d740 awaiting acceptance"
 </file>
 
 <file path="docs/p01/P01_PHASE_REPORT.md">
@@ -7134,11 +7302,11 @@ P15-GAP-0003,Project 15 Operations Intelligence,P00,2026-12-16,https://github.co
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Phase | P01 · Organization, identity and service management |
 | Phase post | [Discussion #2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) |
-| Status | Implemented, **reconciled against the accepted P00 baseline** and re-validated. **Submitted for formal acceptance.** |
+| Status | **Corrective update for P01-FIND-001** (review decision: SUBSTANTIALLY COMPLETE, TARGETED CORRECTION REQUIRED, [review](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2)). Corrected, re-validated and **submitted for formal acceptance.** |
 | Branch / base | `p01-identity-service-management` → base `main` (accepted P00) |
 | Accepted predecessor | P00 · PASS WITH ACCEPTED LIMITATIONS ([acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522)) · accepted main commit `8b8e56ba81fd6623a6d6f46b808ba459b87b04f6` · Repomix `docs/evidence/p00/accepted-baseline/repomix-p00-accepted-8b8e56b.xml` SHA-256 `3727e264baa47fad120982bfb2f50bfec264d6ed45e11ae716c11467ee22827d` |
-| **Tested commit** | `becf5d435f0e2ef14fba57f532a414c96450f079` (see `docs/evidence/p01/TESTED_COMMIT`). It supersedes the pre-acceptance commit `ed1a335`. |
-| Repomix | `docs/evidence/p01/repomix-p01-becf5d4.xml` · SHA-256 `4b337652c0dd6fed82d5f78d3529bbe3ee2db6451a9f8986d9045e3eba94e450` (86 files, security check clean) |
+| **Tested commit** | `155d740bfc465dbce555b50a62b290138eb354ad` (see `docs/evidence/p01/TESTED_COMMIT`). It supersedes the reviewed submission `becf5d4` (and the pre-acceptance `ed1a335`). |
+| Repomix | `docs/evidence/p01/repomix-p01-155d740.xml` · SHA-256 `bedaeec48fe583e3730b6b30ab07198aaa00cd7d9b1622e194112f0a8c57df8a` (87 files, security check clean). The reviewed `becf5d4` Repomix (`4b337652…e450`) stays in history at commit `4551a29`. |
 | Migration head | `0002_p01` |
 
 
@@ -7150,7 +7318,7 @@ These are the required contents of a phase completion submission (Product Lead c
 |---|---|---|
 | 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p01-identity-service-management` · `becf5d435f0e2ef14fba57f532a414c96450f079` (`docs/evidence/p01/TESTED_COMMIT`) |
+| 3 | Branch and exact tested commit | `p01-identity-service-management` · `155d740bfc465dbce555b50a62b290138eb354ad` (`docs/evidence/p01/TESTED_COMMIT`) |
 | 4 | Implementation summary | [Implementation summary](#implementation-summary) |
 | 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
 | 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
@@ -7160,6 +7328,39 @@ These are the required contents of a phase completion submission (Product Lead c
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
 | — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P01_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
+
+## Corrective update · P01-FIND-001 (capability and scope binding)
+
+| Field | Value |
+|---|---|
+| Finding | P01-FIND-001 · current-phase authorization defect · priority High · identified by the Product Lead through source inspection of `becf5d4` |
+| Source | `backend/app/core.py` (`load_ctx`, `Ctx`) · `backend/app/modules/identity.py` (registry, administration, team directory and audit endpoints) |
+| Defect | `load_ctx` built two independent unions: all capabilities from every active grant, and all offering scopes (or organization-wide if any grant was organization-level). A capability from one grant was therefore honoured in the scope of any other grant. |
+| Business impact | A principal holding manage authority in one offering could change ownership and resolver links of other offerings it could merely read; an administrator role scoped to one offering could add members and issue or revoke organization-wide grants; offering-scoped audit authority returned organization-wide audit events. Every later phase reuses this control. |
+| Confirmed by execution | The new targeted tests were run against the unmodified `becf5d4` source: **5 of 5 FAIL** (e.g. a cross-offering ownership transfer returned 200 instead of 403). Evidence: `docs/evidence/p01/find-001/before-fix-becf5d4.txt`. |
+| Correction | Within the existing architecture (same roles, grant table and API; no new framework, no migration). See *What changed* below. |
+| Validation | Same tests on `155d740`: **5 of 5 PASS**; cumulative backend 15/15; typecheck, production build, fresh stack and the 13-step browser journey PASS. |
+| Disposition | Corrected in P01. Recorded as `P01-FIND-001` in `docs/gap-analysis/GAP_REGISTER.csv` (classification CURRENT_PHASE_ACCEPTANCE_DEFECT, not deferred UX or optional enhancement). |
+
+**What changed**
+
+* **Capability bound to grant scope.** `Ctx.cap_scopes` records, per capability, the scope of the grants that confer it: organization-wide, or the exact set of offerings. `ctx.can(cap, offering_id)` and `ctx.require(cap, offering_id)` answer for that offering only, so combining grants never widens an individual grant. The plain union is kept only for navigation.
+* **Offering operations.** Ownership transfer, resolver add and resolver end resolve the offering by the read capability (404 when not visible) and then require `registry.manage` **for that offering** (403, audited as `capability_not_granted_for_offering`).
+* **Organization-level operations** (`ctx.require_org`). Listing and adding members, creating, changing and revoking grants, creating teams and creating offerings require the capability from an **organization-level** grant.
+* **Scoped reads.** The offering list uses the scope of `registry.read`; the team directory shows all teams only with organization-level read, otherwise only owners and resolvers of readable offerings; the audit trail is organization-wide only with organization-level `audit.read`, otherwise only events of offerings in its scope.
+* **UI.** `GET /session` adds `org_capabilities`, and `GET /offerings/{key}` adds `can_manage` and `can_audit`; pages show administration, creation and manage forms only where the server would allow them.
+* **Preserved.** Deny-by-default, 404 for foreign or out-of-scope objects, organization isolation, immediate revocation on the next request, and all earlier P01 behaviour (the existing 10 tests pass unchanged).
+
+**Targeted validation** (`backend/tests/test_p01_authz_binding.py`)
+
+| Required evidence | Test | Before (`becf5d4`) | After (`155d740`) |
+|---|---|---|---|
+| Multiple roles across different offering scopes | `test_multiple_roles_across_offering_scopes`: manage in A, lead in B; transfer and resolver change in B return 403; unrelated offerings stay 404 | FAIL | **PASS** |
+| A capability in one offering does not authorize another | `test_capability_in_one_offering_does_not_authorize_another`: manage in A cannot touch B (404); audit scoped to A returns only A's events | FAIL | **PASS** |
+| Organization read + offering grant does not widen write | `test_org_read_plus_offering_grant_does_not_widen_write`: org-wide auditor + manage in A can read B and `identity` but cannot write them or create offerings | FAIL | **PASS** |
+| Organization-level operations need organization-level authority | `test_org_level_operations_require_org_level_authority`: an admin role scoped to A gets 403 on members, grants, revoke, team and offering creation; team directory narrowed | FAIL | **PASS** |
+| Revocation removes only that grant | `test_revocation_removes_only_that_grant`: revoking manage-in-A denies writes in A on the same session's next request; read of A (auditor) and manage in B remain | FAIL | **PASS** |
+| Organization isolation and existing P01 regression | `test_p01_identity.py` (8) and P00 `test_foundation.py` (2) | PASS | **PASS** |
 
 ## Previous-phase Repomix gate and reconciliation
 
@@ -7176,7 +7377,7 @@ These are the required contents of a phase completion submission (Product Lead c
 ## Implementation summary
 
 * **Identity boundary (ADR-02 and ADR-03).** Sessions are issued by the server and stored as a SHA-256 hash, and travel in an HttpOnly cookie through the same-origin Next.js BFF. The API resolves organization, actor and capabilities from the session only; caller input is never used as proof of scope. Locally, a synthetic identity adapter (`IDENTITY_ADAPTER=synthetic`) stands in for a real identity provider and is disabled outside local-synthetic mode. The OIDC adapter slot is documented for when an approved IdP exists.
-* **Deny-by-default RBAC.** Six roles (organization admin, data steward, operations manager, offering lead, leadership, auditor) map to explicit capabilities. Offering-scoped grants narrow visibility. Foreign or out-of-scope objects return **404**, and a disallowed action on a visible object returns **403**. Grants are version-bound; a revocation applies to the very next server request.
+* **Deny-by-default RBAC.** Six roles (organization admin, data steward, operations manager, offering lead, leadership, auditor) map to explicit capabilities. Each capability is bound to the scope of the grant that confers it (P01-FIND-001): offering-scoped grants authorize only their offering, and organization-level operations need an organization-level grant. Foreign or out-of-scope objects return **404**, and a disallowed action on a visible object returns **403**. Grants are version-bound; a revocation applies to the very next server request.
 * **Effective-dated registry** (Product Lead decision for P01). `offering_version` and `resolver_relation` use `tstzrange` with **GiST exclusion constraints**, so overlapping periods are impossible at the database level. All org-owned references are **composite foreign keys `(org_id, id)`**, so a cross-org edge fails in the database, not only in the API. An ownership transfer appends a new version and closes the prior one at the effective time; history and as-of queries are preserved.
 * **Audit.** `audit_event` is append-only (a trigger rejects UPDATE and DELETE). Each entry records the actor, target, result (including scope-safe denials), correlation ID and policy version.
 * **API:** `GET /session`, `GET|POST /admin/memberships`, `POST /admin/grants`, `PUT /admin/grants/{id}`, `GET|POST /teams`, `GET|POST /offerings`, `GET /offerings/{key}`, `GET /offerings/{key}/history?as_of`, `PUT /offerings/{key}/ownership`, `GET|POST /offerings/{key}/resolver-relations`, `PUT …/resolver-relations/{id}`, `GET /audit/events` (cursor pagination).
@@ -7200,42 +7401,44 @@ These are the required contents of a phase completion submission (Product Lead c
 | P01-S02 revoked grant denied on the next request | `test_s02_*`: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409 | **PASS** |
 | P01-I01 overlap or cross-org edge rejected without partial write | `test_i01_*`: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged | **PASS** |
 | P01-U01 registry and scoped granting journey in the browser | `ui-journey.txt`: 13 steps PASS, including a browser **ownership transfer**, **add member with scoped grant**, **revoke**, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data | **PASS** |
+| P01-FIND-001 capability and scope binding | `test_p01_authz_binding.py`: 5 targeted tests (see the corrective update above); 5/5 FAIL on `becf5d4`, 5/5 PASS now | **PASS** |
 | Regression | P00 `test_foundation` (2/2) still passes; readiness now expects `0002_p01` | **PASS** |
 
-Totals: backend **10/10 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
+Totals: backend **15/15 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
 
 ## Outstanding limitations
 
-* OIDC authorization-code with PKCE is **not exercised**: no approved IdP is available. The synthetic adapter stands in behind the same session contract (ADR-02 allows this locally).
-* CSRF for state changes relies on Next.js Server Actions' built-in origin check plus SameSite=Lax cookies. A separate CSRF token for non-local deployments is recorded for P11 deployment qualification.
-* Docker Compose is **NOT_RUN** on this host. This is the accepted P00 limitation L1; container qualification stays outstanding before containerized deployment acceptance. `compose.yaml` was updated to run `app.seed_demo`, but it is not executed here.
-* Screen-reader validation was **not performed**. This is the accepted P00 limitation L2, carried forward.
+* **P01-L3** (accepted for local-synthetic scope): OIDC authorization-code with PKCE is **not exercised**: no approved IdP is available. The synthetic adapter stands in behind the same session contract (ADR-02 allows this locally).
+* **P01-L4** (accepted for local-synthetic scope; mandatory P11 deployment-security item): CSRF for state changes relies on Next.js Server Actions' built-in origin check plus SameSite=Lax cookies. A separate CSRF token for non-local deployments is recorded for P11 deployment qualification.
+* **P00-L1**: Docker Compose is **NOT_RUN** on this host. This is the accepted P00 limitation L1; container qualification stays outstanding before containerized deployment acceptance. `compose.yaml` was updated to run `app.seed_demo`, but it is not executed here.
+* **P00-L2**: Screen-reader validation was **not performed**. This is the accepted P00 limitation L2, carried forward.
 
 
 ## Phase closure details
 
 | Item | Value |
 |---|---|
-| Phase ID and date | P01 · tested 2026-12-17 |
+| Phase ID and date | P01 · tested 2026-12-22 (corrective update; first submission tested 2026-12-17) |
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Branch | `p01-identity-service-management` |
 | Predecessor commit | `8b8e56ba81fd6623a6d6f46b808ba459b87b04f6` (accepted P00 main commit; PASS WITH ACCEPTED LIMITATIONS) |
-| Current tested commit | `becf5d435f0e2ef14fba57f532a414c96450f079` |
+| Current tested commit | `155d740bfc465dbce555b50a62b290138eb354ad` |
 | Business requirements covered | BR-003, BR-021, BR-022 |
 | Parent validations | VA-02, VA-12 |
 | Result ledger | [`docs/p01/P01_ACCEPTANCE_LEDGER.csv`](P01_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
 | Explicit exclusions | A real OIDC identity provider; the synthetic identity adapter is enabled only in local-synthetic mode. |
 | Open decisions | Choice of the approved production identity provider. |
+| Findings | P01-FIND-001 (High) corrected in this update. |
 | UI and adapter paths | UI in phase (captured). Adapter: synthetic identity adapter (captured through sign-in). |
 
-**Changed paths.** 37 source and documentation paths changed between the accepted P00 main commit `8b8e56b` and `becf5d4` (evidence excluded):
+**Changed paths.** 38 source and documentation paths changed between the accepted P00 main commit `8b8e56b` and `155d740` (evidence excluded). The P01-FIND-001 correction itself changed 8: `backend/app/core.py`, `backend/app/modules/identity.py`, `backend/tests/test_p01_authz_binding.py` (new), `web/app/_lib/api.ts`, and the pages `(app)/page.tsx`, `(app)/admin/page.tsx`, `(app)/services/page.tsx`, `(app)/services/[key]/page.tsx`. By folder:
 
 * `backend/app`: 3
 * `backend/app/modules`: 2
 * `backend/migrations/versions`: 1
 * `backend/requirements.lock.txt`: 1
 * `backend/requirements.txt`: 1
-* `backend/tests`: 4
+* `backend/tests`: 5
 * `compose.yaml`: 1
 * `docs/gap-analysis`: 1
 * `docs/p00`: 1
@@ -7253,11 +7456,11 @@ Totals: backend **10/10 tests OK** (`backend-tests.txt`), web typecheck and prod
 
 ## Actual validation results
 
-These were run against the tested commit `becf5d435f0e2ef14fba57f532a414c96450f079` on a fresh database with synthetic data (`docs/evidence/p01/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+These were run against the tested commit `155d740bfc465dbce555b50a62b290138eb354ad` on a fresh database with synthetic data (`docs/evidence/p01/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
 
 | Check | Result | Evidence |
 |---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 10 tests in 1.722 s | `docs/evidence/p01/backend-tests.txt` |
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 15 tests in 3.602 s (5 new P01-FIND-001 tests) | `docs/evidence/p01/backend-tests.txt` |
 | Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p01/web-typecheck.txt` |
 | Web production build | **PASS** | `docs/evidence/p01/web-build.txt` |
 | Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0002_p01"}` | `docs/evidence/p01/stack-start.txt` |
@@ -7289,31 +7492,34 @@ Each journey step is captured at desktop (1440 px) and narrow (390 px) width, wi
 
 | Item | Value |
 |---|---|
-| File | `docs/evidence/p01/repomix-p01-becf5d4.xml` |
-| SHA-256 | `4b337652c0dd6fed82d5f78d3529bbe3ee2db6451a9f8986d9045e3eba94e450` (`repomix-p01-becf5d4.xml.sha256`) |
-| Source | Tested commit `becf5d435f0e2ef14fba57f532a414c96450f079` |
-| Files packed | 86 |
+| File | `docs/evidence/p01/repomix-p01-155d740.xml` |
+| SHA-256 | `bedaeec48fe583e3730b6b30ab07198aaa00cd7d9b1622e194112f0a8c57df8a` (`repomix-p01-155d740.xml.sha256`) |
+| Source | Tested commit `155d740bfc465dbce555b50a62b290138eb354ad` |
+| Files packed | 87 |
 | Security scan | clean (no suspicious files) |
 | Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
 
 ## Requested reviewer disposition
 
-* **Phase acceptance:** please review P01 at tested commit `becf5d435f0e2ef14fba57f532a414c96450f079` and record a formal accept or reject at the phase acceptance gate.
+* **Phase acceptance:** please review the P01-FIND-001 correction and P01 at tested commit `155d740bfc465dbce555b50a62b290138eb354ad`, and record a formal accept or reject at the phase acceptance gate.
 * **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
-* **Merge:** the PR for `p01-identity-service-management` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
+* **Merge:** PR #2 targets `main` (accepted P00). It stays unmerged until P01 is formally accepted.
 
 ## PHASE ACCEPTANCE
 
-* **Acceptance blockers:** none known. All required checks above pass.
+* **Acceptance blockers:** none known. P01-FIND-001 is corrected and its targeted validation passes; all required checks above pass.
 * **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
 
 ## GAP-ANALYSIS RECORDS
 
-NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
+* **P01-FIND-001** · current-phase authorization finding (High) · corrected in this update; record in `docs/gap-analysis/GAP_REGISTER.csv` with source reference, business impact, corrective disposition and validation evidence. Not classified as deferred UX or optional enhancement.
+* P15-GAP-0001..0003 (P00) retained with the Product Lead's disposition.
+* Accepted limitations P00-L1, P00-L2, P01-L3 and P01-L4 retained in the tracker (Decisions and risks) and under *Outstanding limitations*.
+* NO_NEW_NONBLOCKING_GAPS otherwise. No other functional, security or data-integrity defects are open for this phase.
 
 ## CONTINUITY
 
-next is P02 (stacked branch `p02-operational-data`).
+next is P02 · Operational data management (stacked branch `p02-operational-data`). The corrected authorization foundation will be carried forward and each later phase reconciled against its formally accepted predecessor before submission. P10 remains unauthorized; external write-back stays disabled.
 </file>
 
 </files>

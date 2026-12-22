@@ -5,11 +5,11 @@
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Phase | P01 · Organization, identity and service management |
 | Phase post | [Discussion #2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) |
-| Status | **Corrective update for P01-FIND-001** (review decision: SUBSTANTIALLY COMPLETE, TARGETED CORRECTION REQUIRED, [review](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2)). Corrected, re-validated and **submitted for formal acceptance.** |
+| Status | **Residual correction P01-FIND-002** (corrective review decision: PROCEED WITH CONDITIONS, [review](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2)). P01-FIND-001 correction reviewed as satisfactory. Corrected, re-validated and **submitted for formal P01 closure.** |
 | Branch / base | `p01-identity-service-management` → base `main` (accepted P00) |
 | Accepted predecessor | P00 · PASS WITH ACCEPTED LIMITATIONS ([acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522)) · accepted main commit `8b8e56ba81fd6623a6d6f46b808ba459b87b04f6` · Repomix `docs/evidence/p00/accepted-baseline/repomix-p00-accepted-8b8e56b.xml` SHA-256 `3727e264baa47fad120982bfb2f50bfec264d6ed45e11ae716c11467ee22827d` |
-| **Tested commit** | `155d740bfc465dbce555b50a62b290138eb354ad` (see `docs/evidence/p01/TESTED_COMMIT`). It supersedes the reviewed submission `becf5d4` (and the pre-acceptance `ed1a335`). |
-| Repomix | `docs/evidence/p01/repomix-p01-155d740.xml` · SHA-256 `bedaeec48fe583e3730b6b30ab07198aaa00cd7d9b1622e194112f0a8c57df8a` (87 files, security check clean). The reviewed `becf5d4` Repomix (`4b337652…e450`) stays in history at commit `4551a29`. |
+| **Tested commit** | `ca10b3c571dceddb1c2fe6755afbaf96c20dc5cd` (see `docs/evidence/p01/TESTED_COMMIT`). It supersedes `155d740` (P01-FIND-001 correction, reviewed), `becf5d4` and the pre-acceptance `ed1a335`. |
+| Repomix | `docs/evidence/p01/repomix-p01-ca10b3c.xml` · SHA-256 `4c20ae0be9325ddfc726e8fe8c1dd6669aff1248eb925ab6356460652f51239a` (88 files, security check clean). Earlier Repomixes stay in history: `155d740` (`bedaeec4…df8a`) at commit `7c5bb69`, `becf5d4` (`4b337652…e450`) at `4551a29`. |
 | Migration head | `0002_p01` |
 
 
@@ -21,7 +21,7 @@ These are the required contents of a phase completion submission (Product Lead c
 |---|---|---|
 | 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p01-identity-service-management` · `155d740bfc465dbce555b50a62b290138eb354ad` (`docs/evidence/p01/TESTED_COMMIT`) |
+| 3 | Branch and exact tested commit | `p01-identity-service-management` · `ca10b3c571dceddb1c2fe6755afbaf96c20dc5cd` (`docs/evidence/p01/TESTED_COMMIT`) |
 | 4 | Implementation summary | [Implementation summary](#implementation-summary) |
 | 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
 | 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
@@ -31,6 +31,18 @@ These are the required contents of a phase completion submission (Product Lead c
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
 | — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P01_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
+
+## Residual correction · P01-FIND-002 (team directory aggregate scope)
+
+| Field | Value |
+|---|---|
+| Finding | P01-FIND-002 · current-phase acceptance defect · identified by the Product Lead through source inspection of `155d740` (`backend/app/modules/identity.py` lines 251–269) |
+| Defect | The team directory listed only teams related to readable offerings, but its `owned_offerings` and `resolver_links` counters counted every offering in the organization. |
+| Business impact | Disclosed operational information (how many offerings a team owns or resolves, and changes to them) about offerings outside the caller's authorized scope. |
+| Confirmed by execution | The new regression run against `155d740`: **FAIL**. A user who can read only offering A saw `service-desk` owning 2 offerings instead of 1. Evidence: `docs/evidence/p01/find-001/before-fix-find-002-155d740.txt`. |
+| Correction | Both counters apply the caller's `registry.read` offering scope unless the caller holds organization-level read, which keeps organization-wide counts. Same query, same API shape; no architecture or migration change. |
+| Validation | `test_team_directory_aggregates_follow_read_scope` on `ca10b3c`: **PASS**. A new resolver link on `identity` and a new offering owned by `service-desk` (both outside the user's scope) leave the restricted user's counts unchanged, while the organization administrator's counts rise by one. Cumulative backend 16/16; typecheck, production build, fresh stack and 13/13 browser journey PASS. |
+| Disposition | Recorded as `P01-FIND-002` in `docs/gap-analysis/GAP_REGISTER.csv` (CURRENT_PHASE_ACCEPTANCE_DEFECT) and closed with this validation evidence. |
 
 ## Corrective update · P01-FIND-001 (capability and scope binding)
 
@@ -42,8 +54,8 @@ These are the required contents of a phase completion submission (Product Lead c
 | Business impact | A principal holding manage authority in one offering could change ownership and resolver links of other offerings it could merely read; an administrator role scoped to one offering could add members and issue or revoke organization-wide grants; offering-scoped audit authority returned organization-wide audit events. Every later phase reuses this control. |
 | Confirmed by execution | The new targeted tests were run against the unmodified `becf5d4` source: **5 of 5 FAIL** (e.g. a cross-offering ownership transfer returned 200 instead of 403). Evidence: `docs/evidence/p01/find-001/before-fix-becf5d4.txt`. |
 | Correction | Within the existing architecture (same roles, grant table and API; no new framework, no migration). See *What changed* below. |
-| Validation | Same tests on `155d740`: **5 of 5 PASS**; cumulative backend 15/15; typecheck, production build, fresh stack and the 13-step browser journey PASS. |
-| Disposition | Corrected in P01. Recorded as `P01-FIND-001` in `docs/gap-analysis/GAP_REGISTER.csv` (classification CURRENT_PHASE_ACCEPTANCE_DEFECT, not deferred UX or optional enhancement). |
+| Validation | Same tests on `155d740`: **5 of 5 PASS**; cumulative backend 15/15 (16/16 at `ca10b3c` with P01-FIND-002); typecheck, production build, fresh stack and the 13-step browser journey PASS. |
+| Disposition | Corrected in P01 at `155d740`; the Product Lead's corrective review found the correction satisfactory, and the register entry is CLOSED. Recorded as `P01-FIND-001` in `docs/gap-analysis/GAP_REGISTER.csv` (classification CURRENT_PHASE_ACCEPTANCE_DEFECT, not deferred UX or optional enhancement). |
 
 **What changed**
 
@@ -63,6 +75,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | Organization read + offering grant does not widen write | `test_org_read_plus_offering_grant_does_not_widen_write`: org-wide auditor + manage in A can read B and `identity` but cannot write them or create offerings | FAIL | **PASS** |
 | Organization-level operations need organization-level authority | `test_org_level_operations_require_org_level_authority`: an admin role scoped to A gets 403 on members, grants, revoke, team and offering creation; team directory narrowed | FAIL | **PASS** |
 | Revocation removes only that grant | `test_revocation_removes_only_that_grant`: revoking manage-in-A denies writes in A on the same session's next request; read of A (auditor) and manage in B remain | FAIL | **PASS** |
+| P01-FIND-002: team aggregates follow read scope | `test_team_directory_aggregates_follow_read_scope` (see the residual correction above) | FAIL on `155d740` | **PASS** on `ca10b3c` |
 | Organization isolation and existing P01 regression | `test_p01_identity.py` (8) and P00 `test_foundation.py` (2) | PASS | **PASS** |
 
 ## Previous-phase Repomix gate and reconciliation
@@ -105,11 +118,14 @@ These are the required contents of a phase completion submission (Product Lead c
 | P01-I01 overlap or cross-org edge rejected without partial write | `test_i01_*`: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged | **PASS** |
 | P01-U01 registry and scoped granting journey in the browser | `ui-journey.txt`: 13 steps PASS, including a browser **ownership transfer**, **add member with scoped grant**, **revoke**, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data | **PASS** |
 | P01-FIND-001 capability and scope binding | `test_p01_authz_binding.py`: 5 targeted tests (see the corrective update above); 5/5 FAIL on `becf5d4`, 5/5 PASS now | **PASS** |
+| P01-FIND-002 team directory aggregate scope | `test_team_directory_aggregates_follow_read_scope`: FAIL on `155d740`, PASS now | **PASS** |
 | Regression | P00 `test_foundation` (2/2) still passes; readiness now expects `0002_p01` | **PASS** |
 
-Totals: backend **15/15 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
+Totals: backend **16/16 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
 
 ## Outstanding limitations
+
+Each limitation is recorded individually in `docs/gap-analysis/GAP_REGISTER.csv` (reference, originating phase, evidence, impact, classification, reviewer disposition, owner, target milestone, status) and in the tracker. None is represented as passed or qualified.
 
 * **P01-L3** (accepted for local-synthetic scope): OIDC authorization-code with PKCE is **not exercised**: no approved IdP is available. The synthetic adapter stands in behind the same session contract (ADR-02 allows this locally).
 * **P01-L4** (accepted for local-synthetic scope; mandatory P11 deployment-security item): CSRF for state changes relies on Next.js Server Actions' built-in origin check plus SameSite=Lax cookies. A separate CSRF token for non-local deployments is recorded for P11 deployment qualification.
@@ -121,20 +137,20 @@ Totals: backend **15/15 tests OK** (`backend-tests.txt`), web typecheck and prod
 
 | Item | Value |
 |---|---|
-| Phase ID and date | P01 · tested 2026-12-22 (corrective update; first submission tested 2026-12-17) |
+| Phase ID and date | P01 · tested 2026-12-22 (residual correction P01-FIND-002; first submission tested 2026-12-17) |
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Branch | `p01-identity-service-management` |
 | Predecessor commit | `8b8e56ba81fd6623a6d6f46b808ba459b87b04f6` (accepted P00 main commit; PASS WITH ACCEPTED LIMITATIONS) |
-| Current tested commit | `155d740bfc465dbce555b50a62b290138eb354ad` |
+| Current tested commit | `ca10b3c571dceddb1c2fe6755afbaf96c20dc5cd` |
 | Business requirements covered | BR-003, BR-021, BR-022 |
 | Parent validations | VA-02, VA-12 |
 | Result ledger | [`docs/p01/P01_ACCEPTANCE_LEDGER.csv`](P01_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
 | Explicit exclusions | A real OIDC identity provider; the synthetic identity adapter is enabled only in local-synthetic mode. |
 | Open decisions | Choice of the approved production identity provider. |
-| Findings | P01-FIND-001 (High) corrected in this update. |
+| Findings | P01-FIND-001 (High) corrected at `155d740` and reviewed as satisfactory; P01-FIND-002 corrected at `ca10b3c`. |
 | UI and adapter paths | UI in phase (captured). Adapter: synthetic identity adapter (captured through sign-in). |
 
-**Changed paths.** 38 source and documentation paths changed between the accepted P00 main commit `8b8e56b` and `155d740` (evidence excluded). The P01-FIND-001 correction itself changed 8: `backend/app/core.py`, `backend/app/modules/identity.py`, `backend/tests/test_p01_authz_binding.py` (new), `web/app/_lib/api.ts`, and the pages `(app)/page.tsx`, `(app)/admin/page.tsx`, `(app)/services/page.tsx`, `(app)/services/[key]/page.tsx`. By folder:
+**Changed paths.** 38 source and documentation paths changed between the accepted P00 main commit `8b8e56b` and `ca10b3c` (evidence excluded). P01-FIND-002 changed 2 (`backend/app/modules/identity.py`, `backend/tests/test_p01_authz_binding.py`). The P01-FIND-001 correction changed 8: `backend/app/core.py`, `backend/app/modules/identity.py`, `backend/tests/test_p01_authz_binding.py` (new), `web/app/_lib/api.ts`, and the pages `(app)/page.tsx`, `(app)/admin/page.tsx`, `(app)/services/page.tsx`, `(app)/services/[key]/page.tsx`. By folder:
 
 * `backend/app`: 3
 * `backend/app/modules`: 2
@@ -159,11 +175,11 @@ Totals: backend **15/15 tests OK** (`backend-tests.txt`), web typecheck and prod
 
 ## Actual validation results
 
-These were run against the tested commit `155d740bfc465dbce555b50a62b290138eb354ad` on a fresh database with synthetic data (`docs/evidence/p01/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+These were run against the tested commit `ca10b3c571dceddb1c2fe6755afbaf96c20dc5cd` on a fresh database with synthetic data (`docs/evidence/p01/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
 
 | Check | Result | Evidence |
 |---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 15 tests in 3.602 s (5 new P01-FIND-001 tests) | `docs/evidence/p01/backend-tests.txt` |
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 16 tests in 3.688 s (6 targeted P01-FIND-001 and P01-FIND-002 tests) | `docs/evidence/p01/backend-tests.txt` |
 | Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p01/web-typecheck.txt` |
 | Web production build | **PASS** | `docs/evidence/p01/web-build.txt` |
 | Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0002_p01"}` | `docs/evidence/p01/stack-start.txt` |
@@ -195,31 +211,32 @@ Each journey step is captured at desktop (1440 px) and narrow (390 px) width, wi
 
 | Item | Value |
 |---|---|
-| File | `docs/evidence/p01/repomix-p01-155d740.xml` |
-| SHA-256 | `bedaeec48fe583e3730b6b30ab07198aaa00cd7d9b1622e194112f0a8c57df8a` (`repomix-p01-155d740.xml.sha256`) |
-| Source | Tested commit `155d740bfc465dbce555b50a62b290138eb354ad` |
-| Files packed | 87 |
+| File | `docs/evidence/p01/repomix-p01-ca10b3c.xml` |
+| SHA-256 | `4c20ae0be9325ddfc726e8fe8c1dd6669aff1248eb925ab6356460652f51239a` (`repomix-p01-ca10b3c.xml.sha256`) |
+| Source | Tested commit `ca10b3c571dceddb1c2fe6755afbaf96c20dc5cd` |
+| Files packed | 88 |
 | Security scan | clean (no suspicious files) |
 | Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
 
 ## Requested reviewer disposition
 
-* **Phase acceptance:** please review the P01-FIND-001 correction and P01 at tested commit `155d740bfc465dbce555b50a62b290138eb354ad`, and record a formal accept or reject at the phase acceptance gate.
-* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
-* **Merge:** PR #2 targets `main` (accepted P00). It stays unmerged until P01 is formally accepted.
+* **Phase acceptance:** please review the P01-FIND-002 correction and record formal P01 closure at tested commit `ca10b3c571dceddb1c2fe6755afbaf96c20dc5cd`.
+* **Outstanding limitations:** already dispositioned (accepted); now recorded individually in the gap register. No further review cycle requested.
+* **Merge:** PR #2 targets `main` (accepted P00). After formal closure it will be merged, the accepted baseline and Repomix established, and P02 reconciled against it.
 
 ## PHASE ACCEPTANCE
 
-* **Acceptance blockers:** none known. P01-FIND-001 is corrected and its targeted validation passes; all required checks above pass.
+* **Acceptance blockers:** none known. P01-FIND-001 (reviewed as satisfactory) and P01-FIND-002 are corrected with passing targeted validation; all required checks above pass.
 * **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
 
 ## GAP-ANALYSIS RECORDS
 
-* **P01-FIND-001** · current-phase authorization finding (High) · corrected in this update; record in `docs/gap-analysis/GAP_REGISTER.csv` with source reference, business impact, corrective disposition and validation evidence. Not classified as deferred UX or optional enhancement.
+* **P01-FIND-002** · current-phase acceptance defect (team directory aggregates) · corrected and CLOSED with validation evidence at `ca10b3c`.
+* **P01-FIND-001** · current-phase authorization finding (High) · corrected at `155d740`, reviewed as satisfactory, CLOSED; record in `docs/gap-analysis/GAP_REGISTER.csv` with source reference, business impact, corrective disposition and validation evidence. Not classified as deferred UX or optional enhancement.
 * P15-GAP-0001..0003 (P00) retained with the Product Lead's disposition.
-* Accepted limitations P00-L1, P00-L2, P01-L3 and P01-L4 retained in the tracker (Decisions and risks) and under *Outstanding limitations*.
+* Accepted limitations **P00-L1, P00-L2, P01-L3 and P01-L4** are now recorded individually in the gap register (ACCEPTED_LIMITATION, status OPEN, with target milestone and pending closure evidence), cross-referenced to the tracker (Decisions and risks).
 * NO_NEW_NONBLOCKING_GAPS otherwise. No other functional, security or data-integrity defects are open for this phase.
 
 ## CONTINUITY
 
-next is P02 · Operational data management (stacked branch `p02-operational-data`). The corrected authorization foundation will be carried forward and each later phase reconciled against its formally accepted predecessor before submission. P10 remains unauthorized; external write-back stays disabled.
+next is P02 · Operational data management (stacked branch `p02-operational-data`). After formal P01 closure: merge, establish the accepted baseline and Repomix, then reconcile P02 against it. Capability-specific authorization will be preserved throughout later phases, including aggregate queries, background workers and evidence exports. The corrected authorization foundation will be carried forward and each later phase reconciled against its formally accepted predecessor before submission. P10 remains unauthorized; external write-back stays disabled.
