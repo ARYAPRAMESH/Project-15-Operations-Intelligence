@@ -1,0 +1,59 @@
+test_offering_scoped_steward_cannot_use_organization_intake (tests.test_p02_authz_scope.P02AuthorizationScope.test_offering_scoped_steward_cannot_use_organization_intake) ... {"event": "http_request", "correlation_id": "5bf1a99b-50f4-426c-9ca2-b59aec429058", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 33}
+FAIL
+test_quality_aggregates_follow_quality_read_scope (tests.test_p02_authz_scope.P02AuthorizationScope.test_quality_aggregates_follow_quality_read_scope) ... {"event": "http_request", "correlation_id": "56163e10-eee2-449a-a43d-4bd75fdfcde4", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 22}
+ERROR
+test_records_follow_records_read_scope_when_grants_combine (tests.test_p02_authz_scope.P02AuthorizationScope.test_records_follow_records_read_scope_when_grants_combine)
+Org-wide leadership (no records.read) + offering lead on identity: records only for identity. ... {"event": "http_request", "correlation_id": "b9fe8751-d9cb-45de-8051-d4a88eba3818", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 19}
+FAIL
+test_worker_rechecks_requester_authority (tests.test_p02_authz_scope.P02AuthorizationScope.test_worker_rechecks_requester_authority)
+A grant revoked after the commit was queued stops the background commit. ... {"event": "http_request", "correlation_id": "86d9918a-d27d-4c88-ad96-934c43be5540", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 18}
+FAIL
+
+======================================================================
+ERROR: test_quality_aggregates_follow_quality_read_scope (tests.test_p02_authz_scope.P02AuthorizationScope.test_quality_aggregates_follow_quality_read_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_authz_scope.py", line 76, in test_quality_aggregates_follow_quality_read_scope
+    self.assertEqual((scoped["scope"], org["scope"]), ("offering", "organization"))
+                      ~~~~~~^^^^^^^^^
+KeyError: 'scope'
+
+======================================================================
+FAIL: test_offering_scoped_steward_cannot_use_organization_intake (tests.test_p02_authz_scope.P02AuthorizationScope.test_offering_scoped_steward_cannot_use_organization_intake)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_authz_scope.py", line 49, in test_offering_scoped_steward_cannot_use_organization_intake
+    self.assertEqual(get("/api/v1/intake/profiles", who).status_code, 403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_records_follow_records_read_scope_when_grants_combine (tests.test_p02_authz_scope.P02AuthorizationScope.test_records_follow_records_read_scope_when_grants_combine)
+Org-wide leadership (no records.read) + offering lead on identity: records only for identity.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_authz_scope.py", line 61, in test_records_follow_records_read_scope_when_grants_combine
+    self.assertEqual({i["offering_key"] for i in items}, {"identity"})
+AssertionError: Items in the first set but not the second:
+'endpoint'
+'collaboration'
+'developer'
+'erp'
+'network'
+
+======================================================================
+FAIL: test_worker_rechecks_requester_authority (tests.test_p02_authz_scope.P02AuthorizationScope.test_worker_rechecks_requester_authority)
+A grant revoked after the commit was queued stops the background commit.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_authz_scope.py", line 100, in test_worker_rechecks_requester_authority
+    self.assertEqual(get(f"/api/v1/intake/batches/{bid}", self.steward).json()["batch"]["state"], "staged")
+AssertionError: 'committed' != 'staged'
+- committed
++ staged
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.425s
+
+FAILED (failures=3, errors=1)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000001DA02FC8500> was deleted while still open. Please use 'with' or '.close()' to close the connection properly

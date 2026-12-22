@@ -69,6 +69,7 @@ code, .mono { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; f
 .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .g-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.grid.top { align-items: start; }  /* P03 portfolio: cards keep their own height instead of stretching to the tallest */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.1rem 1.2rem; min-width: 0; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; margin-bottom: .8rem; flex-wrap: wrap; }
 .card-head p { color: var(--muted); font-size: .82rem; margin: .15rem 0 0; }

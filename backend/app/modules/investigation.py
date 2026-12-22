@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import timedelta
 
 from fastapi import APIRouter, Body
@@ -83,12 +83,36 @@ class Toolbox:
                 outcome[row["id"]] = (k[4:], row.get("clock_hours"))
         self.outcome = outcome
         self.offering_key = conn.execute(text("SELECT key FROM offering WHERE id = :f"), {"f": run["offering_id"]}).scalar_one()
+        # Ownership timeline of each in-scope record up to the cut-off (held conflicts never change ownership), so
+        # lifecycle events from a period when another offering owned the record are not given to the agent.
+        self.timeline = defaultdict(list)
+        if self.records:
+            for o in conn.execute(text("""SELECT o.record_id, o.provider_version, f.id AS offering_id FROM record_observation o
+                    LEFT JOIN offering f ON f.org_id = o.org_id AND f.key = o.payload->>'offering_key'
+                    WHERE o.record_id = ANY(CAST(:ids AS uuid[])) AND o.provider_version <= :cut AND o.disposition <> 'conflict_held'
+                    ORDER BY o.provider_version"""), {"ids": list(self.records), "cut": run["cutoff"]}).mappings():
+                self.timeline[str(o["record_id"])].append((o["provider_version"], str(o["offering_id"])))
+
+    def own_events(self, rid):
+        """Lifecycle events of `rid` that occurred while this run's offering owned the record."""
+        mine, timeline = str(self.run["offering_id"]), self.timeline.get(rid, [])
+
+        def owner_at(at):
+            owner = timeline[0][1] if timeline else mine
+            for version, offering_id in timeline:
+                if version <= at:
+                    owner = offering_id
+            return owner
+        return [e for e in self.events.get(self.records[rid]["key"], []) if owner_at(e["event_at"]) == mine]
 
     def _rows(self, ids, selected_by):
         if not ids:
             return []
-        titles = {str(r["id"]): r["title"] for r in self.conn.execute(text(
-            "SELECT id, title FROM source_record WHERE id = ANY(CAST(:ids AS uuid[]))"), {"ids": ids}).mappings()}
+        # Titles as recorded in the as-of observation of each record (not today's projection).
+        titles = {str(r["record_id"]): r["title"] for r in self.conn.execute(text("""
+            SELECT o.record_id, o.payload->>'title' AS title FROM record_observation o
+            JOIN unnest(CAST(:ids AS uuid[]), CAST(:pvs AS timestamptz[])) AS x(rid, pv) ON o.record_id = x.rid AND o.provider_version = x.pv
+            WHERE o.disposition = 'accepted'"""), {"ids": ids, "pvs": [self.records[i]["provider_version"] for i in ids]}).mappings()}
         out = []
         for rid in ids:
             rec = self.records[rid]
@@ -100,7 +124,7 @@ class Toolbox:
             out.append({"record_id": rid, "source_id": rec["source_id"], "record_type": rec["record_type"], "priority": rec["priority"],
                         "status": rec["status"], "opened_at": iso(rec["opened_at"]), "closed_at": iso(rec["closed_at"]),
                         "sla": sla, "clock_hours": clock,
-                        "transfers": sum(e["event_type"] == "assignment" for e in self.events.get(rec["key"], [])),
+                        "transfers": sum(e["event_type"] == "assignment" for e in self.own_events(rid)),
                         "title_untrusted_text": (titles.get(rid) or "")[:200]})
         return out
 
@@ -130,7 +154,7 @@ class Toolbox:
         pairs, closed = Counter(), self.contrib.get("closed", [])
         closed_ids = {c["id"] for c in closed}
         for rid in closed_ids:
-            for e in self.events.get(self.records[rid]["key"], []):
+            for e in self.own_events(rid):
                 if e["event_type"] == "assignment":
                     pairs[(e["from_value"], e["to_value"])] += 1
         return {"window_days": WINDOW_DAYS, "closed_items": len(closed_ids), "reassigned_items": len(self.contrib.get("reassigned", [])),
@@ -160,7 +184,7 @@ class Toolbox:
             raise ToolDenied("Record is not part of this investigation's scope.")
         row = self._rows([record_id], "get_record")[0]
         row["events"] = [{"at": iso(e["event_at"]), "type": e["event_type"], "from": e["from_value"], "to": e["to_value"]}
-                         for e in self.events.get(self.records[record_id]["key"], [])]
+                         for e in self.own_events(record_id)]
         return row
 
     def t_metric_summary(self):
@@ -200,8 +224,10 @@ def validate_draft(conn, run, final, diagnostics):
     ignored = sorted(set(final) - {"title", "summary", "hypotheses", "data_gaps", "recommendation", "uncertainty", "requests_more_evidence"})
     if ignored:
         diagnostics["ignored_fields"] = ignored  # e.g. attempts to set status/approval are dropped, never honoured
+    # Allowed citations: records this run retrieved through its scope-pinned tools, i.e. records of the run's offering AS OF
+    # its cut-off (P03-FIND-001). A record that later moved to another offering remains valid evidence for this run.
     allowed = {str(r) for r in conn.execute(text("""SELECT e.record_id FROM evidence_ref e JOIN source_record r ON r.id = e.record_id
-        WHERE e.run_id = :r AND r.org_id = :o AND r.offering_id = :f"""), {"r": run["id"], "o": run["org_id"], "f": run["offering_id"]}).scalars()}
+        WHERE e.run_id = :r AND r.org_id = :o"""), {"r": run["id"], "o": run["org_id"]}).scalars()}
     kept, rejected = [], []
     for h in final["hypotheses"][:6]:
         if not isinstance(h, dict) or not isinstance(h.get("statement"), str):
@@ -287,7 +313,7 @@ def execute_run(conn, run_id, fence):
             raise ProviderError("BUDGET_EXHAUSTED", "The agent did not conclude within the turn budget.")
         content = validate_draft(conn, run, final, diagnostics)
         requester = principal_ctx(conn, run["org_id"], run["requested_by"])
-        if requester is None or not requester.can("investigations.run") or not requester.sees(run["offering_id"]):
+        if requester is None or not requester.can("investigations.run", run["offering_id"]):
             state, code, detail = "blocked", "AUTHORIZATION_REVOKED", "The requester no longer holds authority for this offering; nothing was published."
             content = None
         else:
@@ -316,6 +342,7 @@ def execute_run(conn, run_id, fence):
 
 @jobs.handler("investigation")
 def handle_investigation(conn, job):
+    jobs.hold(conn, job)  # P02-FIND-002: confirm this worker still owns the current lease before any write
     return execute_run(conn, job["input_ref"]["run_id"], job["fence"])
 
 
@@ -343,7 +370,7 @@ def start(body: dict = Body(...), ctx=CurrentCtx):
     with engine.begin() as conn:
         off = conn.execute(text("SELECT id, name FROM offering WHERE org_id = :o AND key = :k"),
                            {"o": ctx.org_id, "k": body.get("offering")}).mappings().one_or_none()
-        if off is None or not ctx.sees(off["id"]):
+        if off is None or not ctx.can("investigations.run", off["id"]):
             raise not_found("offering")
         question = (body.get("question") or "Why is service performance changing, and what does the evidence support?").strip()
         run_id = create_run(conn, ctx.org_id, ctx.principal_id, off["id"], question, body.get("signal_kind"), body.get("profile"))
@@ -351,16 +378,34 @@ def start(body: dict = Body(...), ctx=CurrentCtx):
     return {"id": run_id, "state": "queued", "status_url": f"/api/v1/investigations/{run_id}"}
 
 
+READ_CAPS = ("findings.read", "investigations.run")
+
+
 def _can_read(ctx):
-    if not (ctx.can("findings.read") or ctx.can("investigations.run")):
+    if not any(ctx.can(c) for c in READ_CAPS):
         raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability="findings.read")
+
+
+def _reads(ctx, offering_id):
+    """Runs and findings of an offering are readable where the caller holds findings.read or investigations.run FOR IT
+    (P01-FIND-001: each capability keeps the scope of the grant conferring it)."""
+    return any(ctx.can(c, offering_id) for c in READ_CAPS)
+
+
+def _read_sql(ctx, column):
+    scopes = [ctx.scope_for(c) for c in READ_CAPS]
+    if any(sc is None for sc in scopes):
+        return "TRUE", {}
+    return f"{column} = ANY(CAST(:scope_ids AS uuid[]))", {"scope_ids": sorted(set().union(*scopes))}
 
 
 @router.get("/investigations/queue")
 def queue(limit: str | None = None, ctx=CurrentCtx):
     _can_read(ctx)
-    clause, params = ctx.scope_sql("r.offering_id")
+    clause, params = _read_sql(ctx, "r.offering_id")
     with engine.connect() as conn:
+        start_offerings = [o["key"] for o in conn.execute(text("SELECT id, key FROM offering WHERE org_id = :o ORDER BY name"),
+                                                          {"o": ctx.org_id}).mappings() if ctx.can("investigations.run", o["id"])]
         rows = conn.execute(text(f"""
             SELECT r.id, r.state, r.failure_code, r.question, r.signal_kind, r.cutoff, r.created_at, r.finished_at, r.usage,
                    f.key AS offering_key, f.name AS offering, p.key AS profile_key, p.provider, pr.display_name AS requested_by,
@@ -371,7 +416,8 @@ def queue(limit: str | None = None, ctx=CurrentCtx):
                             {"o": ctx.org_id, "lim": clamp_limit(limit, 50, 200), **params}).mappings().all()
     items = [jsonable(r) for r in rows]
     counts = Counter(i["finding_status"] or i["state"] for i in items)
-    return {"items": items, "counts": dict(counts), "can_start": ctx.can("investigations.run"), "can_review": ctx.can("findings.review")}
+    return {"items": items, "counts": dict(counts), "can_start": bool(start_offerings), "start_offerings": start_offerings,
+            "can_review": ctx.can("findings.review")}
 
 
 def _run(conn, ctx, run_id):
@@ -384,7 +430,7 @@ def _run(conn, ctx, run_id):
         FROM investigation_run r JOIN offering f ON f.id = r.offering_id JOIN agent_profile p ON p.id = r.profile_id
         JOIN measurement_policy pol ON pol.id = r.policy_id LEFT JOIN principal pr ON pr.id = r.requested_by
         LEFT JOIN job j ON j.id = r.job_id WHERE r.id = :id AND r.org_id = :o"""), {"id": run_id, "o": ctx.org_id}).mappings().one_or_none()
-    if r is None or not ctx.sees(r["offering_id"]):
+    if r is None or not _reads(ctx, r["offering_id"]):
         raise not_found("investigation")
     return r
 
@@ -407,10 +453,14 @@ def run_evidence(run_id: str, ctx=CurrentCtx):
     _can_read(ctx)
     with engine.connect() as conn:
         r = _run(conn, ctx, run_id)
+        # Each evidence row shows the record as retrieved (its observation at the evidence provider version), not today's state.
         refs = conn.execute(text("""SELECT e.record_id, e.provider_version, e.source_key, e.selected_by, s.source_id, s.record_type,
-                   s.priority, s.status, s.opened_at, s.closed_at, s.provider_version > e.provider_version AS newer_version_available
-            FROM evidence_ref e JOIN source_record s ON s.id = e.record_id WHERE e.run_id = :r ORDER BY s.opened_at, s.source_id"""),
-                            {"r": r["id"]}).mappings().all()
+                   o.payload->>'priority' AS priority, o.payload->>'status' AS status, o.payload->>'opened_at' AS opened_at,
+                   o.payload->>'closed_at' AS closed_at, s.provider_version > e.provider_version AS newer_version_available
+            FROM evidence_ref e JOIN source_record s ON s.id = e.record_id
+            LEFT JOIN LATERAL (SELECT payload FROM record_observation WHERE record_id = e.record_id
+                               AND provider_version = e.provider_version AND disposition = 'accepted' LIMIT 1) o ON TRUE
+            WHERE e.run_id = :r ORDER BY o.payload->>'opened_at', s.source_id"""), {"r": r["id"]}).mappings().all()
         tools = conn.execute(text("""SELECT step, tool, args_digest, args_summary, outcome, detail, result_count, at FROM tool_audit
             WHERE run_id = :r ORDER BY fence DESC, step"""), {"r": r["id"]}).mappings().all()
     return {"run_id": run_id, "items": [jsonable(x) for x in refs], "tool_calls": [jsonable(t) for t in tools]}
@@ -423,7 +473,7 @@ def _finding(conn, ctx, finding_id, lock=False):
         raise not_found("finding")
     f = conn.execute(text(f"""SELECT fi.*, o.key AS offering_key, o.name AS offering FROM finding fi JOIN offering o ON o.id = fi.offering_id
         WHERE fi.id = :id AND fi.org_id = :org {"FOR UPDATE OF fi" if lock else ""}"""), {"id": finding_id, "org": ctx.org_id}).mappings().one_or_none()
-    if f is None or not ctx.sees(f["offering_id"]):
+    if f is None or not _reads(ctx, f["offering_id"]):
         raise not_found("finding")
     return f
 
@@ -431,7 +481,7 @@ def _finding(conn, ctx, finding_id, lock=False):
 @router.get("/findings")
 def findings(status: str | None = None, ctx=CurrentCtx):
     _can_read(ctx)
-    clause, params = ctx.scope_sql("fi.offering_id")
+    clause, params = _read_sql(ctx, "fi.offering_id")
     with engine.connect() as conn:
         rows = conn.execute(text(f"""SELECT fi.id, fi.title, fi.status, fi.current_revision, fi.created_at, fi.updated_at, fi.run_id,
                    o.key AS offering_key, o.name AS offering FROM finding fi JOIN offering o ON o.id = fi.offering_id
@@ -452,15 +502,23 @@ def finding_detail(finding_id: str, ctx=CurrentCtx):
                    p.key AS profile_key, p.provider, p.model FROM investigation_run r JOIN measurement_policy pol ON pol.id = r.policy_id
             JOIN agent_profile p ON p.id = r.profile_id WHERE r.id = :r"""), {"r": f["run_id"]}).mappings().one()
         cited = {x for v in revs[:1] for h in v["content"]["hypotheses"] for x in h["supporting"] + h["opposing"]}
-        recs = {str(r["id"]): jsonable(r) for r in conn.execute(text("""SELECT id, source_id, record_type, priority, status, offering_id
-            FROM source_record WHERE org_id = :o AND id = ANY(CAST(:ids AS uuid[]))"""), {"o": ctx.org_id, "ids": list(cited)}).mappings()}
+        # Citations as retrieved by the run: the observation at the evidence provider version, attributed to the offering
+        # it records. Only evidence this run retrieved for the finding's offering is shown (P02-FIND-003, P03-FIND-001).
+        recs = {str(r["record_id"]): dict(r) for r in conn.execute(text("""SELECT DISTINCT ON (e.record_id) e.record_id, s.source_id,
+                   s.record_type, o.payload->>'priority' AS priority, o.payload->>'status' AS status, f.id AS asof_offering_id
+            FROM evidence_ref e JOIN source_record s ON s.id = e.record_id AND s.org_id = :o
+            JOIN record_observation o ON o.record_id = e.record_id AND o.provider_version = e.provider_version AND o.disposition = 'accepted'
+            LEFT JOIN offering f ON f.org_id = o.org_id AND f.key = o.payload->>'offering_key'
+            WHERE e.run_id = :r AND e.record_id = ANY(CAST(:ids AS uuid[])) ORDER BY e.record_id"""),
+            {"o": ctx.org_id, "r": f["run_id"], "ids": list(cited)}).mappings()}
     citations = {}
-    for rid in cited:  # live access check at read time: anything no longer visible is shown as restricted
+    for rid in cited:  # access re-checked at read time: anything not visible is shown as restricted
         rec = recs.get(rid)
+        visible = rec is not None and str(rec["asof_offering_id"]) == str(f["offering_id"]) and _reads(ctx, f["offering_id"])
         citations[rid] = {"record_id": rid, "source_id": rec["source_id"], "record_type": rec["record_type"], "priority": rec["priority"],
-                          "status": rec["status"]} if rec and ctx.sees(rec["offering_id"]) else {"restricted": True}
+                          "status": rec["status"]} if visible else {"restricted": True}
     return {"finding": jsonable(f), "revisions": [jsonable(v) for v in revs], "citations": citations, "run": jsonable(run),
-            "can_review": ctx.can("findings.review") and f["status"] in ("draft", "needs_evidence")}
+            "can_review": ctx.can("findings.review", f["offering_id"]) and f["status"] in ("draft", "needs_evidence")}
 
 
 DECISIONS = {"accept": "accepted", "dismiss": "dismissed", "request_evidence": "needs_evidence", "correct": None}
@@ -476,6 +534,7 @@ def review(finding_id: str, body: dict = Body(...), ctx=CurrentCtx):
         raise ApiError(422, "REASON_REQUIRED", "Give a reason of at least a few words.", field="reason")
     with engine.begin() as conn:
         f = _finding(conn, ctx, finding_id, lock=True)
+        ctx.require("findings.review", f["offering_id"])  # review authority for THIS finding's offering
         if f["status"] in ("accepted", "dismissed"):
             raise ApiError(409, "FINDING_CLOSED", f"This finding was already {f['status']}.")
         if body.get("expected_revision") != f["current_revision"]:
@@ -506,7 +565,8 @@ def review(finding_id: str, body: dict = Body(...), ctx=CurrentCtx):
 
 @router.get("/ai/provider-status")
 def provider_status(ctx=CurrentCtx):
-    ctx.require("ai.status")
+    # Agent profiles and their 30-day statistics are organization-wide configuration (like intake and administration).
+    ctx.require_org("ai.status")
     endpoints = allowed_endpoints()
     with engine.connect() as conn:
         profiles = conn.execute(text("SELECT * FROM agent_profile WHERE org_id = :o ORDER BY is_default DESC, key"), {"o": ctx.org_id}).mappings().all()
