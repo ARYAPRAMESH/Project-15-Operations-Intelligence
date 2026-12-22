@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { api, flash, load } from "../../../_lib/api";
 import { DECISION_LABEL, DSTATE_LABEL } from "../../../_components/labels";
 import { StaleNotice } from "../../../_components/stale";
-import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate } from "../../../_components/ui";
+import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate, fmtPct } from "../../../_components/ui";
 
 export const metadata = { title: "Decide on finding" };
 const day = (v: FormDataEntryValue | null) => (v ? `${v}T17:00:00Z` : undefined);
@@ -21,6 +21,9 @@ async function decideAction(formData: FormData) {
   redirect(flash(`/decisions/${id}`, result, `Decision recorded: ${DECISION_LABEL[kind] ?? kind}.`));
 }
 
+/* A deterministic ratio from the run's pinned baseline: unavailable (insufficient sample) is n/a, never 0. */
+const ratio = (r: any) => (r == null ? "—" : r.value == null ? `n/a (${r.numerator ?? 0} of ${r.denominator ?? 0})` : `${fmtPct(r.value)} (${r.numerator} of ${r.denominator})`);
+
 const plusDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 export default async function Decide({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -28,6 +31,9 @@ export default async function Decide({ params, searchParams }: { params: Promise
   const res = await load(`/api/v1/findings/${id}/decision-context`);
   if (!res.ok) return <><PageHeader eyebrow="Management decisions" title="Decide on finding" /><Unavailable error={res.error} /></>;
   const { finding: f, content: c, decisions, teams, delegates, owners, actionable } = res.data;
+  // Historical context of the finding: the investigation's cut-off, policy version, profile and deterministic baseline.
+  const ctx = f.run_id ? await load(`/api/v1/investigations/${f.run_id}`) : null;
+  const run = ctx?.ok ? ctx.data.run : null;
   const key = crypto.randomUUID();
   return (
     <>
@@ -46,6 +52,18 @@ export default async function Decide({ params, searchParams }: { params: Promise
             <li><span className="small muted">2 · Finding reviewer</span><b>Accepted at revision {f.current_revision}</b><span className="small">Human review of the evidence</span></li>
             <li className="current"><span className="small muted">3 · Management</span><b>Management decision</b><span className="small">Accountable human choice; approval creates internal work only</span></li>
           </ol>
+          {run && (
+            <Card title="Evidence context" sub="The facts this finding was drawn from, fixed at the investigation cut-off">
+              <dl className="kv">
+                <dt>Data cut-off</dt><dd>{fmtDate(run.cutoff, true)}</dd>
+                <dt>Measurement policy</dt><dd>v{run.policy_version}</dd>
+                {run.baseline && <><dt>SLA compliance</dt><dd>{ratio(run.baseline.sla_compliance)} <span className="small muted">verified, deterministic</span></dd>
+                  <dt>Reassignment rate</dt><dd>{ratio(run.baseline.reassignment_rate)} <span className="small muted">verified, deterministic</span></dd></>}
+                <dt>Investigation</dt><dd><Link href={`/investigations/${run.id}`}>{run.provider} · {run.model}</Link>
+                  {run.provider === "fixture" && <span className="small muted"> · offline fixture: shows the guardrails and evidence contract, not live model reasoning</span>}</dd>
+              </dl>
+            </Card>
+          )}
           <Card title="What the reviewed finding says" sub="AI-drafted and accepted by a reviewer. It informs this decision; it does not make it">
             <p style={{ marginTop: 0 }}>{c.summary}</p>
             <ul className="list">{c.hypotheses.map((h: any, i: number) => <li key={i}><span className="small"><b>H{i + 1}</b> {h.statement}</span>
