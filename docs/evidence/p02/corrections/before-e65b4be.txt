@@ -1,25 +1,37 @@
+test_find001_columns_capped_consistently (tests.test_p02_corrections.P02Corrections.test_find001_columns_capped_consistently)
+Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike. ... ERROR
 test_find001_expansion_bounded_before_parsing (tests.test_p02_corrections.P02Corrections.test_find001_expansion_bounded_before_parsing)
 A small compressed file that expands beyond the limit is refused without opening the workbook. ... ERROR
-test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled) ... {"event": "http_request", "correlation_id": "79d3a482-69dc-44b2-a03a-09a2ebf1f72b", "route": "/api/v1/intake/batches", "status": 422, "elapsed_ms": 4}
+test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled) ... {"event": "http_request", "correlation_id": "2409f68d-45e6-459e-b49c-ba9f988ed9ca", "route": "/api/v1/intake/batches", "status": 422, "elapsed_ms": 4}
 ERROR
 test_find001_row_limit_enforced_while_parsing (tests.test_p02_corrections.P02Corrections.test_find001_row_limit_enforced_while_parsing)
-Rows are counted as they are read; parsing stops at the limit instead of reading the whole sheet. ... {"event": "http_request", "correlation_id": "5fb728ec-3dc5-4bec-b145-dfa0ee8d4564", "route": "/api/v1/intake/batches", "status": 413, "elapsed_ms": 64}
+Rows are counted as they are read; parsing stops at the limit instead of reading the whole sheet. ... {"event": "http_request", "correlation_id": "a0084ada-5fa4-4edc-b0ec-9f39ccf8e947", "route": "/api/v1/intake/batches", "status": 413, "elapsed_ms": 63}
 FAIL
 test_find002_stale_worker_cannot_commit_after_reclaim (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_commit_after_reclaim)
-An authorized job reclaimed by a newer worker: the stale owner's apply rolls back entirely. ... {"event": "http_request", "correlation_id": "56e5bff6-0f5c-4719-9886-21624d2e9701", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 10}
+An authorized job reclaimed by a newer worker: the stale owner's apply rolls back entirely. ... {"event": "http_request", "correlation_id": "07710f40-0312-4878-bfcf-a274fcdaf214", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 10}
 ok
 test_find002_stale_worker_cannot_reset_batch_or_retry_state (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_reset_batch_or_retry_state)
-Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing. ... {"event": "http_request", "correlation_id": "22650ea7-ec0c-4293-a220-404dd58db442", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing. ... {"event": "http_request", "correlation_id": "401a7c5b-c65d-4e7d-b7da-aaadbaf6d34a", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 6}
 FAIL
-test_history_follows_offering_at_each_observation (tests.test_p02_corrections.P02Corrections.test_history_follows_offering_at_each_observation) ... {"event": "http_request", "correlation_id": "2a828f77-d6da-4162-9ffd-2be2a60dc3ff", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 18}
+test_history_follows_offering_at_each_observation (tests.test_p02_corrections.P02Corrections.test_history_follows_offering_at_each_observation) ... {"event": "http_request", "correlation_id": "c8d2160e-647e-4645-a3ac-fd55bb1b7d8c", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 9}
 FAIL
+
+======================================================================
+ERROR: test_find001_columns_capped_consistently (tests.test_p02_corrections.P02Corrections.test_find001_columns_capped_consistently)
+Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 121, in test_find001_columns_capped_consistently
+    wide = [f"c{i}" for i in range(intake.MAX_COLUMNS + 6)]
+                                   ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'app.modules.intake' has no attribute 'MAX_COLUMNS'
 
 ======================================================================
 ERROR: test_find001_expansion_bounded_before_parsing (tests.test_p02_corrections.P02Corrections.test_find001_expansion_bounded_before_parsing)
 A small compressed file that expands beyond the limit is refused without opening the workbook.
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 122, in test_find001_expansion_bounded_before_parsing
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 137, in test_find001_expansion_bounded_before_parsing
     "xl/worksheets/sheet1.xml": "<sheetData>" + " " * (intake.MAX_XLSX_EXPANDED_BYTES + 1) + "</sheetData>"})
                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AttributeError: module 'app.modules.intake' has no attribute 'MAX_XLSX_EXPANDED_BYTES'
@@ -28,7 +40,7 @@ AttributeError: module 'app.modules.intake' has no attribute 'MAX_XLSX_EXPANDED_
 ERROR: test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 142, in test_find001_malformed_spreadsheets_controlled
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 157, in test_find001_malformed_spreadsheets_controlled
     r = self.upload(data, name)
         ^^^^^^^^^^^^^^^^^^^^^^^
   File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 78, in upload
@@ -182,7 +194,7 @@ FAIL: test_find002_stale_worker_cannot_reset_batch_or_retry_state (tests.test_p0
 Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing.
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 195, in test_find002_stale_worker_cannot_reset_batch_or_retry_state
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 210, in test_find002_stale_worker_cannot_reset_batch_or_retry_state
     self.assertEqual(self.batch_state(bid), "committing")
 AssertionError: 'staged' != 'committing'
 - staged
@@ -193,7 +205,7 @@ AssertionError: 'staged' != 'committing'
 FAIL: test_history_follows_offering_at_each_observation (tests.test_p02_corrections.P02Corrections.test_history_follows_offering_at_each_observation)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 265, in test_history_follows_offering_at_each_observation
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 280, in test_history_follows_offering_at_each_observation
     self.assertEqual([o["payload"]["offering_key"] for o in dev.json()["observations"]], ["developer"])
 AssertionError: Lists differ: ['developer', 'identity'] != ['developer']
 
@@ -205,8 +217,8 @@ First extra element 1:
 + ['developer']
 
 ----------------------------------------------------------------------
-Ran 6 tests in 0.858s
+Ran 7 tests in 0.834s
 
-FAILED (failures=3, errors=2)
-<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000025493EC3320> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
-<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000025494A13AD0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+FAILED (failures=3, errors=3)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x00000284EC4427B0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x00000284EC913AD0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
