@@ -3,7 +3,11 @@
 All people, teams, offerings and tickets are fictional. Two organizations exist so
 cross-organization isolation can be exercised. Later phases extend this module.
 """
-from datetime import datetime, timezone
+import csv
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
 
 from sqlalchemy import text
 
@@ -24,6 +28,7 @@ PERSONAS = [
     ("demo", "auditor@demo", "Avery Chen", "Internal Auditor", "auditor", None),
     ("other", "admin@other", "Casey Novak", "Sandbox Administrator", "org_admin", None),
     ("other", "manager@other", "Riley Adams", "Sandbox Operations Manager", "operations_manager", None),
+    ("other", "steward@other", "Jules Moreau", "Sandbox Data Steward", "data_steward", None),
 ]
 TEAMS = {
     "demo": [("service-desk", "Global Service Desk", "support"), ("identity", "Identity Engineering", "resolver"),
@@ -115,7 +120,70 @@ def seed_identity(conn):
                      {"o": org_id(org), "t": team_id(org, team), "p": principal_id(subject)})
 
 
-STEPS = [seed_identity]
+RECORD_MAPPING = {f: f for f in ("organization", "instance", "record_type", "source_id", "offering", "opened_at",
+                                   "source_updated_at", "status", "resolver", "priority", "closed_at", "title", "category")}
+EVENT_MAPPING = {f: f for f in ("organization", "instance", "record_type", "source_id", "event_id", "event_at",
+                                  "event_type", "from_value", "to_value")}
+FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
+
+
+def _ingest(conn, org, profile_name, rows, filename, cutoff, coverage_from=None):
+    from app.modules.intake import _profile, apply_batch, stage_rows
+    ctx = SimpleNamespace(org_id=str(org_id(org)), org_key=org, principal_id=str(principal_id("steward@" + org)))
+    pid = conn.execute(text("SELECT id FROM import_profile WHERE org_id=:o AND name=:n"),
+                       {"o": ctx.org_id, "n": profile_name}).scalar_one()
+    profile = _profile(conn, ctx, pid)
+    batch_id, _ = stage_rows(conn, ctx, profile, rows, filename, cutoff, "seed:" + filename, source_kind="seed",
+                             coverage_from=coverage_from)
+    conn.execute(text("UPDATE import_batch SET state='committing' WHERE id=:id"), {"id": batch_id})
+    apply_batch(conn, batch_id)
+
+
+def seed_operational(conn):
+    """P02: synthetic source connection, versioned import profiles, supplied fixtures + generated history."""
+    from app.synthetic_data import ANCHOR, DAYS, generate
+    for org in ORGS:
+        cid = seed_id(org, "connection", "synthetic")
+        conn.execute(text("""INSERT INTO source_connection(id, org_id, namespace, kind, name)
+                             VALUES (:id, :o, 'synthetic', 'upload', 'Synthetic uploads') ON CONFLICT DO NOTHING"""),
+                     {"id": cid, "o": org_id(org)})
+        for name, rtype, mapping in (("Work items · fixture contract", "work_item", RECORD_MAPPING),
+                                     ("Record events · fixture contract", "event", EVENT_MAPPING)):
+            pid = seed_id(org, "profile", rtype)
+            conn.execute(text("""INSERT INTO import_profile(id, org_id, connection_id, name, record_type)
+                                 VALUES (:id, :o, :c, :n, :rt) ON CONFLICT DO NOTHING"""),
+                         {"id": pid, "o": org_id(org), "c": cid, "n": name, "rt": rtype})
+            conn.execute(text("""INSERT INTO import_profile_version(id, org_id, profile_id, version, mapping)
+                                 VALUES (:id, :o, :p, 1, CAST(:m AS jsonb)) ON CONFLICT DO NOTHING"""),
+                         {"id": seed_id(org, "profile-v1", rtype), "o": org_id(org), "p": pid, "m": json.dumps(mapping)})
+    if conn.execute(text("SELECT count(*) FROM import_batch")).scalar_one():
+        return  # history already loaded; replays are covered by the canonical pipeline itself
+    read = lambda name: list(csv.DictReader(open(FIXTURES / name, encoding="utf-8")))  # noqa: E731
+    fixture_cutoff = datetime(2026, 11, 27, 23, 59, tzinfo=timezone.utc)
+    _ingest(conn, "demo", "Work items · fixture contract", read("fixture_records.csv"), "fixture_records.csv", fixture_cutoff)
+    _ingest(conn, "demo", "Record events · fixture contract", read("fixture_events.csv"), "fixture_events.csv",
+            fixture_cutoff, coverage_from=datetime(2026, 11, 24, tzinfo=timezone.utc))
+    records, events = generate()
+    _ingest(conn, "demo", "Work items · fixture contract", records, "synthetic-history-q4.csv", ANCHOR)
+    _ingest(conn, "demo", "Record events · fixture contract", events, "synthetic-events-q4.csv", ANCHOR,
+            coverage_from=ANCHOR - timedelta(days=DAYS))
+    # One equal-version contradiction, held for steward review (does not override the accepted projection).
+    conflict = dict(records[-40]); conflict["status"] = "Closed" if conflict["status"] not in ("Closed", "Resolved") else "Open"
+    if conflict["status"] == "Closed":
+        conflict["closed_at"] = conflict["source_updated_at"]
+    else:
+        conflict["closed_at"] = ""
+    _ingest(conn, "demo", "Work items · fixture contract", [conflict], "resend-from-desk.csv", ANCHOR)
+    other = [{"organization": "other", "instance": "synthetic", "record_type": "incident", "source_id": "INC9001",
+              "offering": "identity", "opened_at": "2026-12-01T09:00:00Z", "source_updated_at": "2026-12-02T09:00:00Z",
+              "status": "Closed", "resolver": "other-resolver", "priority": "P3", "closed_at": "2026-12-02T09:00:00Z",
+              "title": "Other-org synthetic incident", "category": "Access"}]
+    _ingest(conn, "other", "Work items · fixture contract", other, "other-org.csv", ANCHOR)
+    # Same supplied file in the other organization: only its own row is accepted (same source ID, isolated identity).
+    _ingest(conn, "other", "Work items · fixture contract", read("fixture_records.csv"), "fixture_records.csv", fixture_cutoff)
+
+
+STEPS = [seed_identity, seed_operational]
 
 
 def seed():

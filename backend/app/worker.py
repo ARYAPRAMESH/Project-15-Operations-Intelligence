@@ -6,7 +6,10 @@ from time import sleep
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app import jobs
 from app.db import engine
+
+jobs.load_handlers()
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -28,6 +31,8 @@ def tick():
             ), {"id": job})
     if job:
         logging.info(json.dumps({"event": "probe_completed", "job_id": job}))
+    # P02+: durable business jobs (intake commits, investigations, syncs) with lease/fence.
+    jobs.drain(limit=20)
 
 
 def main():

@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from app.db import engine
 
-EXPECTED_REVISION = "0002_p01"
+EXPECTED_REVISION = "0003_p02"
 POLICY_VERSION = "rbac-v1"
 SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
 
@@ -130,6 +130,8 @@ class Ctx:
 
     def require_org(self, cap):
         """Organization-level operations need the capability from an organization-scoped grant."""
+        if not self.can(cap):
+            self.require(cap)  # not held in any scope: the ordinary denial
         if not self.can_org(cap):
             raise ApiError(403, "FORBIDDEN", "This action requires organization-level authority.", capability=cap,
                            scope="organization")
@@ -194,6 +196,19 @@ def load_ctx(conn, token, correlation_id):
                None if org_wide else scope, correlation_id,
                [{"id": str(g["id"]), "role": g["role"], "scope_type": g["scope_type"],
                  "scope_key": g["scope_key"], "version": g["version"]} for g in grants], cap_scopes)
+
+
+def principal_holds_org_capability(conn, org_id, principal_id, cap):
+    """For background work: does the principal still hold `cap` from an active organization-level grant?"""
+    if principal_id is None:
+        return False
+    roles = conn.execute(text("""
+        SELECT g.role FROM role_grant g JOIN membership m ON m.org_id = g.org_id AND m.principal_id = g.principal_id
+          AND m.status = 'active'
+        WHERE g.org_id = :o AND g.principal_id = :p AND g.scope_type = 'org' AND g.valid_from <= now()
+          AND (g.valid_to IS NULL OR g.valid_to > now())
+    """), {"o": str(org_id), "p": str(principal_id)}).scalars().all()
+    return any(cap in ROLE_CAPS.get(r, set()) for r in roles)
 
 
 def current(request: Request, authorization: str | None = Header(default=None)) -> Ctx:

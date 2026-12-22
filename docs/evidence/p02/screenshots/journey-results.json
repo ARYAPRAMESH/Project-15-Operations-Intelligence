@@ -1,0 +1,354 @@
+[
+  {
+    "name": "p02-intake",
+    "persona": "steward@demo",
+    "path": "/intake",
+    "checks": [
+      {
+        "expect": "Data intake",
+        "ok": true
+      },
+      {
+        "expect": "Stage a file",
+        "ok": true
+      },
+      {
+        "expect": "synthetic-history-q4.csv",
+        "ok": true
+      },
+      {
+        "expect": "Held conflicts",
+        "ok": true
+      },
+      {
+        "expect": "Import profiles",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/intake"
+  },
+  {
+    "name": "p02-u01-upload-preview",
+    "persona": "steward@demo",
+    "path": "/intake",
+    "checks": [
+      {
+        "expect": "p02-upload.csv",
+        "ok": true
+      },
+      {
+        "expect": "Preview",
+        "ok": true
+      },
+      {
+        "expect": "Valid rows",
+        "ok": true
+      },
+      {
+        "expect": "Row belongs to another organization",
+        "ok": true
+      },
+      {
+        "expect": "Offering is not registered",
+        "ok": true
+      },
+      {
+        "expect": "Opened time is not a valid timestamp",
+        "ok": true
+      },
+      {
+        "expect": "Commit 3 valid rows",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/intake/ca4dbba8-9a0a-40a1-9e0e-98c024007e30?ok=6%20rows%20staged%20%E2%80%94%20review%20the%20preview%20before%20committing."
+  },
+  {
+    "name": "p02-u01-commit",
+    "persona": "steward@demo",
+    "path": "/intake",
+    "checks": [
+      {
+        "expect": "Committed outcome",
+        "ok": true
+      },
+      {
+        "expect": "Balanced",
+        "ok": true
+      },
+      {
+        "expect": "committed",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/intake/ca4dbba8-9a0a-40a1-9e0e-98c024007e30?ok=Commit%20accepted%20%E2%80%94%20the%20worker%20is%20applying%20the%20batch."
+  },
+  {
+    "name": "p02-quality",
+    "persona": "steward@demo",
+    "path": "/quality",
+    "checks": [
+      {
+        "expect": "Held for steward review",
+        "ok": true
+      },
+      {
+        "expect": "balanced",
+        "ok": true
+      },
+      {
+        "expect": "Completeness",
+        "ok": true
+      },
+      {
+        "expect": "Event coverage",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/quality"
+  },
+  {
+    "name": "p02-conflict-record",
+    "persona": "steward@demo",
+    "path": "/quality",
+    "checks": [
+      {
+        "expect": "held for steward review",
+        "ok": true
+      },
+      {
+        "expect": "Current projection",
+        "ok": true
+      },
+      {
+        "expect": "Equal-version conflict",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/work-items/23ecf3c7-36ca-46c4-b5b7-08f34d8f5336"
+  },
+  {
+    "name": "p02-incidents-all",
+    "persona": "manager@demo",
+    "path": "/incidents",
+    "checks": [
+      {
+        "expect": "Incident explorer",
+        "ok": true
+      },
+      {
+        "expect": "Next page",
+        "ok": true
+      },
+      {
+        "expect": "Open share",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/incidents"
+  },
+  {
+    "name": "p02-incidents",
+    "persona": "manager@demo",
+    "path": "/incidents?q=UI-10",
+    "checks": [
+      {
+        "expect": "Incident explorer",
+        "ok": true
+      },
+      {
+        "expect": "Matching incidents",
+        "ok": true
+      },
+      {
+        "expect": "UI-1001",
+        "ok": true
+      },
+      {
+        "expect": "Badge reader rejects new starters",
+        "ok": true
+      },
+      {
+        "forbid": "UI-1002",
+        "ok": true
+      },
+      {
+        "forbid": "UI-1004",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/incidents?q=UI-10"
+  },
+  {
+    "name": "p02-cases-filter",
+    "persona": "manager@demo",
+    "path": "/cases?offering=erp&state=closed",
+    "checks": [
+      {
+        "expect": "Case explorer",
+        "ok": true
+      },
+      {
+        "expect": "Finance ERP",
+        "ok": true
+      },
+      {
+        "expect": "UI-2001",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/cases?offering=erp&state=closed"
+  },
+  {
+    "name": "p02-lead-scoped",
+    "persona": "lead.identity@demo",
+    "path": "/incidents",
+    "checks": [
+      {
+        "expect": "Identity Access",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platform",
+        "ok": true
+      },
+      {
+        "forbid": "Data intake",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/incidents"
+  },
+  {
+    "name": "p02-lead-no-intake",
+    "persona": "lead.identity@demo",
+    "path": "/intake",
+    "checks": [
+      {
+        "expect": "Your role does not permit this action",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/intake"
+  },
+  {
+    "name": "p02-other-org",
+    "persona": "steward@other",
+    "path": "/incidents",
+    "checks": [
+      {
+        "expect": "I101",
+        "ok": true
+      },
+      {
+        "expect": "INC9001",
+        "ok": true
+      },
+      {
+        "forbid": "UI-1001",
+        "ok": true
+      },
+      {
+        "forbid": "INC3001",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platform",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/incidents"
+  }
+]
