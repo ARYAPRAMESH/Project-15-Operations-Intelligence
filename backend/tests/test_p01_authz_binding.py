@@ -4,7 +4,8 @@ Every capability must stay bound to the scope of the grant that confers it:
 - a capability granted in one offering never authorizes the same action in another offering;
 - combining organization-level read authority with an offering-level grant never widens write authority;
 - organization-level operations need the capability from an organization-level grant;
-- revoking one grant removes exactly its capability and scope, leaving independent grants intact.
+- revoking one grant removes exactly its capability and scope, leaving independent grants intact;
+- P01-FIND-002: team directory aggregates are limited to the caller's read scope.
 """
 import unittest
 import uuid
@@ -124,6 +125,31 @@ class P01AuthorizationBinding(unittest.TestCase):
         self.assertIn("service-desk", teams)  # owner of A
         self.assertLessEqual(teams, {"service-desk", "identity", "shared"})  # only A's owners and resolvers
         self.assertGreater(len(get("/api/v1/teams", self.admin).json()["items"]), len(teams))
+
+    def test_team_directory_aggregates_follow_read_scope(self):
+        """P01-FIND-002: restricted counts cover only readable offerings; changing an unauthorized offering does not
+        change them, while organization-wide readers keep organization-wide counts."""
+        who, _ = self.member(("offering_lead", self.a))
+
+        def counts(headers):
+            return {t["key"]: (t["owned_offerings"], t["resolver_links"])
+                    for t in get("/api/v1/teams", headers).json()["items"]}
+
+        before, admin_before = counts(who), counts(self.admin)
+        # Restricted view: service-desk owns exactly A among readable offerings, although it owns many in the org.
+        self.assertEqual(before["service-desk"][0], 1)
+        self.assertGreater(admin_before["service-desk"][0], 1)
+        # Change an offering outside the caller's scope: a new resolver link and a new owned offering.
+        tag = uuid.uuid4().hex[:6]
+        link = post("/api/v1/offerings/identity/resolver-relations", self.admin, {"resolver_team": "local"})  # effective now
+        self.assertEqual(link.status_code, 201, link.text)
+        self.assertEqual(post("/api/v1/offerings", self.admin, {"key": f"agg-{tag}", "name": "Aggregate Probe",
+                                                                "owner_team": "service-desk", "criticality": "low",
+                                                                "effective_at": "2026-01-01T00:00:00Z"}).status_code, 201)
+        self.assertEqual(counts(who), before)
+        after_admin = counts(self.admin)
+        self.assertEqual(after_admin["service-desk"][0], admin_before["service-desk"][0] + 1)
+        self.assertEqual(after_admin["local"][1], admin_before["local"][1] + 1)
 
     def test_revocation_removes_only_that_grant(self):
         who, subject = self.member(("auditor", None), ("org_admin", self.a), ("org_admin", self.b))

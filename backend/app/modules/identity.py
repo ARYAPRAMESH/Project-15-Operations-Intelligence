@@ -249,15 +249,19 @@ def update_grant(grant_id: str, body: dict = Body(...), ctx=CurrentCtx):
 # ---------------------------------------------------------------- teams
 @router.get("/teams")
 def teams(ctx=CurrentCtx):
+    """Team directory. Without organization-level read, both the listed teams and the owned_offerings /
+    resolver_links aggregates are limited to offerings in the caller's registry.read scope (P01-FIND-002)."""
     ctx.require("registry.read")
     with engine.connect() as conn:
         rows = conn.execute(text("""
             SELECT t.id, t.key, t.name, t.kind,
               (SELECT count(*) FROM team_member tm WHERE tm.org_id = t.org_id AND tm.team_id = t.id) AS members,
               (SELECT count(*) FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
-                 AND v.valid @> now()) AS owned_offerings,
+                 AND v.valid @> now()
+                 AND (CAST(:org_wide AS boolean) OR v.offering_id = ANY(CAST(:scope_ids AS uuid[])))) AS owned_offerings,
               (SELECT count(*) FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
-                 AND r.valid @> now()) AS resolver_links
+                 AND r.valid @> now()
+                 AND (CAST(:org_wide AS boolean) OR r.offering_id = ANY(CAST(:scope_ids AS uuid[])))) AS resolver_links
             FROM team t WHERE t.org_id = :o AND (CAST(:org_wide AS boolean) OR EXISTS (
                 SELECT 1 FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
                   AND v.offering_id = ANY(CAST(:scope_ids AS uuid[]))
