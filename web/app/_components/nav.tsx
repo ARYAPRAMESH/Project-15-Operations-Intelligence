@@ -8,7 +8,10 @@ export type NavItem = { href: string; label: string; icon: string; group: string
 export function NavLinks({ items }: { items: NavItem[] }) {
   const path = usePathname();
   const groups = [...new Set(items.map((i) => i.group))];
-  const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+  // Longest matching entry wins, so /portfolio/signals highlights "Signals" rather than the dashboard too.
+  const best = items.map((i) => i.href).filter((h) => (h === "/" ? path === "/" : path === h || path.startsWith(`${h}/`)))
+    .sort((a, b) => b.length - a.length)[0];
+  const active = (href: string) => href === best;
   return (
     <nav aria-label="Primary">
       {groups.map((g) => (

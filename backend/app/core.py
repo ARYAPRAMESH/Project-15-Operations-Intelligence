@@ -21,16 +21,16 @@ from sqlalchemy import text
 
 from app.db import engine
 
-EXPECTED_REVISION = "0003_p02"
+EXPECTED_REVISION = "0004_p03"
 POLICY_VERSION = "rbac-v1"
 SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
 
 ROLE_CAPS = {
     "org_admin": {"admin.manage", "registry.read", "registry.manage", "audit.read", "records.read",
-                  "portfolio.read", "system.read"},
+                  "portfolio.read", "system.read", "policy.manage"},
     "data_steward": {"registry.read", "records.read", "intake.manage", "quality.read", "integrations.manage",
                      "integrations.read", "portfolio.read", "system.read"},
-    "operations_manager": {"registry.read", "records.read", "portfolio.read", "briefs.manage",
+    "operations_manager": {"registry.read", "records.read", "portfolio.read", "briefs.manage", "policy.manage",
                            "investigations.run", "findings.read", "findings.review", "decisions.make",
                            "interventions.read", "interventions.manage", "improvement.read",
                            "improvement.manage", "outcomes.approve", "workforce.read", "workforce.named",

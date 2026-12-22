@@ -25,10 +25,10 @@ export function Sparkline({ values, color = "#2563eb", width = 120, height = 34,
 
 type Series = { name: string; values: (number | null)[]; color?: string; dashed?: boolean };
 
-export function LineChart({ labels, series, height = 220, label, yFormat = (v: number) => String(Math.round(v)) }: { labels: string[]; series: Series[]; height?: number; label: string; yFormat?: (v: number) => string }) {
+export function LineChart({ labels, series, height = 220, label, yFormat = (v: number) => String(Math.round(v)), yMax }: { labels: string[]; series: Series[]; height?: number; label: string; yFormat?: (v: number) => string; yMax?: number }) {
   const W = 640, H = height, L = 40, R = 12, T = 12, B = 28;
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-  const max = Math.max(1, ...all) * 1.1;
+  const max = yMax ?? Math.max(1, ...all) * 1.1;
   const x = (i: number) => L + (labels.length <= 1 ? 0 : (i * (W - L - R)) / (labels.length - 1));
   const y = (v: number) => T + (H - T - B) * (1 - v / max);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);

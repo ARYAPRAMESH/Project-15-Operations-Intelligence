@@ -139,6 +139,10 @@ def _ingest(conn, org, profile_name, rows, filename, cutoff, coverage_from=None)
     apply_batch(conn, batch_id)
 
 
+def _plus_minutes(stamp, minutes):
+    return (datetime.fromisoformat(stamp.replace("Z", "+00:00")) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def seed_operational(conn):
     """P02: synthetic source connection, versioned import profiles, supplied fixtures + generated history."""
     from app.synthetic_data import ANCHOR, DAYS, generate
@@ -164,6 +168,10 @@ def seed_operational(conn):
     _ingest(conn, "demo", "Record events · fixture contract", read("fixture_events.csv"), "fixture_events.csv",
             fixture_cutoff, coverage_from=datetime(2026, 11, 24, tzinfo=timezone.utc))
     records, events = generate()
+    # Realistic delivery: an "opened" extract (each item as first reported) followed by the current-state extract,
+    # so as-of-cutoff reconstruction for earlier weeks sees items that were still open at the time.
+    first_seen = [{**r, "status": "New", "closed_at": "", "source_updated_at": _plus_minutes(r["opened_at"], 5)} for r in records]
+    _ingest(conn, "demo", "Work items · fixture contract", first_seen, "synthetic-opened-q4.csv", ANCHOR)
     _ingest(conn, "demo", "Work items · fixture contract", records, "synthetic-history-q4.csv", ANCHOR)
     _ingest(conn, "demo", "Record events · fixture contract", events, "synthetic-events-q4.csv", ANCHOR,
             coverage_from=ANCHOR - timedelta(days=DAYS))
@@ -183,7 +191,28 @@ def seed_operational(conn):
     _ingest(conn, "other", "Work items · fixture contract", read("fixture_records.csv"), "fixture_records.csv", fixture_cutoff)
 
 
-STEPS = [seed_identity, seed_operational]
+SYNTHETIC_POLICY = {
+    "label": "Synthetic SLA policy · demonstration only (not an approved production policy)",
+    "targets": {"incident": {"P1": 8, "P2": 24, "P3": 72, "P4": 120}, "case": {"P1": 24, "P2": 48, "P3": 120, "P4": 240}},
+    "pause_statuses": ["on_hold"],
+    "rules": {"min_denominator": 10, "demand_ratio": 1.3, "sla_drop_pts": 0.10, "aged_backlog_days": 7,
+              "aged_backlog_share": 0.25, "reassignment_rate": 0.25, "freshness_hours": 48},
+}
+
+
+def seed_policy(conn):
+    """P03: version 1 of the SYNTHETIC measurement policy for each organization."""
+    for org in ORGS:
+        conn.execute(text("""INSERT INTO measurement_policy(id, org_id, version, label, provenance, targets, pause_statuses, rules,
+                                                            status, note)
+                             VALUES (:id, :o, 1, :l, 'synthetic', CAST(:t AS jsonb), :ps, CAST(:r AS jsonb), 'current',
+                                     'Seeded synthetic configuration for local demonstration.') ON CONFLICT DO NOTHING"""),
+                     {"id": seed_id(org, "policy", "1"), "o": org_id(org), "l": SYNTHETIC_POLICY["label"],
+                      "t": json.dumps(SYNTHETIC_POLICY["targets"]), "ps": SYNTHETIC_POLICY["pause_statuses"],
+                      "r": json.dumps(SYNTHETIC_POLICY["rules"])})
+
+
+STEPS = [seed_identity, seed_operational, seed_policy]
 
 
 def seed():

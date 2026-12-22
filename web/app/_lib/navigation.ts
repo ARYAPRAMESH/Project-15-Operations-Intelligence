@@ -7,6 +7,10 @@ type Entry = NavItem & { phase: string; anyOf: string[]; org?: boolean };  // or
 
 const ENTRIES: Entry[] = [
   { phase: "P01", href: "/", label: "Home", icon: "home", group: "Workspace", anyOf: [] },
+  { phase: "P03", href: "/portfolio", label: "Executive dashboard", icon: "chart", group: "Portfolio intelligence", anyOf: ["portfolio.read"] },
+  { phase: "P03", href: "/portfolio/signals", label: "Signals", icon: "flag", group: "Portfolio intelligence", anyOf: ["portfolio.read"] },
+  { phase: "P03", href: "/briefs", label: "Review briefs", icon: "file", group: "Portfolio intelligence", anyOf: ["portfolio.read"] },
+  { phase: "P03", href: "/portfolio/policy", label: "Measurement policy", icon: "target", group: "Portfolio intelligence", anyOf: ["portfolio.read"] },
   { phase: "P01", href: "/services", label: "Service portfolio", icon: "layers", group: "Service management", anyOf: ["registry.read"] },
   { phase: "P02", href: "/incidents", label: "Incidents", icon: "alert", group: "Operational data", anyOf: ["records.read"] },
   { phase: "P02", href: "/cases", label: "Cases", icon: "ticket", group: "Operational data", anyOf: ["records.read"] },

@@ -1,0 +1,50 @@
+test_brief_covers_only_the_briefs_manage_scope (tests.test_p03_authz_scope.P03AuthorizationScope.test_brief_covers_only_the_briefs_manage_scope)
+Org-wide leadership (portfolio.read, no briefs.manage) + operations manager on identity. ... {"event": "http_request", "correlation_id": "10bc9021-5b4e-4874-8590-04568aadaf89", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 9}
+FAIL
+test_historical_cutoff_uses_offering_at_that_cutoff (tests.test_p03_authz_scope.P03AuthorizationScope.test_historical_cutoff_uses_offering_at_that_cutoff) ... {"event": "http_request", "correlation_id": "f8c8e341-4ee7-4502-8315-bceeb2b8ed65", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 33}
+FAIL
+test_policy_change_requires_organization_level_policy_manage (tests.test_p03_authz_scope.P03AuthorizationScope.test_policy_change_requires_organization_level_policy_manage) ... {"event": "http_request", "correlation_id": "b433cd8a-bddd-4be8-8552-73c6a85a00e4", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 6}
+FAIL
+
+======================================================================
+FAIL: test_brief_covers_only_the_briefs_manage_scope (tests.test_p03_authz_scope.P03AuthorizationScope.test_brief_covers_only_the_briefs_manage_scope)
+Org-wide leadership (portfolio.read, no briefs.manage) + operations manager on identity.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p03_authz_scope.py", line 73, in test_brief_covers_only_the_briefs_manage_scope
+    self.assertEqual({o["offering"]["key"] for o in b["content"]["offerings"]}, {"identity"})
+AssertionError: Items in the first set but not the second:
+'collaboration'
+'network'
+'endpoint'
+'erp'
+'developer'
+
+======================================================================
+FAIL: test_historical_cutoff_uses_offering_at_that_cutoff (tests.test_p03_authz_scope.P03AuthorizationScope.test_historical_cutoff_uses_offering_at_that_cutoff)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p03_authz_scope.py", line 90, in test_historical_cutoff_uses_offering_at_that_cutoff
+    self.assertEqual((early_first["current"]["backlog"], early_second["current"]["backlog"]), (1, 0))
+AssertionError: Tuples differ: (0, 1) != (1, 0)
+
+First differing element 0:
+0
+1
+
+- (0, 1)
++ (1, 0)
+
+======================================================================
+FAIL: test_policy_change_requires_organization_level_policy_manage (tests.test_p03_authz_scope.P03AuthorizationScope.test_policy_change_requires_organization_level_policy_manage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p03_authz_scope.py", line 57, in test_policy_change_requires_organization_level_policy_manage
+    self.assertFalse(listing["can_manage"])
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.608s
+
+FAILED (failures=3)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000017CA943D010> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
