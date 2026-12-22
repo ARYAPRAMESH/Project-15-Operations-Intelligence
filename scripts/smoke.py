@@ -28,7 +28,7 @@ def main():
     assert len(data["offerings"]) == 2
     assert data["worker"]["state"] == "active"
     assert data["jobs"] == {"succeeded": 1}
-    page, _ = read(args.web + "/")
+    page, _ = read(args.web + "/foundation")
     for phrase in (b"Operations workspace", b"Developer Platforms", b"Identity Access", b"Completed probes"):
         assert phrase in page, phrase
     try:

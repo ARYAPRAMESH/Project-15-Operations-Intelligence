@@ -1,0 +1,341 @@
+[
+  {
+    "name": "p01-login",
+    "path": "/login",
+    "checks": [
+      {
+        "expect": "Sign in",
+        "ok": true
+      },
+      {
+        "expect": "Dana Okafor",
+        "ok": true
+      },
+      {
+        "expect": "Contoso Sandbox Org",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/login"
+  },
+  {
+    "name": "p01-home-admin",
+    "persona": "admin@demo",
+    "path": "/",
+    "checks": [
+      {
+        "expect": "Services in scope",
+        "ok": true
+      },
+      {
+        "expect": "Your access",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/"
+  },
+  {
+    "name": "p01-services",
+    "persona": "admin@demo",
+    "path": "/services",
+    "checks": [
+      {
+        "expect": "Identity Access",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "expect": "Register an offering",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services"
+  },
+  {
+    "name": "p01-service-identity",
+    "persona": "admin@demo",
+    "path": "/services/identity",
+    "checks": [
+      {
+        "expect": "Ownership timeline",
+        "ok": true
+      },
+      {
+        "expect": "Identity Engineering",
+        "ok": true
+      },
+      {
+        "expect": "Shared Platform Services",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services/identity"
+  },
+  {
+    "name": "p01-service-identity-asof-2025",
+    "persona": "admin@demo",
+    "path": "/services/identity?as_of=2025-09-01",
+    "checks": [
+      {
+        "expect": "Global Service Desk",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services/identity?as_of=2025-09-01"
+  },
+  {
+    "name": "p01-admin",
+    "persona": "admin@demo",
+    "path": "/admin",
+    "checks": [
+      {
+        "expect": "Priya Shah",
+        "ok": true
+      },
+      {
+        "expect": "Grant a role",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/admin"
+  },
+  {
+    "name": "p01-admin-teams",
+    "persona": "admin@demo",
+    "path": "/admin?tab=teams",
+    "checks": [
+      {
+        "expect": "Team directory",
+        "ok": true
+      },
+      {
+        "expect": "Shared Platform Services",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/admin?tab=teams"
+  },
+  {
+    "name": "p01-audit",
+    "persona": "auditor@demo",
+    "path": "/audit",
+    "checks": [
+      {
+        "expect": "Audit trail",
+        "ok": true
+      },
+      {
+        "forbid": "Administration",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/audit"
+  },
+  {
+    "name": "p01-lead-scoped",
+    "persona": "lead.identity@demo",
+    "path": "/services",
+    "checks": [
+      {
+        "expect": "Identity Access",
+        "ok": true
+      },
+      {
+        "expect": "1 offerings",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Register an offering",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services"
+  },
+  {
+    "name": "p01-other-org",
+    "persona": "admin@other",
+    "path": "/services",
+    "checks": [
+      {
+        "expect": "Sandbox Resolver Group",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Northwind",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services"
+  },
+  {
+    "name": "p01-u01-transfer",
+    "persona": "admin@demo",
+    "path": "/services/developer",
+    "checks": [
+      {
+        "expect": "Ownership transfer recorded",
+        "ok": true
+      },
+      {
+        "expect": "Scheduled",
+        "ok": true
+      },
+      {
+        "expect": "Shared Platform Services",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/services/developer?ok=Ownership%20transfer%20recorded%20as%20a%20new%20effective-dated%20version."
+  },
+  {
+    "name": "p01-u01-grant",
+    "persona": "admin@demo",
+    "path": "/admin",
+    "checks": [
+      {
+        "expect": "Grant revoked",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/admin?ok=Grant%20revoked.%20The%20next%20server%20request%20from%20that%20member%20is%20denied."
+  },
+  {
+    "name": "p01-u01-audit-after",
+    "persona": "auditor@demo",
+    "path": "/audit",
+    "checks": [
+      {
+        "expect": "grant.revoke",
+        "ok": true
+      },
+      {
+        "expect": "offering.ownership.transfer",
+        "ok": true
+      },
+      {
+        "expect": "membership.create",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/audit"
+  }
+]

@@ -8,16 +8,31 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core import EXPECTED_REVISION, ApiError, error_response
 from app.db import engine
+from app.modules import ROUTERS
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("operations")
-app = FastAPI(title="Operations Intelligence P00", version="0.2.0")
+app = FastAPI(title="Operations Intelligence", version="1.0.0")
+app.add_exception_handler(ApiError, error_response)
+for _router in ROUTERS:
+    app.include_router(_router)
+
+
+@app.exception_handler(SQLAlchemyError)
+def database_error(request, exc):
+    log.error(json.dumps({"event": "database_error", "correlation_id": getattr(request.state, "correlation_id", None),
+                          "type": type(exc).__name__}))
+    return JSONResponse({"error": {"code": "DATABASE_UNAVAILABLE", "message": "The database is unavailable.",
+                                   "correlation_id": getattr(request.state, "correlation_id", None)}},
+                        status_code=503)
 
 
 @app.middleware("http")
 async def correlation(request, call_next):
     identifier = str(uuid4())
+    request.state.correlation_id = identifier
     started = perf_counter()
     response = await call_next(request)
     response.headers["X-Correlation-ID"] = identifier
@@ -40,7 +55,7 @@ def ready():
     try:
         with engine.connect() as connection:
             revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-        if revision == "0001_p00":
+        if revision == EXPECTED_REVISION:
             return {"status": "ready", "schema_revision": revision}
     except SQLAlchemyError:
         pass

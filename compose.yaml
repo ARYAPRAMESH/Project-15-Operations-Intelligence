@@ -8,6 +8,7 @@ x-backend: &backend
     PGUSER: ${POSTGRES_USER:-ops}
     PGPASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
     OPS_MODE: ${OPS_MODE:-local-synthetic}
+    IDENTITY_ADAPTER: synthetic
 services:
   db:
     image: postgres:17.12-bookworm
@@ -23,7 +24,7 @@ services:
       retries: 20
   migrate:
     <<: *backend
-    command: [sh, -ec, 'alembic upgrade head && python -m app.seed']
+    command: [sh, -ec, 'alembic upgrade head && python -m app.seed && python -m app.seed_demo']
     depends_on:
       db: {condition: service_healthy}
   api:
@@ -47,6 +48,7 @@ services:
     build: ./web
     environment:
       OPS_API_ORIGIN: http://api:8000
+      OPS_MODE: ${OPS_MODE:-local-synthetic}
     ports: ['127.0.0.1:3000:3000']
     depends_on:
       api: {condition: service_healthy}
