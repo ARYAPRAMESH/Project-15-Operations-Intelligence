@@ -84,7 +84,7 @@ def generate(seed=1515):
                     is_closed = closed < ANCHOR - timedelta(hours=2)
                     resolver = resolvers[0]
                     eid = 0
-                    if rng.random() < reassign:
+                    if rng.random() < reassign and len(resolvers) > 1:  # a handoff needs a second team
                         hops = 1 + (1 if rng.random() < 0.35 else 0)
                         current = resolvers[0]
                         for h in range(hops):

@@ -33,6 +33,7 @@ export default async function Home() {
           <div className="grid g2">
             {can(s, "registry.read") && <Shortcut href="/services" icon="layers" title="Service portfolio" text="Offerings, effective ownership, resolver teams and history as of any date." />}
             {can(s, "portfolio.read") && <Shortcut href="/portfolio" icon="chart" title="Executive dashboard" text="Demand, SLA compliance, backlog age and rule-based signals with evidence." />}
+            {(can(s, "investigations.run") || can(s, "findings.read")) && <Shortcut href="/investigations" icon="search" title="Investigations" text="AI-assisted, evidence-cited findings that wait for human review." />}
             {can(s, "records.read") && <Shortcut href="/incidents" icon="alert" title="Incidents and cases" text="Explore accepted synthetic work items with full observation history." />}
             {canOrg(s, "intake.manage") && <Shortcut href="/intake" icon="upload" title="Data intake" text="Stage, preview and commit CSV/XLSX extracts through versioned profiles." />}
             {canOrg(s, "admin.manage") && <Shortcut href="/admin" icon="users" title="Administration" text="Members, role grants and teams. Grant changes take effect on the next request." />}

@@ -1,0 +1,2 @@
+synthetic demo data seeded
+stack up: db=p15_dev ready={"status":"ready","schema_revision":"0005_p04"}
