@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { api, flash, load } from "../../../_lib/api";
 import { FINDING_TONE } from "../../../_components/labels";
-import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate } from "../../../_components/ui";
+import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate, fmtPct } from "../../../_components/ui";
 
 export const metadata = { title: "Finding review" };
 
@@ -16,6 +16,13 @@ async function reviewFinding(formData: FormData) {
     corrections: { recommendation: formData.get("recommendation") || undefined, hypothesis_status },
   } });
   redirect(flash(`/findings/${id}`, result, "Review recorded as a new revision."));
+}
+
+/* A deterministic ratio from the run's pinned baseline: unavailable (insufficient sample) is shown as n/a, never as 0. */
+function Measured({ r }: { r: any }) {
+  if (!r) return <span className="muted">—</span>;
+  return r.value == null ? <span>n/a <span className="small muted">({r.numerator ?? 0} of {r.denominator ?? 0}, {String(r.reason ?? "insufficient sample").replace(/_/g, " ")})</span></span>
+    : <span><b>{fmtPct(r.value)}</b> <span className="small muted">{r.numerator} of {r.denominator}</span></span>;
 }
 
 const CONF: Record<string, string> = { high: "ok", medium: "info", low: "neutral" };
@@ -41,7 +48,17 @@ export default async function Finding({ params, searchParams }: { params: Promis
       <Flash searchParams={Promise.resolve(sp)} />
       <div className="grid g-main">
         <div className="stack">
-          <Card title="Summary"><p style={{ marginTop: 0 }}>{cur.summary}</p><p className="small muted" style={{ marginBottom: 0 }}><b>Uncertainty:</b> {cur.uncertainty}</p></Card>
+          {run.baseline && (
+            <Card title="Verified metrics" sub={`Deterministic, computed without AI under policy v${run.policy_version} at the cut-off: authoritative`}>
+              <dl className="kv">
+                <dt>SLA compliance</dt><dd><Measured r={run.baseline.sla_compliance} /></dd>
+                <dt>Reassignment rate</dt><dd><Measured r={run.baseline.reassignment_rate} /></dd>
+                <dt>Breach rate, reassigned</dt><dd>{run.baseline.reassigned.breach_rate == null ? "n/a" : fmtPct(run.baseline.reassigned.breach_rate)} <span className="small muted">{run.baseline.reassigned.breached} of {run.baseline.reassigned.measured}</span></dd>
+                <dt>Breach rate, not reassigned</dt><dd>{run.baseline.not_reassigned.breach_rate == null ? "n/a" : fmtPct(run.baseline.not_reassigned.breach_rate)} <span className="small muted">{run.baseline.not_reassigned.breached} of {run.baseline.not_reassigned.measured}</span></dd>
+              </dl>
+            </Card>
+          )}
+          <Card title="AI summary" sub="Interpretation drafted by the agent; check it against the verified metrics and cited records"><p style={{ marginTop: 0 }}>{cur.summary}</p><p className="small muted" style={{ marginBottom: 0 }}><b>Uncertainty:</b> {cur.uncertainty}</p></Card>
           <Card title="Competing hypotheses" sub="Each must cite supporting records the run actually retrieved; opposing evidence is shown alongside">
             <div className="stack">{cur.hypotheses.map((h: any, i: number) => (
               <section key={i} className="card" style={{ boxShadow: "none", margin: 0 }} aria-label={`Hypothesis ${i + 1}`}>

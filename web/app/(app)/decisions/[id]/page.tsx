@@ -41,7 +41,12 @@ export default async function Decide({ params, searchParams }: { params: Promise
       {f.decision_state === "delegated" && <div className="alert alert-info section"><Icon name="users" /><div>Delegated to <b>{f.delegated_to_name}</b>. Only they can decide now.</div></div>}
       <div className="grid g-main">
         <div className="stack">
-          <Card title="What the reviewed finding says">
+          <ol className="provenance" aria-label="From finding to decision">
+            <li><span className="small muted">1 · Investigation agent</span><b>AI-drafted finding</b><span className="small">Interpretation grounded in cited records</span></li>
+            <li><span className="small muted">2 · Finding reviewer</span><b>Accepted at revision {f.current_revision}</b><span className="small">Human review of the evidence</span></li>
+            <li className="current"><span className="small muted">3 · Management</span><b>Management decision</b><span className="small">Accountable human choice; approval creates internal work only</span></li>
+          </ol>
+          <Card title="What the reviewed finding says" sub="AI-drafted and accepted by a reviewer. It informs this decision; it does not make it">
             <p style={{ marginTop: 0 }}>{c.summary}</p>
             <ul className="list">{c.hypotheses.map((h: any, i: number) => <li key={i}><span className="small"><b>H{i + 1}</b> {h.statement}</span>
               <Badge tone={h.status === "supported" ? "ok" : h.status === "not_supported" ? "neutral" : "info"}>{h.status.replace("_", " ")}</Badge></li>)}</ul>
