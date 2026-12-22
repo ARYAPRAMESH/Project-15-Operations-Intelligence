@@ -5,11 +5,11 @@
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Phase | P02 · Operational data management |
 | Phase post | [Discussion #3](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/3) |
-| Status | Implemented, **reconciled against the accepted P01 baseline**, authorization foundation carried forward, re-validated. **Submitted for formal acceptance.** |
+| Status | **Focused corrective update** for P02-FIND-001, P02-FIND-002 and the history-visibility verification (review decision: PROCEED WITH CONDITIONS, [review](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/3)). Corrected, re-validated and **submitted for formal P02 closure.** |
 | Branch / base | `p02-operational-data` → base `main` (accepted P01) |
 | Accepted predecessor | P01 · PASS WITH ACCEPTED LIMITATIONS ([acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2#discussioncomment-20616156)) · accepted main commit `0d4aaa89a5bfa871e1ec57fe1be855a05a1b6fad` (closure merge `f743511`) · Repomix `docs/evidence/p01/accepted-baseline/repomix-p01-accepted-0d4aaa8.xml` SHA-256 `54d3b07d74a36463de7728fead0cccd3714d468f55c89b6c2cb0740d08ccc08a` |
-| **Tested commit** | `e65b4be267ad29ac47397919d99d842d928e77bb` (see `docs/evidence/p02/TESTED_COMMIT`). It is the reconciliation merge of the accepted baseline `f743511` into the prepared P02 commit `0190050`, and it supersedes the pre-acceptance tested commit `b7f17a0`. |
-| Repomix | `docs/evidence/p02/repomix-p02-e65b4be.xml` · SHA-256 `141d11f24817e703611e5cce33c6a9b76a91a8a760fe1968157d2b0748c0642b` (121 files, security check clean). The pre-acceptance Repomix (`767a669f…0499`) stays in history. |
+| **Tested commit** | `388adafd04bcca9fedde0e8cfaa89e05c78345ba` (see `docs/evidence/p02/TESTED_COMMIT`). It supersedes the reviewed reconciliation merge `e65b4be` (accepted baseline `f743511` merged into the prepared P02 commit `0190050`) and the pre-acceptance `b7f17a0`. |
+| Repomix | `docs/evidence/p02/repomix-p02-388adaf.xml` · SHA-256 `9f3c3a34115ab2e380fc525db0df9adc0fd93d4ec724fe7c83c0220bc86ce3e3` (123 files, security check clean). Earlier Repomixes stay in history: `e65b4be` (`141d11f2…642b`) at `6764b12`, `b7f17a0` (`767a669f…0499`). |
 | Migration head | `0003_p02` |
 
 
@@ -21,7 +21,7 @@ These are the required contents of a phase completion submission (Product Lead c
 |---|---|---|
 | 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p02-operational-data` · `e65b4be267ad29ac47397919d99d842d928e77bb` (`docs/evidence/p02/TESTED_COMMIT`) |
+| 3 | Branch and exact tested commit | `p02-operational-data` · `388adafd04bcca9fedde0e8cfaa89e05c78345ba` (`docs/evidence/p02/TESTED_COMMIT`) |
 | 4 | Implementation summary | [Implementation summary](#implementation-summary) |
 | 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
 | 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
@@ -31,6 +31,18 @@ These are the required contents of a phase completion submission (Product Lead c
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
 | — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P02_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
+
+## Focused corrective update (P02 engineering review)
+
+The review accepted the reconciliation and the authorization carry-forward and asked for two bounded corrections plus a history-visibility check. Each issue was **confirmed by execution first**: `tests/test_p02_corrections.py` (6 tests) was run against `e65b4be`, and 5 of them failed or errored (`docs/evidence/p02/corrections/before-e65b4be.txt`). All 6 pass on `388adaf`.
+
+| Finding | Before (`e65b4be`) | Correction (`388adaf`) | Targeted validation |
+|---|---|---|---|
+| **P02-FIND-001** Bounded spreadsheet parsing (`backend/app/modules/intake.py`) | The whole worksheet was read into memory before the row limit applied: 401 of 401 rows were consumed with the limit set to 50. A truncated sheet raised an unhandled `ParseError` (server error). | **Archive pre-check before openpyxl opens the file:** declared expanded size at most 50 MB, per-member ratio at most 200, at most 500 members, workbook part required. **Rows counted while reading:** refused at the first row beyond `MAX_ROWS` (blank rows bounded, columns capped at 64); CSV rows likewise. Corrupt workbooks and CSV give controlled 422s. All checks run before any database write. | `test_find001_row_limit_enforced_while_parsing` (at most 52 rows consumed, 413), `test_find001_expansion_bounded_before_parsing` (413, workbook never opened), `test_find001_malformed_spreadsheets_controlled` (non-zip, no workbook part, truncated sheet: 422). Batch, staged-row, record and observation counts are unchanged after every rejection. |
+| **P02-FIND-002** Worker denial and fencing (`intake.py`, `backend/app/jobs.py`) | The denial branch reset the batch and job state in a separate, unfenced transaction. After worker A lost its lease to worker B, **A reset the batch to `staged`**. | `jobs.execute` commits the handler's writes and the final job state in **one transaction under the current fence**. Handlers lock their lease first with `jobs.hold`. A non-retryable refusal is returned as `jobs.Rejected` and recorded by a fenced update. A stale owner's transaction rolls back completely. | `test_find002_stale_worker_cannot_reset_batch_or_retry_state`: revocation → A claims → lease expires → B reclaims. A changes nothing (batch, fence, attempts, owner, error and audit untouched); B records the denial (job `failed`, batch `staged`, 1 audit). An authorized steward then commits the batch, and late runs of A or B change nothing. `test_find002_stale_worker_cannot_commit_after_reclaim`: a stale apply rolls back with no rows written. |
+| **P02-FIND-003** History visibility across offering scopes (`GET /work-items/{id}/history`) | Access followed the current offering only. A lead of the new offering saw observations recorded while **another offering owned the record**, and the earlier owner lost access to its own period. | Approved rule: restricted viewers see their own offering scope, including the period when they were the historical owner. Each observation is visible by the offering it records, and each lifecycle event by the offering that owned the record at that time. The current projection is shown only for the current offering (`current_visible`); 404 when nothing is in scope. The UI shows a historical-only view. | `test_history_follows_offering_at_each_observation`: the developer lead sees only the developer observation and event; the identity lead sees only the identity observation and event with current fields withheld; an unrelated lead gets 404; the steward sees both. |
+
+All corrections stay within the existing architecture: no new framework, no migration and no new functionality. P02 still adds no manual conflict-resolution workflow and no live connectors.
 
 ## Previous-phase Repomix gate and reconciliation
 
@@ -103,14 +115,15 @@ As the P01 acceptance directs, capability-specific authorization is preserved in
 | P02-U01 steward mapping, preview and commit plus both explorer journeys | `ui-journey.txt`: 11/11 PASS. The browser **uploads** the fixture-format CSV, shows its 3 row errors with readable reasons, **commits**, and auto-refreshes to "Balanced". It also covers the quality view, conflict drill-down, incident search, case filters, the lead's scoped view, the lead denied intake, and the other org isolated | **PASS** |
 | Job fence (ADR-05) | `test_job_fence_blocks_stale_owner` | **PASS** |
 | P02 authorization carry-forward | `test_p02_authz_scope.py`: offering-scoped steward refused intake (403); leadership + offering lead see only `identity` records and get 404 on another offering's history; offering-scoped quality reader gets scoped aggregates and no organization-wide batches, orphans or coverage; a grant revoked after queueing stops the commit worker (audited, not retried, batch back to `staged`) while an authorized commit still succeeds | **PASS** |
+| P02 corrections | `test_p02_corrections.py`: P02-FIND-001 (3), P02-FIND-002 (2), P02-FIND-003 history (1); see the focused corrective update | **PASS** |
 | Regression | P00 (2) and accepted P01 (14, including P01-FIND-001/002) suites pass unchanged | **PASS** |
 
-Totals: backend **27/27 tests OK** (P00 2, P01 14, P02 7 + 4), web typecheck and production build OK, UI journey **11/11 PASS** at 1440 px and 390 px with no page overflow.
+Totals: backend **33/33 tests OK** (P00 2, P01 14, P02 7 + 4 + 6 corrections), web typecheck and production build OK, UI journey **11/11 PASS** at 1440 px and 390 px with no page overflow.
 
 ## Outstanding limitations
 
-* Upload parsing is synchronous inside the request, bounded by 5 MB and 20k rows. Only the commit is a durable job, which is sufficient for the synthetic scale. Larger extracts would move staging to a job in P11 if the observed baselines require it.
-* XLSX formula cells without cached values import as blank. This is recorded as **P15-GAP-0004** (non-blocking, deferred to final-stage review).
+* **P02-L5** (accepted limitation): upload parsing is synchronous inside the request; only the commit is a durable job. Parsing is now bounded while reading (P02-FIND-001: 5 MB upload, 50 MB expanded, 20,000 rows, 64 columns). Its performance suitability is reviewed during P11.
+* XLSX formula cells without cached values import as blank. This is recorded as **P15-GAP-0004**, accepted as a non-blocking formula-cell feedback enhancement.
 * **P00-L1** Docker Compose NOT_RUN; **P00-L2** screen-reader validation NOT_RUN; **P01-L3** enterprise identity provider not qualified; **P01-L4** production CSRF qualification outstanding. These are accepted limitations, carried forward OPEN in `GAP_REGISTER.csv` and not represented as passed.
 
 
@@ -118,11 +131,11 @@ Totals: backend **27/27 tests OK** (P00 2, P01 14, P02 7 + 4), web typecheck and
 
 | Item | Value |
 |---|---|
-| Phase ID and date | P02 · tested 2026-12-22 (reconciled; first tested 2026-12-16) |
+| Phase ID and date | P02 · tested 2026-12-22 (focused corrections; reconciled 2026-12-22; first tested 2026-12-16) |
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Branch | `p02-operational-data` |
 | Predecessor commit | `0d4aaa89a5bfa871e1ec57fe1be855a05a1b6fad` (accepted P01 main commit; PASS WITH ACCEPTED LIMITATIONS; closure merge `f743511`) |
-| Current tested commit | `e65b4be267ad29ac47397919d99d842d928e77bb` |
+| Current tested commit | `388adafd04bcca9fedde0e8cfaa89e05c78345ba` |
 | Business requirements covered | BR-001, BR-002 |
 | Parent validations | VA-01 |
 | Result ledger | [`docs/p02/P02_ACCEPTANCE_LEDGER.csv`](P02_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
@@ -130,7 +143,7 @@ Totals: backend **27/27 tests OK** (P00 2, P01 14, P02 7 + 4), web typecheck and
 | Open decisions | None. |
 | UI and adapter paths | UI in phase (captured). Adapter: file upload intake only; connector paths belong to P09. |
 
-**Changed paths.** 31 source and documentation paths changed between the accepted P01 baseline `f743511` and `e65b4be` (evidence excluded):
+**Changed paths.** 33 source and documentation paths changed between the accepted P01 baseline `f743511` and `388adaf` (evidence excluded). The focused corrections changed 4: `backend/app/jobs.py`, `backend/app/modules/intake.py`, `backend/tests/test_p02_corrections.py` (new) and `web/app/(app)/work-items/[id]/page.tsx`. By folder:
 
 * `backend/app`: 5 (`core.py`, `jobs.py`, `seed_demo.py`, `synthetic_data.py`, `worker.py`)
 * `backend/app/modules`: 2
@@ -138,23 +151,23 @@ Totals: backend **27/27 tests OK** (P00 2, P01 14, P02 7 + 4), web typecheck and
 * `backend/migrations/versions`: 1
 * `backend/requirements.lock.txt`: 1
 * `backend/requirements.txt`: 1
-* `backend/tests`: 2 (`test_p02_intake.py`, `test_p02_authz_scope.py`)
+* `backend/tests`: 3 (`test_p02_intake.py`, `test_p02_authz_scope.py`, `test_p02_corrections.py`)
 * `docs/gap-analysis`: 1
 * `docs/p02`: 2
 * `scripts/ui/fixtures`: 1
 * `scripts/ui/specs`: 1
-* `web/app/(app)`: 7
+* `web/app/(app)`: 8
 * `web/app/_components`: 2
 * `web/app/_lib`: 1
 * `web/next.config.mjs`: 1
 
 ## Actual validation results
 
-These were run against the tested commit `e65b4be267ad29ac47397919d99d842d928e77bb` on a fresh database with synthetic data (`docs/evidence/p02/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+These were run against the tested commit `388adafd04bcca9fedde0e8cfaa89e05c78345ba` on a fresh database with synthetic data (`docs/evidence/p02/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
 
 | Check | Result | Evidence |
 |---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 27 tests in 9.640 s | `docs/evidence/p02/backend-tests.txt` |
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 33 tests in 3.471 s | `docs/evidence/p02/backend-tests.txt` |
 | Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p02/web-typecheck.txt` |
 | Web production build | **PASS** | `docs/evidence/p02/web-build.txt` |
 | Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0003_p02"}` | `docs/evidence/p02/stack-start.txt` |
@@ -184,30 +197,31 @@ Each journey step is captured at desktop (1440 px) and narrow (390 px) width, wi
 
 | Item | Value |
 |---|---|
-| File | `docs/evidence/p02/repomix-p02-e65b4be.xml` |
-| SHA-256 | `141d11f24817e703611e5cce33c6a9b76a91a8a760fe1968157d2b0748c0642b` (`repomix-p02-e65b4be.xml.sha256`) |
-| Source | Tested commit `e65b4be267ad29ac47397919d99d842d928e77bb` |
-| Files packed | 121 |
+| File | `docs/evidence/p02/repomix-p02-388adaf.xml` |
+| SHA-256 | `9f3c3a34115ab2e380fc525db0df9adc0fd93d4ec724fe7c83c0220bc86ce3e3` (`repomix-p02-388adaf.xml.sha256`) |
+| Source | Tested commit `388adafd04bcca9fedde0e8cfaa89e05c78345ba` |
+| Files packed | 123 |
 | Security scan | clean (no suspicious files) |
 | Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
 
 ## Requested reviewer disposition
 
-* **Phase acceptance:** please review P02 at tested commit `e65b4be267ad29ac47397919d99d842d928e77bb` and record a formal accept or reject at the phase acceptance gate.
-* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
+* **Phase acceptance:** please review the focused corrections and record formal P02 closure at tested commit `388adafd04bcca9fedde0e8cfaa89e05c78345ba`.
+* **Outstanding limitations:** recorded as directed (P02-L5 added); no further review cycle requested.
 * **Merge:** the P02 PR targets `main` (accepted P01). It stays unmerged until P02 is formally accepted.
 
 ## PHASE ACCEPTANCE
 
-* **Acceptance blockers:** none known. All required checks above pass.
+* **Acceptance blockers:** none known. P02-FIND-001, P02-FIND-002 and P02-FIND-003 are corrected with passing targeted validation; all required checks above pass.
 * **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
 
 ## GAP-ANALYSIS RECORDS
 
 * P15-GAP-0001..0003 retained for final-stage review; P01-FIND-001/002 CLOSED; P00-L1, P00-L2, P01-L3, P01-L4 OPEN (accepted limitations).
-* No new current-phase defect is open: the authorization carry-forward findings above were corrected and validated in this submission.
-* **P15-GAP-0004** · NONBLOCKING_UX_PRODUCT_GAP · DEFERRED_TO_FINAL_STAGE_REVIEW · OPEN: The steward is told when an optional field was blank because the source cell held an uncached formula.
+* **P02-FIND-001** (bounded parsing), **P02-FIND-002** (worker fencing), **P02-FIND-003** (history visibility): CURRENT_PHASE_ACCEPTANCE_DEFECT, corrected and CLOSED with validation evidence at `388adaf`, pending formal P02 closure.
+* **P02-L5** synchronous upload parsing: ACCEPTED_LIMITATION, OPEN, reviewed during P11.
+* **P15-GAP-0004** · NONBLOCKING_UX_PRODUCT_GAP · accepted non-blocking enhancement · DEFERRED_TO_FINAL_STAGE_REVIEW · OPEN: The steward is told when an optional field was blank because the source cell held an uncached formula.
 
 ## CONTINUITY
 
-next is P03 · Portfolio intelligence (prepared branch `p03-portfolio-intelligence`). It will be reconciled against the formally accepted P02, with capability-scoped authorization preserved in its aggregates, workers and exports. P10 remains unauthorized; external write-back stays disabled.
+After formal P02 closure: merge, establish the accepted baseline and Repomix, then reconcile P03. Next is P03 · Portfolio intelligence centre (prepared branch `p03-portfolio-intelligence`). It will be reconciled against the formally accepted P02, with capability-scoped authorization preserved in its aggregates, workers and exports. P10 remains unauthorized; external write-back stays disabled.
