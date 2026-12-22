@@ -63,6 +63,7 @@ backend/
     __init__.py
     helpers.py
     test_foundation.py
+    test_p01_authz_binding.py
     test_p01_identity.py
   .dockerignore
   alembic.ini
@@ -91,7 +92,7 @@ docs/
       screenshots/
         journey-results.json
       backend-tests.txt
-      repomix-p01-ed1a335.xml.sha256
+      repomix-p01-becf5d4.xml.sha256
       repomix-run.txt
       stack-start.txt
       summary.txt
@@ -178,244 +179,6 @@ ROUTERS = [identity.router]
 
 <file path="backend/app/__init__.py">
 
-</file>
-
-<file path="backend/app/core.py">
-"""Shared identity, authorization, audit, error and pagination contracts.
-
-The API owns all authority (ADR-02/03): organization and actor are resolved from
-a server-issued session, never from caller input. Capabilities are derived from
-active role grants; offering-scoped grants narrow visibility. Denied foreign
-objects return 404 (existence is not disclosed); known resources with a
-disallowed action return 403.
-"""
-import base64
-import hashlib
-import json
-import os
-import secrets
-import uuid
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-
-from fastapi import Depends, Header, Request
-from fastapi.responses import JSONResponse
-from sqlalchemy import text
-
-from app.db import engine
-
-EXPECTED_REVISION = "0002_p01"
-POLICY_VERSION = "rbac-v1"
-SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
-
-ROLE_CAPS = {
-    "org_admin": {"admin.manage", "registry.read", "registry.manage", "audit.read", "records.read",
-                  "portfolio.read", "system.read"},
-    "data_steward": {"registry.read", "records.read", "intake.manage", "quality.read", "integrations.manage",
-                     "integrations.read", "portfolio.read", "system.read"},
-    "operations_manager": {"registry.read", "records.read", "portfolio.read", "briefs.manage",
-                           "investigations.run", "findings.read", "findings.review", "decisions.make",
-                           "interventions.read", "interventions.manage", "improvement.read",
-                           "improvement.manage", "outcomes.approve", "workforce.read", "workforce.named",
-                           "workforce.request", "scenarios.manage", "scenarios.read", "reviews.read",
-                           "reviews.manage", "quality.read", "ai.status", "integrations.read"},
-    "offering_lead": {"registry.read", "records.read", "portfolio.read", "findings.read", "interventions.read",
-                      "interventions.update", "improvement.read", "workforce.read", "workforce.named",
-                      "workforce.request"},
-    "leadership": {"portfolio.read", "reviews.read", "reviews.approve", "reviews.export", "workforce.aggregate",
-                   "scenarios.read", "improvement.read"},
-    "auditor": {"audit.read", "registry.read", "records.read", "portfolio.read", "findings.read",
-                "interventions.read", "improvement.read", "reviews.read", "quality.read", "integrations.read",
-                "ai.status", "system.read"},
-}
-ROLE_LABELS = {"org_admin": "Organization administrator", "data_steward": "Data steward",
-               "operations_manager": "Operations manager", "offering_lead": "Offering lead",
-               "leadership": "Leadership reviewer", "auditor": "Auditor"}
-
-
-def seed_id(*parts):
-    return str(uuid.uuid5(SEED_NS, ":".join(parts)))
-
-
-def utcnow():
-    return datetime.now(timezone.utc)
-
-
-def parse_time(value, field_name="time"):
-    if value is None or value == "":
-        return None
-    if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-    try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        raise ApiError(422, "INVALID_TIME", f"{field_name} must be an ISO-8601 timestamp", field=field_name)
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-
-
-def iso(value):
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if value else None
-
-
-class ApiError(Exception):
-    def __init__(self, status, code, message, **extra):
-        super().__init__(message)
-        self.status, self.code, self.message, self.extra = status, code, message, extra
-
-
-def error_response(request: Request, exc: ApiError):
-    body = {"code": exc.code, "message": exc.message,
-            "correlation_id": getattr(request.state, "correlation_id", None)}
-    body.update(exc.extra)
-    return JSONResponse({"error": body}, status_code=exc.status)
-
-
-def not_found(kind="resource"):
-    return ApiError(404, "NOT_FOUND", f"The requested {kind} was not found in your scope.")
-
-
-@dataclass
-class Ctx:
-    principal_id: str
-    org_id: str
-    org_key: str
-    org_name: str
-    display_name: str
-    subject: str
-    roles: list
-    caps: set
-    offering_scope: set | None  # None = every offering in the organization
-    correlation_id: str
-    grants: list = field(default_factory=list)
-
-    def can(self, cap):
-        return cap in self.caps
-
-    def require(self, cap):
-        if cap not in self.caps:
-            raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability=cap)
-
-    def sees(self, offering_id):
-        return self.offering_scope is None or str(offering_id) in self.offering_scope
-
-    def scope_sql(self, column="offering_id"):
-        """SQL fragment + params restricting rows to visible offerings."""
-        if self.offering_scope is None:
-            return "TRUE", {}
-        return f"{column} = ANY(CAST(:scope_ids AS uuid[]))", {"scope_ids": list(self.offering_scope)}
-
-
-def hash_token(token):
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def create_session(conn, principal_id, org_id, hours=12):
-    token = secrets.token_urlsafe(32)
-    conn.execute(text("INSERT INTO app_session(token_hash, principal_id, org_id, expires_at) "
-                      "VALUES (:h, :p, :o, now() + make_interval(hours => :hrs))"),
-                 {"h": hash_token(token), "p": principal_id, "o": org_id, "hrs": hours})
-    return token
-
-
-def load_ctx(conn, token, correlation_id):
-    row = conn.execute(text("""
-        SELECT s.principal_id, s.org_id, o.key AS org_key, o.name AS org_name, p.display_name, p.subject
-        FROM app_session s JOIN principal p ON p.id = s.principal_id JOIN organization o ON o.id = s.org_id
-        JOIN membership m ON m.org_id = s.org_id AND m.principal_id = s.principal_id AND m.status = 'active'
-        WHERE s.token_hash = :h AND s.revoked_at IS NULL AND s.expires_at > now()
-    """), {"h": hash_token(token)}).mappings().one_or_none()
-    if row is None:
-        return None
-    grants = conn.execute(text("""
-        SELECT g.id, g.role, g.scope_type, g.scope_id, g.version, o.key AS scope_key
-        FROM role_grant g LEFT JOIN offering o ON o.org_id = g.org_id AND o.id = g.scope_id
-        WHERE g.org_id = :o AND g.principal_id = :p AND g.valid_from <= now()
-          AND (g.valid_to IS NULL OR g.valid_to > now())
-    """), {"o": row["org_id"], "p": row["principal_id"]}).mappings().all()
-    caps, roles, scope = set(), [], set()
-    org_wide = False
-    for g in grants:
-        caps |= ROLE_CAPS.get(g["role"], set())
-        roles.append(g["role"])
-        if g["scope_type"] == "org":
-            org_wide = True
-        else:
-            scope.add(str(g["scope_id"]))
-    return Ctx(str(row["principal_id"]), str(row["org_id"]), row["org_key"], row["org_name"],
-               row["display_name"], row["subject"], sorted(set(roles)), caps,
-               None if org_wide else scope, correlation_id,
-               [{"id": str(g["id"]), "role": g["role"], "scope_type": g["scope_type"],
-                 "scope_key": g["scope_key"], "version": g["version"]} for g in grants])
-
-
-def current(request: Request, authorization: str | None = Header(default=None)) -> Ctx:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
-    with engine.connect() as conn:
-        ctx = load_ctx(conn, authorization[7:], getattr(request.state, "correlation_id", None))
-    if ctx is None:
-        raise ApiError(401, "UNAUTHENTICATED", "Your session has expired or was revoked.")
-    return ctx
-
-
-CurrentCtx = Depends(current)
-
-
-def audit(conn, ctx, action, target_type, target_id, result="success", before=None, after=None,
-          actor_kind="principal"):
-    conn.execute(text("""
-        INSERT INTO audit_event(org_id, actor_id, actor_kind, action, target_type, target_id, result,
-                                correlation_id, policy_version, before_ref, after_ref)
-        VALUES (:org, :actor, :kind, :action, :tt, :tid, :result, :cid, :pv,
-                CAST(:before AS jsonb), CAST(:after AS jsonb))
-    """), {"org": ctx.org_id if ctx else None, "actor": ctx.principal_id if ctx else None, "kind": actor_kind,
-           "action": action, "tt": target_type, "tid": str(target_id) if target_id else None, "result": result,
-           "cid": ctx.correlation_id if ctx else None, "pv": POLICY_VERSION,
-           "before": json.dumps(before, default=str) if before is not None else None,
-           "after": json.dumps(after, default=str) if after is not None else None})
-
-
-def audit_denied(ctx, action, target_type, target_id, reason):
-    """Record a scope-safe denial in its own transaction (business state unchanged)."""
-    with engine.begin() as conn:
-        audit(conn, ctx, action, target_type, target_id, result=f"denied:{reason}")
-
-
-def encode_cursor(value):
-    return base64.urlsafe_b64encode(json.dumps(value, default=str).encode()).decode()
-
-
-def decode_cursor(cursor):
-    if not cursor:
-        return None
-    try:
-        return json.loads(base64.urlsafe_b64decode(cursor.encode()))
-    except (ValueError, json.JSONDecodeError):
-        raise ApiError(422, "INVALID_CURSOR", "The pagination cursor is not valid.")
-
-
-def clamp_limit(limit, default=50, maximum=200):
-    try:
-        value = int(limit or default)
-    except ValueError:
-        raise ApiError(422, "INVALID_LIMIT", "limit must be an integer")
-    return max(1, min(value, maximum))
-
-
-def jsonable(row):
-    out = {}
-    for key, value in dict(row).items():
-        if isinstance(value, datetime):
-            out[key] = iso(value)
-        elif isinstance(value, uuid.UUID):
-            out[key] = str(value)
-        else:
-            out[key] = value
-    return out
-
-
-def identity_adapter():
-    return os.getenv("IDENTITY_ADAPTER", "synthetic")
 </file>
 
 <file path="backend/app/db.py">
@@ -917,6 +680,153 @@ def post(path, headers=None, json=None, **kwargs):
 
 def put(path, headers=None, json=None):
     return client.put(path, headers=headers, json=json)
+</file>
+
+<file path="backend/tests/test_p01_authz_binding.py">
+"""P01-FIND-001: capability and scope binding across multiple grants.
+
+Every capability must stay bound to the scope of the grant that confers it:
+- a capability granted in one offering never authorizes the same action in another offering;
+- combining organization-level read authority with an offering-level grant never widens write authority;
+- organization-level operations need the capability from an organization-level grant;
+- revoking one grant removes exactly its capability and scope, leaving independent grants intact.
+"""
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from tests.helpers import get, login, post, put
+
+FUTURE = (datetime.now(timezone.utc) + timedelta(days=400)).replace(microsecond=0)
+
+
+def iso(dt):
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class P01AuthorizationBinding(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.admin = login("admin@demo")
+        tag = uuid.uuid4().hex[:6]
+        cls.a, cls.b = f"authz-a-{tag}", f"authz-b-{tag}"
+        for key, name in ((cls.a, "Authorization Check A"), (cls.b, "Authorization Check B")):
+            r = post("/api/v1/offerings", cls.admin, {"key": key, "name": name, "owner_team": "service-desk",
+                                                      "criticality": "medium", "effective_at": "2026-01-01T00:00:00Z"})
+            assert r.status_code == 201, r.text
+
+    # ------------------------------------------------------------ helpers
+    def member(self, *grants):
+        """Create a synthetic member with the given (role, scope_key|None) grants; return (headers, subject)."""
+        subject = f"authz-{uuid.uuid4().hex[:8]}@demo"
+        role, scope = grants[0]
+        r = post("/api/v1/admin/memberships", self.admin,
+                 {"subject": subject, "display_name": "Authorization Check Member", "role": role, "scope_key": scope})
+        self.assertEqual(r.status_code, 201, r.text)
+        for role, scope in grants[1:]:
+            g = post("/api/v1/admin/grants", self.admin, {"principal_id": r.json()["id"], "role": role, "scope_key": scope})
+            self.assertEqual(g.status_code, 201, g.text)
+        return login(subject), subject
+
+    def grants_of(self, subject):
+        return next(m["grants"] for m in get("/api/v1/admin/memberships", self.admin).json()["items"]
+                    if m["subject"] == subject)
+
+    def transfer(self, who, key, days):
+        version = get(f"/api/v1/offerings/{key}", self.admin).json()["offering"]["ownership_version"]
+        return put(f"/api/v1/offerings/{key}/ownership", who,
+                   {"owner_team": "identity", "effective_at": iso(FUTURE + timedelta(days=days)),
+                    "expected_version": version})
+
+    def add_resolver(self, who, key, team="shared"):
+        return post(f"/api/v1/offerings/{key}/resolver-relations", who,
+                    {"resolver_team": team, "effective_from": iso(FUTURE)})
+
+    # ------------------------------------------------------------ checks
+    def test_multiple_roles_across_offering_scopes(self):
+        """Manage authority in offering A plus a read-only lead role in B: write allowed in A only."""
+        who, _ = self.member(("org_admin", self.a), ("offering_lead", self.b))
+        self.assertEqual(get(f"/api/v1/offerings/{self.a}", who).status_code, 200)
+        self.assertEqual(get(f"/api/v1/offerings/{self.b}", who).status_code, 200)
+        self.assertEqual(self.transfer(who, self.a, 1).status_code, 200)
+        denied = self.transfer(who, self.b, 2)
+        self.assertEqual(denied.status_code, 403, denied.text)
+        self.assertEqual(denied.json()["error"]["capability"], "registry.manage")
+        self.assertEqual(self.add_resolver(who, self.b).status_code, 403)
+        # Offerings outside every grant stay invisible (404), not merely forbidden.
+        self.assertEqual(get("/api/v1/offerings/identity", who).status_code, 404)
+        self.assertEqual(sorted(o["key"] for o in get("/api/v1/offerings", who).json()["items"]), sorted([self.a, self.b]))
+        detail_b = get(f"/api/v1/offerings/{self.b}", who).json()
+        self.assertFalse(detail_b["can_manage"])
+        self.assertTrue(get(f"/api/v1/offerings/{self.a}", who).json()["can_manage"])
+
+    def test_capability_in_one_offering_does_not_authorize_another(self):
+        who, _ = self.member(("org_admin", self.a), ("org_admin", self.b))
+        other, _ = self.member(("org_admin", self.a))
+        self.assertEqual(self.add_resolver(who, self.b).status_code, 201)
+        self.assertEqual(self.add_resolver(other, self.b).status_code, 404)  # B is outside every grant of `other`
+        # Audit authority scoped to A shows only A's offering events.
+        targets = {e["target_type"] for e in get("/api/v1/audit/events", other, limit="100").json()["items"]}
+        self.assertLessEqual(targets, {"offering"})
+        ids = {e["target_id"] for e in get("/api/v1/audit/events", other, limit="100").json()["items"]}
+        a_id = get(f"/api/v1/offerings/{self.a}", self.admin).json()["offering"]["id"]
+        self.assertLessEqual(ids, {a_id, self.a})
+
+    def test_org_read_plus_offering_grant_does_not_widen_write(self):
+        """Organization-wide auditor (read) + manage authority in A: B is readable but not writable."""
+        who, _ = self.member(("auditor", None), ("org_admin", self.a))
+        self.assertEqual(get(f"/api/v1/offerings/{self.b}", who).status_code, 200)
+        self.assertEqual(get("/api/v1/offerings/identity", who).status_code, 200)
+        self.assertEqual(self.transfer(who, self.a, 3).status_code, 200)
+        self.assertEqual(self.transfer(who, self.b, 4).status_code, 403)
+        self.assertEqual(self.add_resolver(who, "identity").status_code, 403)
+        self.assertEqual(post("/api/v1/offerings", who, {"key": f"x-{uuid.uuid4().hex[:6]}", "name": "Widening Probe",
+                                                         "owner_team": "identity", "criticality": "low"}).status_code, 403)
+        # Organization-wide audit read still comes from the auditor grant.
+        self.assertEqual(get("/api/v1/audit/events", who).status_code, 200)
+        session = get("/api/v1/session", who).json()
+        self.assertIn("audit.read", session["org_capabilities"])
+        self.assertNotIn("registry.manage", session["org_capabilities"])
+
+    def test_org_level_operations_require_org_level_authority(self):
+        """An administrator role scoped to one offering cannot perform organization-level administration."""
+        who, _ = self.member(("org_admin", self.a))
+        self.assertEqual(get("/api/v1/admin/memberships", who).status_code, 403)
+        self.assertEqual(post("/api/v1/admin/memberships", who, {"subject": f"probe-{uuid.uuid4().hex[:6]}@demo",
+                                                                 "display_name": "Probe Member"}).status_code, 403)
+        target, target_subject = self.member(("offering_lead", self.a))
+        gid = self.grants_of(target_subject)[0]["id"]
+        self.assertEqual(post("/api/v1/admin/grants", who, {"principal_id": str(uuid.uuid4()), "role": "auditor"}).status_code, 403)
+        self.assertEqual(put(f"/api/v1/admin/grants/{gid}", who, {"action": "revoke", "expected_version": 1}).status_code, 403)
+        self.assertEqual(post("/api/v1/teams", who, {"key": f"t-{uuid.uuid4().hex[:6]}", "name": "Probe Team",
+                                                    "kind": "resolver"}).status_code, 403)
+        self.assertEqual(post("/api/v1/offerings", who, {"key": f"o-{uuid.uuid4().hex[:6]}", "name": "Probe Offering",
+                                                        "owner_team": "identity", "criticality": "low"}).status_code, 403)
+        # The organization-level administrator keeps every organization-level operation.
+        self.assertEqual(get("/api/v1/admin/memberships", self.admin).status_code, 200)
+        # Team directory is limited to teams related to the offerings the caller may read.
+        teams = {t["key"] for t in get("/api/v1/teams", who).json()["items"]}
+        self.assertIn("service-desk", teams)  # owner of A
+        self.assertLessEqual(teams, {"service-desk", "identity", "shared"})  # only A's owners and resolvers
+        self.assertGreater(len(get("/api/v1/teams", self.admin).json()["items"]), len(teams))
+
+    def test_revocation_removes_only_that_grant(self):
+        who, subject = self.member(("auditor", None), ("org_admin", self.a), ("org_admin", self.b))
+        self.assertEqual(self.transfer(who, self.a, 5).status_code, 200)
+        grant_a = next(g for g in self.grants_of(subject) if g["role"] == "org_admin" and g["scope_key"] == self.a)
+        r = put(f"/api/v1/admin/grants/{grant_a['id']}", self.admin, {"action": "revoke", "expected_version": grant_a["version"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        # Same session, next request: write in A gone; A still readable via the auditor grant; B write intact.
+        self.assertEqual(self.transfer(who, self.a, 6).status_code, 403)
+        self.assertEqual(get(f"/api/v1/offerings/{self.a}", who).status_code, 200)
+        self.assertEqual(self.add_resolver(who, self.b, team="network").status_code, 201)
+        self.assertEqual(get("/api/v1/audit/events", who).status_code, 200)
+        roles = sorted((g["role"], g["scope_key"]) for g in get("/api/v1/session", who).json()["grants"])
+        self.assertEqual(roles, sorted([("auditor", None), ("org_admin", self.b)]))
+
+
+if __name__ == "__main__":
+    unittest.main()
 </file>
 
 <file path="backend/.dockerignore">
@@ -3021,104 +2931,8 @@ b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7  repomix-p00-3d
 ]
 </file>
 
-<file path="docs/evidence/p01/backend-tests.txt">
-test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
-test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
-ok
-test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
-test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
-P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "dadcc147-f7e5-4435-80a1-0dd9d6c0746e", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 6}
-ok
-test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
-P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "e42df7a3-cf02-453c-8f71-1fd65c1f4e28", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 3}
-ok
-test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "d7e85935-eece-4bda-8022-8eadff977fc5", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 2}
-ok
-test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
-P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "370c6065-cf21-4a14-8b14-25d76f20886f", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 4}
-ok
-test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
-P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "65547085-7c07-405e-a84d-60b9fd994afd", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
-ok
-test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "ad7f03e1-ff23-4c2f-8ff4-4df06ab04f5b", "route": "/api/v1/session", "status": 200, "elapsed_ms": 2}
-ok
-
-----------------------------------------------------------------------
-Ran 9 tests in 0.354s
-
-OK
-</file>
-
-<file path="docs/evidence/p01/repomix-p01-ed1a335.xml.sha256">
-94ea02d4249f3ec578a9a753de4d169f7609940bf1c963031364a0c0bb0cb061 *repomix-p01-ed1a335.xml
-</file>
-
-<file path="docs/evidence/p01/repomix-run.txt">
-📦 Repomix v1.19.0
-
-No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
-You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
-
-[?25l⠋ Initializing...
-
-
-[?25l⠙ Searching for files...
-
-
-[?25l⠹ Collecting files...
-
-
-[?25l⠸ Collect file... (73/74) SOURCE_MANIFEST.sha256
-
-
-[?25l⠼ Processing file... (74/74) SOURCE_MANIFEST.sha256
-
-
-[?25l⠴ Processing file... (74/74) SOURCE_MANIFEST.sha256
-
-
-[?25l⠦ Processing file... (74/74) SOURCE_MANIFEST.sha256
-
-
-[?25l⠧ Processing file... (74/74) SOURCE_MANIFEST.sha256
-
-
-[?25l⠇ Running security check... (74/74) SOURCE_MANIFEST.sha256
-
-
-[?25l⠏ Generating output...
-
-
-[?25l⠋ Calculating metrics... (74/74) compose.yaml
-
-
-[?25l✔ Packing completed successfully!
-[?25h
-📈 Top 5 Files by Token Count:
-──────────────────────────────
-1.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 9.1%)
-2.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 7.8%)
-3.  backend/app/modules/identity.py (6,691 tokens, 26,678 chars, 7.8%)
-4.  web/app/styles.css (5,624 tokens, 17,004 chars, 6.5%)
-5.  web/app/_components/ui.tsx (4,077 tokens, 9,637 chars, 4.7%)
-
-🔎 Security Check:
-──────────────────
-✔ No suspicious files detected.
-
-
-📊 Pack Summary:
-────────────────
-  Total Files: 74 files
- Total Tokens: 86,113 tokens
-  Total Chars: 3,07,542 chars
-       Output: <RUNTIME>\evidence\p01\repomix-p01-ed1a335.xml
-     Security: ✔ No suspicious files detected
-
-🎉 All Done!
-Your repository has been successfully packed.
-
-💡 Repomix is now available in your browser! Try it at https://repomix.com
+<file path="docs/evidence/p01/repomix-p01-becf5d4.xml.sha256">
+4b337652c0dd6fed82d5f78d3529bbe3ee2db6451a9f8986d9045e3eba94e450 *repomix-p01-becf5d4.xml
 </file>
 
 <file path="docs/evidence/p01/stack-start.txt">
@@ -3128,23 +2942,6 @@ stack up: db=p15_dev ready={"status":"ready","schema_revision":"0002_p01"}
 
 <file path="docs/evidence/p01/summary.txt">
 RESULT tests=0 typecheck=0 stack=0 journey=0
-</file>
-
-<file path="docs/evidence/p01/TESTED_COMMIT">
-ed1a3352562cb19fce722cbc078ce48e7b5d0166
-</file>
-
-<file path="docs/evidence/p01/ui-journey.txt">
-PASS: p01-login (anonymous /login)
-PASS: p01-home-admin (admin@demo /)
-PASS: p01-services (admin@demo /services)
-PASS: p01-service-identity (admin@demo /services/identity)
-PASS: p01-service-identity-asof-2025 (admin@demo /services/identity?as_of=2025-09-01)
-PASS: p01-admin (admin@demo /admin)
-PASS: p01-admin-teams (admin@demo /admin?tab=teams)
-PASS: p01-audit (auditor@demo /audit)
-PASS: p01-lead-scoped (lead.identity@demo /services)
-PASS: p01-other-org (admin@other /services)
 </file>
 
 <file path="docs/evidence/native-smoke.txt">
@@ -3476,16 +3273,6 @@ These are the baseline behaviours that later phases must not break. Each has an 
 ## 5. Phase-boundary statement
 
 P00 makes **no change** to the baseline runtime: backend, web, migration, Compose and the supplied tests are untouched, and the manifest still verifies. The additions are validation tooling (`scripts/p00/`), documentation, the gap register, the tracker and evidence. Production identity, uploads, LLM use, source credentials and deployment stay excluded. P10 write-back stays disabled and is not authorized.
-</file>
-
-<file path="docs/p01/P01_ACCEPTANCE_LEDGER.csv">
-phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
-P01,P01-F01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Transfer ownership at a future date,Earlier and current queries resolve the correct effective owner.,"test_f01_*: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-S01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,"Request another organization's offering, grant and audit by ID",No record or existence leak; audit captures safe disposition.,"test_s01_*: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-S02,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Revoke an offering grant before refresh,Subsequent server request denies access even if UI had a stale action.,test_s02_*: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-I01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Submit overlapping ownership updates or a cross-org resolver edge,Database or domain constraint rejects without partial writes.,test_i01_*: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
-P01,P01-U01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,Migrated and seeded synthetic database at predecessor P00,Complete registry and scoped granting journey in browser,Required screens operate on persistent authorized state.,"ui-journey.txt: 13 steps PASS, including a browser ownership transfer, add member with scoped grant, revoke, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data",PASS,docs/p01/P01_PHASE_REPORT.md#acceptance-coverage,FDE engineer
-P01,P01-REG,regression,"BR-003, BR-021, BR-022",p01-identity-service-management,ed1a3352562cb19fce722cbc078ce48e7b5d0166,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,See backend-tests.txt,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
 </file>
 
 <file path="docs/BASELINE_VERIFICATION.md">
@@ -4751,81 +4538,6 @@ export function toLocalInput(value?: string | null): string {
 }
 </file>
 
-<file path="web/app/_lib/api.ts">
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-
-/* Same-origin BFF client (ADR-02). The session token lives in an HttpOnly cookie
-   and is forwarded server-side only; the browser never talks to the API directly. */
-
-export const SESSION_COOKIE = "p15_session";
-const ORIGIN = process.env.OPS_API_ORIGIN ?? "http://127.0.0.1:8000";
-
-export type ApiError = { code: string; message: string; correlation_id?: string; [k: string]: unknown };
-export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: ApiError };
-
-type Init = { method?: string; json?: unknown; form?: FormData; token?: string | null; headers?: Record<string, string> };
-
-export async function api<T = any>(path: string, init: Init = {}): Promise<ApiResult<T>> {
-  const token = init.token === undefined ? (await cookies()).get(SESSION_COOKIE)?.value : init.token;
-  const headers: Record<string, string> = { ...(init.headers ?? {}) };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  let body: BodyInit | undefined;
-  if (init.json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(init.json); }
-  if (init.form) body = init.form;
-  try {
-    const response = await fetch(new URL(path, ORIGIN), {
-      method: init.method ?? (body ? "POST" : "GET"), headers, body, cache: "no-store", signal: AbortSignal.timeout(8000),
-    });
-    const text = await response.text();
-    const parsed = text ? JSON.parse(text) : {};
-    if (response.ok) return { ok: true, status: response.status, data: parsed as T };
-    return { ok: false, status: response.status, error: parsed.error ?? { code: `HTTP_${response.status}`, message: "Request failed." } };
-  } catch {
-    return { ok: false, status: 503, error: { code: "API_UNAVAILABLE", message: "The Operations Intelligence API is unavailable." } };
-  }
-}
-
-/** Fetch for a page: redirect to sign-in when the session is missing or expired. */
-export async function load<T = any>(path: string): Promise<ApiResult<T>> {
-  const result = await api<T>(path);
-  if (!result.ok && result.status === 401) redirect("/login?expired=1");
-  return result;
-}
-
-export type Session = {
-  principal: { id: string; display_name: string; subject: string };
-  organization: { id: string; key: string; name: string };
-  roles: { role: string; label: string }[];
-  grants: { id: string; role: string; scope_type: string; scope_key: string | null; version: number }[];
-  offering_scope: "organization" | "restricted";
-  capabilities: string[];
-};
-
-export async function session(): Promise<Session> {
-  const result = await load<Session>("/api/v1/session");
-  if (!result.ok) redirect(`/login?error=${encodeURIComponent(result.error.code)}`);
-  return result.data;
-}
-
-export const can = (s: Session, cap: string) => s.capabilities.includes(cap);
-
-/** Build a redirect target that carries a flash message back to the page. */
-export function flash(path: string, result: ApiResult<any>, okMessage: string): string {
-  const sep = path.includes("?") ? "&" : "?";
-  if (result.ok) return `${path}${sep}ok=${encodeURIComponent(okMessage)}`;
-  const e = result.error;
-  return `${path}${sep}error=${encodeURIComponent(e.code)}&msg=${encodeURIComponent(e.message ?? "")}${e.correlation_id ? `&cid=${e.correlation_id}` : ""}`;
-}
-
-export function qs(params: Record<string, string | undefined | null>): string {
-  const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v) p.set(k, v);
-  const s = p.toString();
-  return s ? `?${s}` : "";
-}
-</file>
-
 <file path="web/app/_lib/navigation.ts">
 import type { NavItem } from "../_components/nav";
 import type { Session } from "./api";
@@ -4845,132 +4557,6 @@ const ENTRIES: Entry[] = [
 export function navFor(s: Session): NavItem[] {
   return ENTRIES.filter((e) => e.anyOf.length === 0 || e.anyOf.some((c) => s.capabilities.includes(c)))
     .map(({ href, label, icon, group }) => ({ href, label, icon, group }));
-}
-</file>
-
-<file path="web/app/(app)/admin/page.tsx">
-import { redirect } from "next/navigation";
-import { api, can, flash, load, session } from "../../_lib/api";
-import { Badge, Card, Empty, Flash, PageHeader, Unavailable, fmtDate, initials } from "../../_components/ui";
-
-export const metadata = { title: "Administration" };
-
-async function addMember(formData: FormData) {
-  "use server";
-  const result = await api("/api/v1/admin/memberships", { json: {
-    subject: formData.get("subject"), display_name: formData.get("display_name"), title: formData.get("title"),
-    role: formData.get("role") || undefined, scope_key: formData.get("scope_key") || undefined } });
-  redirect(flash("/admin", result, `${formData.get("display_name")} added.`));
-}
-
-async function addGrant(formData: FormData) {
-  "use server";
-  const result = await api("/api/v1/admin/grants", { json: {
-    principal_id: formData.get("principal_id"), role: formData.get("role"), scope_key: formData.get("scope_key") || undefined } });
-  redirect(flash("/admin", result, "Grant added. It applies from the member's next request."));
-}
-
-async function revoke(formData: FormData) {
-  "use server";
-  const result = await api(`/api/v1/admin/grants/${formData.get("id")}`, { method: "PUT", json: {
-    action: "revoke", expected_version: Number(formData.get("version")) } });
-  redirect(flash("/admin", result, "Grant revoked. The next server request from that member is denied."));
-}
-
-async function addTeam(formData: FormData) {
-  "use server";
-  const result = await api("/api/v1/teams", { json: { key: formData.get("key"), name: formData.get("name"), kind: formData.get("kind") } });
-  redirect(flash("/admin?tab=teams", result, `Team ${formData.get("name")} created.`));
-}
-
-export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const s = await session();
-  const sp = await searchParams;
-  if (!can(s, "admin.manage")) return <><PageHeader title="Administration" /><Unavailable error={{ code: "FORBIDDEN", message: "Your role does not include administration." }} /></>;
-  const tab = sp.tab === "teams" ? "teams" : "members";
-  const [members, offerings, teams] = await Promise.all([load("/api/v1/admin/memberships"), load("/api/v1/offerings"), load("/api/v1/teams")]);
-  return (
-    <>
-      <PageHeader eyebrow="Governance" title="Administration">
-        Manage who belongs to {s.organization.name} and what they may see and do. Grants are deny-by-default, never span organizations, and are version-bound.
-      </PageHeader>
-      <nav className="tabs" aria-label="Administration sections">
-        <a href="/admin" aria-current={tab === "members" ? "page" : undefined}>Members and grants</a>
-        <a href="/admin?tab=teams" aria-current={tab === "teams" ? "page" : undefined}>Team directory</a>
-      </nav>
-      <Flash searchParams={Promise.resolve(sp)} />
-      {tab === "members" && (!members.ok ? <Unavailable error={members.error} /> : (
-        <div className="grid g-main">
-          <Card title={`${members.data.items.length} members`} flush>
-            <div className="table-wrap"><table className="data">
-              <thead><tr><th>Member</th><th>Grants</th><th>Status</th></tr></thead>
-              <tbody>{members.data.items.map((m: any) => (
-                <tr key={m.id}>
-                  <th scope="row"><div style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><span className="avatar" style={{ width: 30, height: 30, fontSize: ".72rem" }} aria-hidden="true">{initials(m.display_name)}</span>
-                    <span>{m.display_name}<span className="cell-sub">{m.title ?? m.subject}</span></span></div></th>
-                  <td><div className="stack" style={{ display: "grid", gap: ".35rem" }}>{m.grants.length === 0 && <span className="muted small">No grants — no access</span>}
-                    {m.grants.map((g: any) => (
-                      <div key={g.id} style={{ display: "flex", gap: ".4rem", alignItems: "center", flexWrap: "wrap" }}>
-                        <Badge tone={g.active ? "info" : "neutral"}>{g.label}</Badge>
-                        <span className="small muted">{g.scope_type === "org" ? "organization" : g.scope_name}{g.valid_to ? ` · until ${fmtDate(g.valid_to, true)}` : ""}</span>
-                        {g.active ? <form action={revoke} className="inline"><input type="hidden" name="id" value={g.id} /><input type="hidden" name="version" value={g.version} />
-                          <button className="btn btn-sm btn-danger" type="submit" aria-label={`Revoke ${g.label} from ${m.display_name}`}>Revoke</button></form> : <Badge tone="revoked">revoked</Badge>}
-                      </div>))}</div></td>
-                  <td><Badge>{m.status}</Badge></td>
-                </tr>))}</tbody>
-            </table></div>
-          </Card>
-          <div className="stack">
-            <Card title="Add member" sub="Synthetic identity in this environment">
-              <form action={addMember} className="form">
-                <label className="field">Display name<input name="display_name" required maxLength={120} /></label>
-                <label className="field">Identity subject<input name="subject" required maxLength={120} placeholder="name@demo" /></label>
-                <label className="field">Job title<input name="title" maxLength={120} /></label>
-                <RoleScope roles={members.data.roles} offerings={offerings.ok ? offerings.data.items : []} optional />
-                <button className="btn btn-primary" type="submit">Add member</button>
-              </form>
-            </Card>
-            <Card title="Grant a role">
-              <form action={addGrant} className="form">
-                <label className="field">Member<select name="principal_id" required>{members.data.items.map((m: any) => <option key={m.id} value={m.id}>{m.display_name}</option>)}</select></label>
-                <RoleScope roles={members.data.roles} offerings={offerings.ok ? offerings.data.items : []} />
-                <button className="btn" type="submit">Add grant</button>
-              </form>
-            </Card>
-          </div>
-        </div>
-      ))}
-      {tab === "teams" && (!teams.ok ? <Unavailable error={teams.error} /> : (
-        <div className="grid g-main">
-          <Card title="Team directory" flush>
-            {teams.data.items.length === 0 ? <Empty title="No teams yet" /> : (
-              <div className="table-wrap"><table className="data">
-                <thead><tr><th>Team</th><th>Type</th><th className="num">Owned offerings</th><th className="num">Resolver links</th><th className="num">Members</th></tr></thead>
-                <tbody>{teams.data.items.map((t: any) => <tr key={t.key}><th scope="row">{t.name}<span className="cell-sub mono">{t.key}</span></th><td><Badge tone={t.kind === "resolver" ? "info" : "violet"}>{t.kind}</Badge></td><td className="num">{t.owned_offerings}</td><td className="num">{t.resolver_links}</td><td className="num">{t.members}</td></tr>)}</tbody>
-              </table></div>
-            )}
-          </Card>
-          <Card title="Create team">
-            <form action={addTeam} className="form">
-              <label className="field">Name<input name="name" required maxLength={120} /></label>
-              <label className="field">Key<input name="key" required pattern="[a-z0-9-]+" maxLength={40} /></label>
-              <label className="field">Type<select name="kind"><option value="resolver">Resolver</option><option value="support">Support</option></select></label>
-              <button className="btn btn-primary" type="submit">Create team</button>
-            </form>
-          </Card>
-        </div>
-      ))}
-    </>
-  );
-}
-
-function RoleScope({ roles, offerings, optional }: { roles: { role: string; label: string }[]; offerings: any[]; optional?: boolean }) {
-  return (
-    <div className="form-row">
-      <label className="field">Role<select name="role" required={!optional}>{optional && <option value="">No role yet</option>}{roles.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select></label>
-      <label className="field">Scope<select name="scope_key"><option value="">Whole organization</option>{offerings.map((o: any) => <option key={o.key} value={o.key}>{o.name}</option>)}</select></label>
-    </div>
-  );
 }
 </file>
 
@@ -5013,231 +4599,6 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Re
           )}
           {events.data.next_cursor && <div style={{ padding: "1rem 1.2rem" }}><Link className="btn" href={`/audit${qs({ target_type: sp.target_type, action: sp.action, cursor: events.data.next_cursor })}`}>Older events →</Link></div>}
         </Card>
-      )}
-    </>
-  );
-}
-</file>
-
-<file path="web/app/(app)/services/[key]/page.tsx">
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { api, can, flash, load, qs, session } from "../../../_lib/api";
-import { PALETTE } from "../../../_components/charts";
-import { Badge, Card, Flash, PageHeader, Unavailable, fmtDate } from "../../../_components/ui";
-
-export const metadata = { title: "Offering" };
-
-async function transfer(formData: FormData) {
-  "use server";
-  const key = String(formData.get("key"));
-  const result = await api(`/api/v1/offerings/${key}/ownership`, { method: "PUT", json: {
-    owner_team: formData.get("owner_team"), effective_at: `${formData.get("effective_at")}:00Z`,
-    expected_version: Number(formData.get("expected_version")), criticality: formData.get("criticality") || undefined,
-  } });
-  redirect(flash(`/services/${key}`, result, "Ownership transfer recorded as a new effective-dated version."));
-}
-
-async function addResolver(formData: FormData) {
-  "use server";
-  const key = String(formData.get("key"));
-  const from = formData.get("effective_from"), to = formData.get("effective_to");
-  const result = await api(`/api/v1/offerings/${key}/resolver-relations`, { json: {
-    resolver_team: formData.get("resolver_team"), effective_from: from ? `${from}:00Z` : undefined, effective_to: to ? `${to}:00Z` : undefined,
-  } });
-  redirect(flash(`/services/${key}`, result, "Resolver relationship added."));
-}
-
-async function endResolver(formData: FormData) {
-  "use server";
-  const key = String(formData.get("key"));
-  const result = await api(`/api/v1/offerings/${key}/resolver-relations/${formData.get("id")}`, { method: "PUT", json: {
-    expected_version: Number(formData.get("version")) } });
-  redirect(flash(`/services/${key}`, result, "Resolver relationship ended now; history is retained."));
-}
-
-export default async function Offering({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const { key } = await params;
-  const sp = await searchParams;
-  const s = await session();
-  const asOf = sp.as_of ? `${sp.as_of}T23:59:59Z` : undefined;
-  const [detail, history, teams, audit] = await Promise.all([
-    load(`/api/v1/offerings/${key}${qs({ as_of: asOf })}`), load(`/api/v1/offerings/${key}/history${qs({ as_of: asOf })}`),
-    load("/api/v1/teams"), Promise.resolve(null),
-  ]);
-  if (!detail.ok) return <><PageHeader eyebrow="Service portfolio" title="Offering" /><Unavailable error={detail.error} /></>;
-  const d = detail.data, h = history.ok ? history.data : { ownership: [], resolver_relations: [] };
-  const manage = can(s, "registry.manage");
-  const auditRes = can(s, "audit.read") ? await load(`/api/v1/audit/events?target_type=offering&target_id=${d.offering.id}&limit=25`) : null;
-  const offeringEvents = auditRes?.ok ? auditRes.data.items : [];
-  return (
-    <>
-      <PageHeader eyebrow="Service portfolio" title={d.offering.name}
-        actions={<form className="filters" method="get"><label className="field">As of<input type="date" name="as_of" defaultValue={sp.as_of} /></label><button className="btn" type="submit">Apply</button><Link className="btn btn-ghost" href="/services">All offerings</Link></form>}>
-        Effective ownership and resolver relationships as of <b>{fmtDate(d.as_of, true)}</b>. Changes are appended as new versions; earlier periods stay queryable.
-      </PageHeader>
-      <Flash searchParams={Promise.resolve(sp)} />
-      <div className="grid g3">
-        <Card title="Effective owner">
-          {d.owner ? <dl className="kv"><dt>Team</dt><dd>{d.owner.owner_team_name}</dd><dt>Criticality</dt><dd><Badge>{d.owner.criticality}</Badge></dd>
-            <dt>Since</dt><dd>{fmtDate(d.owner.valid_from)}</dd><dt>Until</dt><dd>{d.owner.valid_to ? fmtDate(d.owner.valid_to) : "Open-ended"}</dd>
-            <dt>Calendar</dt><dd className="mono">{d.owner.calendar_key}</dd></dl>
-            : <p className="muted">No ownership version is effective at this date.</p>}
-        </Card>
-        <Card title="Resolver teams" sub="Effective at the selected date">
-          <ul className="list">{d.resolvers.map((r: any) => <li key={r.id}><span>{r.team_name}</span><span className="small muted">since {fmtDate(r.valid_from)}</span></li>)}
-            {d.resolvers.length === 0 && <li className="muted">No resolver relationships at this date.</li>}</ul>
-        </Card>
-        <Card title="Record"><dl className="kv"><dt>Key</dt><dd className="mono">{d.offering.key}</dd><dt>Ownership version</dt><dd>{d.offering.ownership_version}</dd>
-          <dt>Versions</dt><dd>{h.ownership.length}</dd><dt>Resolver periods</dt><dd>{h.resolver_relations.length}</dd></dl></Card>
-      </div>
-
-      <Card title="Ownership timeline" sub="Each bar is one effective-dated ownership version" className="section">
-        <OwnershipTimeline versions={h.ownership} asOf={d.as_of} />
-        <ol className="timeline section">
-          {h.ownership.map((v: any) => {
-            const future = new Date(v.valid_from) > new Date();
-            return <li key={v.id} className={v.effective_at_cutoff ? "" : future ? "future" : "past"}>
-              <b>{v.owner_team_name}</b> <Badge>{v.criticality}</Badge> {v.effective_at_cutoff && <Badge tone="ok">Effective at cut-off</Badge>} {future && <Badge tone="warn">Scheduled</Badge>}
-              <div className="small muted">{fmtDate(v.valid_from, true)} → {v.valid_to ? fmtDate(v.valid_to, true) : "open-ended"}{v.created_by ? ` · recorded by ${v.created_by}` : " · seeded"}</div>
-            </li>;
-          })}
-        </ol>
-      </Card>
-
-      <div className={manage ? "grid g2 section" : "section"}>
-        <Card title="Resolver relationship history" flush>
-          <div className="table-wrap"><table className="data">
-            <thead><tr><th>Resolver team</th><th>From</th><th>To</th><th>Status</th>{manage && <th><span className="sr-only">Action</span></th>}</tr></thead>
-            <tbody>{h.resolver_relations.map((r: any) => (
-              <tr key={r.id}><th scope="row">{r.team_name}</th><td>{fmtDate(r.valid_from)}</td><td>{r.valid_to ? fmtDate(r.valid_to) : "Open"}</td>
-                <td>{r.effective_at_cutoff ? <Badge tone="ok">Effective</Badge> : <Badge tone="neutral">Not effective</Badge>}</td>
-                {manage && <td className="right">{!r.valid_to && <form action={endResolver} className="inline"><input type="hidden" name="key" value={key} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="version" value={r.version} /><button className="btn btn-sm btn-danger" type="submit">End now</button></form>}</td>}
-              </tr>))}</tbody>
-          </table></div>
-        </Card>
-        {manage && teams.ok && (
-          <div className="stack">
-            <Card title="Transfer ownership" sub="Future-dated transfers keep today's owner until the effective time">
-              <form action={transfer} className="form">
-                <input type="hidden" name="key" value={key} /><input type="hidden" name="expected_version" value={d.offering.ownership_version} />
-                <div className="form-row">
-                  <label className="field">New owner team<select name="owner_team" required>{teams.data.items.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
-                  <label className="field">Effective at (UTC)<input type="datetime-local" name="effective_at" required /></label>
-                </div>
-                <label className="field">Criticality<select name="criticality" defaultValue=""><option value="">Keep current</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
-                <button className="btn btn-primary" type="submit">Record transfer</button>
-              </form>
-            </Card>
-            <Card title="Add resolver team">
-              <form action={addResolver} className="form">
-                <input type="hidden" name="key" value={key} />
-                <label className="field">Resolver team<select name="resolver_team" required>{teams.data.items.filter((t: any) => t.kind === "resolver").map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
-                <div className="form-row"><label className="field">From<input type="datetime-local" name="effective_from" /></label><label className="field">To (optional)<input type="datetime-local" name="effective_to" /></label></div>
-                <button className="btn" type="submit">Add relationship</button>
-              </form>
-            </Card>
-          </div>
-        )}
-      </div>
-
-      {auditRes && (
-        <Card title="Audit for this offering" sub="Most recent first" flush className="section">
-          <div className="table-wrap"><table className="data">
-            <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Result</th><th>Correlation</th></tr></thead>
-            <tbody>{offeringEvents.length === 0 ? <tr><td colSpan={5} className="muted">No recorded changes for this offering yet.</td></tr> :
-              offeringEvents.map((e: any) => <tr key={e.id}><td className="nowrap">{fmtDate(e.at, true)}</td><td>{e.actor ?? e.actor_kind}</td><td className="mono">{e.action}</td><td><Badge tone={e.result === "success" ? "ok" : "bad"}>{e.result}</Badge></td><td className="mono small">{e.correlation_id?.slice(0, 8)}</td></tr>)}</tbody>
-          </table></div>
-        </Card>
-      )}
-    </>
-  );
-}
-
-function OwnershipTimeline({ versions, asOf }: { versions: any[]; asOf: string }) {
-  if (versions.length === 0) return <p className="muted">No ownership versions.</p>;
-  const start = new Date(versions[0].valid_from).getTime();
-  const lastStart = new Date(versions[versions.length - 1].valid_from).getTime();
-  const end = Math.max(Date.now(), lastStart, new Date(asOf).getTime()) + 60 * 86400000;
-  const x = (t: number) => 10 + (980 * (t - start)) / (end - start);
-  const cut = x(new Date(asOf).getTime());
-  return (
-    <svg className="chart" viewBox="0 0 1000 74" role="img" aria-label={`Ownership timeline: ${versions.map((v) => `${v.owner_team_name} from ${v.valid_from}`).join("; ")}`}>
-      {versions.map((v, i) => {
-        const a = x(new Date(v.valid_from).getTime()), b = x(v.valid_to ? new Date(v.valid_to).getTime() : end);
-        return <g key={v.id}><rect x={a} y={14} width={Math.max(2, b - a - 2)} height={26} rx={6} fill={PALETTE[i % PALETTE.length]} opacity={0.85} />
-          <text x={a + 8} y={31} fontSize="11" fill="#fff" fontWeight="600">{b - a > 90 ? v.owner_team_name : ""}</text>
-          <text x={a} y={56} fontSize="10" fill="#64748b">{new Date(v.valid_from).toISOString().slice(0, 10)}</text></g>;
-      })}
-      <line x1={cut} x2={cut} y1={6} y2={46} stroke="#0f1c2e" strokeWidth={2} strokeDasharray="3 3" />
-      <text x={Math.min(cut + 4, 940)} y={70} fontSize="10" fill="#0f1c2e" fontWeight="700">cut-off</text>
-    </svg>
-  );
-}
-</file>
-
-<file path="web/app/(app)/services/page.tsx">
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { api, can, flash, load, qs, session } from "../../_lib/api";
-import { Badge, Card, Empty, Flash, PageHeader, Unavailable, fmtDate } from "../../_components/ui";
-
-export const metadata = { title: "Service portfolio" };
-
-async function createOffering(formData: FormData) {
-  "use server";
-  const result = await api("/api/v1/offerings", { json: {
-    key: formData.get("key"), name: formData.get("name"), owner_team: formData.get("owner_team"),
-    criticality: formData.get("criticality"), effective_at: formData.get("effective_at") ? `${formData.get("effective_at")}:00Z` : undefined,
-  } });
-  redirect(flash("/services", result, `Offering ${formData.get("name")} created.`));
-}
-
-export default async function Services({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const s = await session();
-  const sp = await searchParams;
-  const asOf = sp.as_of ? `${sp.as_of}T23:59:59Z` : undefined;
-  const [offerings, teams] = await Promise.all([load(`/api/v1/offerings${qs({ as_of: asOf })}`), load("/api/v1/teams")]);
-  return (
-    <>
-      <PageHeader eyebrow="Service management" title="Service portfolio"
-        actions={<form className="filters" method="get"><label className="field">View as of<input type="date" name="as_of" defaultValue={sp.as_of} /></label><button className="btn" type="submit">Apply</button>{sp.as_of && <Link className="btn btn-ghost" href="/services">Today</Link>}</form>}>
-        Every IT service offering with its effective owner, criticality and resolver teams. Choose a date to see ownership as it was — or will be.
-      </PageHeader>
-      <Flash searchParams={Promise.resolve(sp)} />
-      {!offerings.ok ? <Unavailable error={offerings.error} /> : (
-        <div className={can(s, "registry.manage") ? "grid g-main" : ""}>
-          <Card title={`${offerings.data.items.length} offerings`} sub={`Effective as of ${fmtDate(offerings.data.as_of, true)}`} flush>
-            {offerings.data.items.length === 0 ? <Empty title="No offerings in your scope" icon="layers">Ask an administrator for an offering grant.</Empty> : (
-              <div className="table-wrap"><table className="data">
-                <thead><tr><th>Offering</th><th>Owner team</th><th>Criticality</th><th className="num">Resolvers</th><th>Next change</th></tr></thead>
-                <tbody>{offerings.data.items.map((o: any) => (
-                  <tr key={o.key}>
-                    <th scope="row"><Link href={`/services/${o.key}${qs({ as_of: sp.as_of })}`}>{o.name}</Link><span className="cell-sub mono">{o.key}</span></th>
-                    <td>{o.owner_team_name ?? <Badge tone="neutral">No owner at date</Badge>}<span className="cell-sub">since {fmtDate(o.owner_since)}</span></td>
-                    <td>{o.criticality ? <Badge>{o.criticality}</Badge> : "—"}</td>
-                    <td className="num">{o.resolver_count}</td>
-                    <td>{o.next_change_at ? <Badge tone="warn">{fmtDate(o.next_change_at)}</Badge> : <span className="muted">None scheduled</span>}</td>
-                  </tr>
-                ))}</tbody>
-              </table></div>
-            )}
-          </Card>
-          {can(s, "registry.manage") && teams.ok && (
-            <Card title="Register an offering" sub="Creates the offering with its first ownership version">
-              <form action={createOffering} className="form">
-                <label className="field">Name<input name="name" required maxLength={120} placeholder="e.g. Payroll Service" /></label>
-                <label className="field">Key<span className="hint">Lowercase letters, digits and dashes</span><input name="key" required pattern="[a-z0-9-]+" maxLength={40} placeholder="payroll" /></label>
-                <label className="field">Owner team<select name="owner_team" required>{teams.data.items.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
-                <div className="form-row">
-                  <label className="field">Criticality<select name="criticality" defaultValue="medium"><option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
-                  <label className="field">Effective from<input type="datetime-local" name="effective_at" /></label>
-                </div>
-                <button className="btn btn-primary" type="submit">Create offering</button>
-              </form>
-            </Card>
-          )}
-        </div>
       )}
     </>
   );
@@ -5320,81 +4681,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main id="main" className="content">{children}</main>
       </div>
     </div>
-  );
-}
-</file>
-
-<file path="web/app/(app)/page.tsx">
-import Link from "next/link";
-import { can, load, session } from "../_lib/api";
-import { Badge, Card, Icon, Kpi, PageHeader, Unavailable, fmtDate } from "../_components/ui";
-
-export const metadata = { title: "Home" };
-
-export default async function Home() {
-  const s = await session();
-  const [offerings, teams] = await Promise.all([
-    can(s, "registry.read") ? load("/api/v1/offerings") : Promise.resolve(null),
-    can(s, "registry.read") ? load("/api/v1/teams") : Promise.resolve(null),
-  ]);
-  const items = offerings?.ok ? offerings.data.items : [];
-  const critical = items.filter((o: any) => o.criticality === "critical").length;
-  const scheduled = items.filter((o: any) => o.next_change_at).length;
-  const hour = new Date().getUTCHours();
-  return (
-    <>
-      <PageHeader eyebrow={s.organization.name} title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${s.principal.display_name.split(" ")[0]}`}>
-        Your workspace shows only the capabilities your role grants. Every change you make is versioned and audited.
-      </PageHeader>
-      {offerings && !offerings.ok && <Unavailable error={offerings.error} />}
-      {can(s, "registry.read") && (
-        <div className="grid g4">
-          <Kpi label="Services in scope" value={items.length} icon="layers" foot={s.offering_scope === "organization" ? "Organization-wide" : "Assigned offerings only"} />
-          <Kpi label="Critical services" value={critical} icon="alert" tone="rose" foot="By current criticality" />
-          <Kpi label="Teams" value={teams?.ok ? teams.data.items.length : "—"} icon="users" tone="teal" foot="Support and resolver groups" />
-          <Kpi label="Scheduled ownership changes" value={scheduled} icon="calendar" tone="amber" foot="Future-dated transfers" />
-        </div>
-      )}
-      <div className="grid g-main section">
-        <Card title="Start here" sub="Shortcuts for your role">
-          <div className="grid g2">
-            {can(s, "registry.read") && <Shortcut href="/services" icon="layers" title="Service portfolio" text="Offerings, effective ownership, resolver teams and history as of any date." />}
-            {can(s, "admin.manage") && <Shortcut href="/admin" icon="users" title="Administration" text="Members, role grants and teams. Grant changes take effect on the next request." />}
-            {can(s, "audit.read") && <Shortcut href="/audit" icon="shield" title="Audit trail" text="Append-only record of every change and denied access with correlation IDs." />}
-            {(can(s, "system.read") || can(s, "admin.manage")) && <Shortcut href="/system" icon="server" title="System status" text="Runtime health, worker heartbeat and schema revision." />}
-          </div>
-        </Card>
-        <Card title="Your access" sub="Active role grants resolved by the server">
-          <ul className="list">
-            {s.grants.map((g) => (
-              <li key={g.id}><span>{s.roles.find((r) => r.role === g.role)?.label ?? g.role}</span>
-                <Badge tone={g.scope_type === "org" ? "info" : "violet"}>{g.scope_type === "org" ? "Whole organization" : `Offering: ${g.scope_key}`}</Badge></li>
-            ))}
-            {s.grants.length === 0 && <li className="muted">No active grants — access is denied by default.</li>}
-          </ul>
-        </Card>
-      </div>
-      {can(s, "registry.read") && items.length > 0 && (
-        <Card title="Services at a glance" sub="Current owner and criticality" flush className="section">
-          <div className="table-wrap"><table className="data">
-            <thead><tr><th>Service</th><th>Owner team</th><th>Criticality</th><th className="num">Resolver teams</th><th>Owner since</th></tr></thead>
-            <tbody>{items.map((o: any) => (
-              <tr key={o.key}><th scope="row"><Link href={`/services/${o.key}`}>{o.name}</Link></th><td>{o.owner_team_name ?? "—"}</td>
-                <td><Badge>{o.criticality ?? "unknown"}</Badge></td><td className="num">{o.resolver_count}</td><td>{fmtDate(o.owner_since)}</td></tr>
-            ))}</tbody>
-          </table></div>
-        </Card>
-      )}
-    </>
-  );
-}
-
-function Shortcut({ href, icon, title, text }: { href: string; icon: string; title: string; text: string }) {
-  return (
-    <Link href={href} className="card" style={{ display: "flex", gap: ".8rem", boxShadow: "none", color: "inherit" }}>
-      <span className="icon-tile tile-blue" style={{ width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center", flex: "none" }}><Icon name={icon} /></span>
-      <span><b>{title}</b><span className="cell-sub">{text}</span></span>
-    </Link>
   );
 }
 </file>
@@ -5683,492 +4969,273 @@ ccfb8808a13dad3c873b39308a0fc2535346e0dce1c83603d64a07abee7339c7  web/package-lo
 579061481696ab1f74218dc4e8c03e972c37724e941b9ad65e989d0c4474423e  web/tsconfig.json
 </file>
 
-<file path="backend/app/modules/identity.py">
-"""P01 · Organization, identity, administration, service registry and audit."""
+<file path="backend/app/core.py">
+"""Shared identity, authorization, audit, error and pagination contracts.
+
+The API owns all authority (ADR-02/03): organization and actor are resolved from
+a server-issued session, never from caller input. Capabilities are derived from
+active role grants; offering-scoped grants narrow visibility. Denied foreign
+objects return 404 (existence is not disclosed); known resources with a
+disallowed action return 403.
+"""
+import base64
+import hashlib
+import json
+import os
+import secrets
 import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, Body, Request
+from fastapi import Depends, Header, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
-from app.core import (ROLE_CAPS, ROLE_LABELS, ApiError, CurrentCtx, audit, audit_denied, clamp_limit,
-                      create_session, decode_cursor, encode_cursor, hash_token, identity_adapter, iso, jsonable,
-                      not_found, parse_time, utcnow)
 from app.db import engine
 
-router = APIRouter(prefix="/api/v1")
-SYNTHETIC_ISSUER = "synthetic-local"
+EXPECTED_REVISION = "0002_p01"
+POLICY_VERSION = "rbac-v1"
+SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
+
+ROLE_CAPS = {
+    "org_admin": {"admin.manage", "registry.read", "registry.manage", "audit.read", "records.read",
+                  "portfolio.read", "system.read"},
+    "data_steward": {"registry.read", "records.read", "intake.manage", "quality.read", "integrations.manage",
+                     "integrations.read", "portfolio.read", "system.read"},
+    "operations_manager": {"registry.read", "records.read", "portfolio.read", "briefs.manage",
+                           "investigations.run", "findings.read", "findings.review", "decisions.make",
+                           "interventions.read", "interventions.manage", "improvement.read",
+                           "improvement.manage", "outcomes.approve", "workforce.read", "workforce.named",
+                           "workforce.request", "scenarios.manage", "scenarios.read", "reviews.read",
+                           "reviews.manage", "quality.read", "ai.status", "integrations.read"},
+    "offering_lead": {"registry.read", "records.read", "portfolio.read", "findings.read", "interventions.read",
+                      "interventions.update", "improvement.read", "workforce.read", "workforce.named",
+                      "workforce.request"},
+    "leadership": {"portfolio.read", "reviews.read", "reviews.approve", "reviews.export", "workforce.aggregate",
+                   "scenarios.read", "improvement.read"},
+    "auditor": {"audit.read", "registry.read", "records.read", "portfolio.read", "findings.read",
+                "interventions.read", "improvement.read", "reviews.read", "quality.read", "integrations.read",
+                "ai.status", "system.read"},
+}
+ROLE_LABELS = {"org_admin": "Organization administrator", "data_steward": "Data steward",
+               "operations_manager": "Operations manager", "offering_lead": "Offering lead",
+               "leadership": "Leadership reviewer", "auditor": "Auditor"}
 
 
-# ---------------------------------------------------------------- session
-@router.get("/auth/personas")
-def personas():
-    if identity_adapter() != "synthetic":
-        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
-    with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT p.subject, p.display_name, o.key AS org_key, o.name AS org_name, m.title,
-                   array_agg(DISTINCT g.role) FILTER (WHERE g.role IS NOT NULL) AS roles
-            FROM principal p JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
-            JOIN organization o ON o.id = m.org_id
-            LEFT JOIN role_grant g ON g.org_id = m.org_id AND g.principal_id = p.id
-                 AND (g.valid_to IS NULL OR g.valid_to > now())
-            WHERE p.issuer = :iss GROUP BY p.subject, p.display_name, o.key, o.name, m.title
-            ORDER BY o.key, p.display_name
-        """), {"iss": SYNTHETIC_ISSUER}).mappings().all()
-    return {"adapter": "synthetic", "personas": [dict(r) for r in rows]}
+def seed_id(*parts):
+    return str(uuid.uuid5(SEED_NS, ":".join(parts)))
 
 
-@router.post("/auth/synthetic-login")
-def synthetic_login(body: dict = Body(...)):
-    """Local synthetic identity adapter (ADR-02). Disabled outside local-synthetic mode."""
-    if identity_adapter() != "synthetic":
-        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
-    subject, org_key = body.get("subject"), body.get("org")
-    with engine.begin() as conn:
-        row = conn.execute(text("""
-            SELECT p.id AS principal_id, o.id AS org_id FROM principal p
-            JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
-            JOIN organization o ON o.id = m.org_id
-            WHERE p.issuer = :iss AND p.subject = :s AND (CAST(:o AS text) IS NULL OR o.key = :o)
-            ORDER BY o.key LIMIT 1
-        """), {"iss": SYNTHETIC_ISSUER, "s": subject, "o": org_key}).mappings().one_or_none()
-        if row is None:
-            raise ApiError(401, "UNAUTHENTICATED", "Unknown synthetic identity.")
-        token = create_session(conn, row["principal_id"], row["org_id"])
-    return {"token": token, "expires_in": 12 * 3600}
+def utcnow():
+    return datetime.now(timezone.utc)
 
 
-@router.post("/auth/logout")
-def logout(request: Request):
-    header = request.headers.get("authorization", "")
-    if header.startswith("Bearer "):
-        with engine.begin() as conn:
-            conn.execute(text("UPDATE app_session SET revoked_at = now() WHERE token_hash = :h"),
-                         {"h": hash_token(header[7:])})
-    return {"status": "signed_out"}
-
-
-@router.get("/session")
-def session(ctx=CurrentCtx):
-    return {"principal": {"id": ctx.principal_id, "display_name": ctx.display_name, "subject": ctx.subject},
-            "organization": {"id": ctx.org_id, "key": ctx.org_key, "name": ctx.org_name},
-            "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ctx.roles],
-            "grants": ctx.grants,
-            "offering_scope": "organization" if ctx.offering_scope is None else "restricted",
-            "capabilities": sorted(ctx.caps)}
-
-
-# ---------------------------------------------------------------- helpers
-def offering_by_key(conn, ctx, key, action="read"):
-    row = conn.execute(text("SELECT id, key, name, ownership_version FROM offering WHERE org_id=:o AND key=:k"),
-                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
-    if row is None or not ctx.sees(row["id"]):
-        if row is None:
-            audit_denied(ctx, f"offering.{action}", "offering", key, "not_found_or_foreign")
-        else:
-            audit_denied(ctx, f"offering.{action}", "offering", key, "out_of_scope")
-        raise not_found("offering")
-    return row
-
-
-def team_by_key(conn, ctx, key):
-    row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND key=:k"),
-                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
-    if row is None:
-        raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="team")
-    return row
-
-
-def team_from_body(conn, ctx, body):
-    """Owner team by `owner_team_id` (contract field, team UUID) or `owner_team` (team key), always within the
-    caller's organization: a team id from another organization is indistinguishable from an unknown team."""
-    tid = body.get("owner_team_id")
-    if tid:
-        try:
-            uuid.UUID(str(tid))
-        except ValueError:
-            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
-        row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND id=:id"),
-                           {"o": ctx.org_id, "id": str(tid)}).mappings().one_or_none()
-        if row is None:
-            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
-        return row
-    return team_by_key(conn, ctx, body.get("owner_team"))
-
-
-def owner_as_of(conn, org_id, offering_id, as_of):
-    return conn.execute(text("""
-        SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
-               lower(v.valid) AS valid_from, upper(v.valid) AS valid_to
-        FROM offering_version v JOIN team t ON t.org_id = v.org_id AND t.id = v.owner_team_id
-        WHERE v.org_id = :o AND v.offering_id = :f AND v.valid @> CAST(:t AS timestamptz)
-    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().one_or_none()
-
-
-def resolvers_as_of(conn, org_id, offering_id, as_of):
-    return conn.execute(text("""
-        SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to
-        FROM resolver_relation r JOIN team t ON t.org_id = r.org_id AND t.id = r.resolver_team_id
-        WHERE r.org_id = :o AND r.offering_id = :f AND r.valid @> CAST(:t AS timestamptz) ORDER BY t.name
-    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().all()
-
-
-# ---------------------------------------------------------------- administration
-@router.get("/admin/memberships")
-def memberships(ctx=CurrentCtx):
-    ctx.require("admin.manage")
-    with engine.connect() as conn:
-        members = conn.execute(text("""
-            SELECT p.id, p.display_name, p.subject, m.status, m.title, m.version FROM membership m
-            JOIN principal p ON p.id = m.principal_id WHERE m.org_id = :o ORDER BY p.display_name
-        """), {"o": ctx.org_id}).mappings().all()
-        grants = conn.execute(text("""
-            SELECT g.id, g.principal_id, g.role, g.scope_type, o.key AS scope_key, o.name AS scope_name,
-                   g.valid_from, g.valid_to, g.version,
-                   (g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now())) AS active
-            FROM role_grant g LEFT JOIN offering o ON o.org_id = g.org_id AND o.id = g.scope_id
-            WHERE g.org_id = :o ORDER BY g.created_at
-        """), {"o": ctx.org_id}).mappings().all()
-    out = []
-    for m in members:
-        item = jsonable(m)
-        item["grants"] = [jsonable(g) | {"label": ROLE_LABELS[g["role"]]} for g in grants
-                          if g["principal_id"] == m["id"]]
-        out.append(item)
-    return {"items": out, "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ROLE_CAPS]}
-
-
-@router.post("/admin/memberships", status_code=201)
-def add_membership(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("admin.manage")
-    subject = (body.get("subject") or "").strip().lower()
-    name = (body.get("display_name") or "").strip()
-    if not subject or not name or len(subject) > 120 or len(name) > 120:
-        raise ApiError(422, "INVALID_MEMBER", "subject and display_name are required (max 120 chars).")
-    with engine.begin() as conn:
-        pid = conn.execute(text("""
-            INSERT INTO principal(id, issuer, subject, display_name) VALUES (:id, :iss, :s, :n)
-            ON CONFLICT (issuer, subject) DO UPDATE SET display_name = principal.display_name RETURNING id
-        """), {"id": str(uuid.uuid4()), "iss": SYNTHETIC_ISSUER, "s": subject, "n": name}).scalar_one()
-        created = conn.execute(text("""
-            INSERT INTO membership(org_id, principal_id, title) VALUES (:o, :p, :t)
-            ON CONFLICT DO NOTHING RETURNING principal_id
-        """), {"o": ctx.org_id, "p": pid, "t": body.get("title")}).scalar_one_or_none()
-        if created is None:
-            raise ApiError(409, "ALREADY_MEMBER", "This identity is already a member.")
-        audit(conn, ctx, "membership.create", "principal", pid, after={"subject": subject})
-        if body.get("role"):
-            _create_grant(conn, ctx, str(pid), body["role"], body.get("scope_key"))
-    return {"id": str(pid)}
-
-
-def _create_grant(conn, ctx, principal_id, role, scope_key):
-    if role not in ROLE_CAPS:
-        raise ApiError(422, "INVALID_ROLE", "Unknown role.", field="role")
-    scope_id = None
-    if scope_key:
-        scope_id = offering_by_key(conn, ctx, scope_key)["id"]
-    member = conn.execute(text("SELECT 1 FROM membership WHERE org_id=:o AND principal_id=:p"),
-                          {"o": ctx.org_id, "p": principal_id}).scalar_one_or_none()
-    if member is None:
-        raise not_found("member")
-    gid = str(uuid.uuid4())
-    conn.execute(text("""
-        INSERT INTO role_grant(id, org_id, principal_id, role, scope_type, scope_id, created_by)
-        VALUES (:id, :o, :p, :r, :st, :sid, :by)
-    """), {"id": gid, "o": ctx.org_id, "p": principal_id, "r": role,
-           "st": "offering" if scope_id else "org", "sid": scope_id, "by": ctx.principal_id})
-    audit(conn, ctx, "grant.create", "role_grant", gid, after={"role": role, "scope": scope_key or "org"})
-    return gid
-
-
-@router.post("/admin/grants", status_code=201)
-def create_grant(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("admin.manage")
-    with engine.begin() as conn:
-        gid = _create_grant(conn, ctx, body.get("principal_id"), body.get("role"), body.get("scope_key"))
-    return {"id": gid}
-
-
-@router.put("/admin/grants/{grant_id}")
-def update_grant(grant_id: str, body: dict = Body(...), ctx=CurrentCtx):
-    """Version-bound grant change. action=revoke ends the grant now (takes effect on the next request)."""
-    ctx.require("admin.manage")
-    expected = body.get("expected_version")
-    if not isinstance(expected, int):
-        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
+def parse_time(value, field_name="time"):
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
     try:
-        uuid.UUID(grant_id)
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
-        raise not_found("grant")
-    with engine.begin() as conn:
-        row = conn.execute(text("SELECT * FROM role_grant WHERE id=:id AND org_id=:o FOR UPDATE"),
-                           {"id": grant_id, "o": ctx.org_id}).mappings().one_or_none()
-        if row is None:
-            raise not_found("grant")
-        if row["version"] != expected:
-            raise ApiError(409, "STALE_VERSION", "The grant changed since you loaded it. Refresh and retry.",
-                           current_version=row["version"])
-        if body.get("action") == "revoke":
-            if row["valid_to"] is not None and row["valid_to"] <= utcnow():
-                raise ApiError(409, "ALREADY_REVOKED", "The grant is no longer active.")
-            conn.execute(text("UPDATE role_grant SET valid_to = greatest(now(), valid_from + interval '1 microsecond'),"
-                              " version = version + 1 WHERE id = :id"), {"id": grant_id})
-            audit(conn, ctx, "grant.revoke", "role_grant", grant_id, before={"role": row["role"]},
-                  after={"valid_to": "now"})
+        raise ApiError(422, "INVALID_TIME", f"{field_name} must be an ISO-8601 timestamp", field=field_name)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def iso(value):
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if value else None
+
+
+class ApiError(Exception):
+    def __init__(self, status, code, message, **extra):
+        super().__init__(message)
+        self.status, self.code, self.message, self.extra = status, code, message, extra
+
+
+def error_response(request: Request, exc: ApiError):
+    body = {"code": exc.code, "message": exc.message,
+            "correlation_id": getattr(request.state, "correlation_id", None)}
+    body.update(exc.extra)
+    return JSONResponse({"error": body}, status_code=exc.status)
+
+
+def not_found(kind="resource"):
+    return ApiError(404, "NOT_FOUND", f"The requested {kind} was not found in your scope.")
+
+
+@dataclass
+class Ctx:
+    """Authorization context. Every capability keeps the scope of the grant(s) that confer it (P01-FIND-001):
+    `cap_scopes[cap]` is None when some ORGANIZATION-level grant confers `cap`, otherwise the set of offering ids
+    whose offering-scoped grants confer it. A capability held in one offering never authorizes another, and
+    combining grants never widens an individual grant."""
+    principal_id: str
+    org_id: str
+    org_key: str
+    org_name: str
+    display_name: str
+    subject: str
+    roles: list
+    caps: set  # union of capabilities, for navigation and coarse gates only
+    offering_scope: set | None  # union visibility across all grants; None = every offering in the organization
+    correlation_id: str
+    grants: list = field(default_factory=list)
+    cap_scopes: dict = field(default_factory=dict)
+
+    def scope_for(self, cap):
+        """None = organization-wide; a set of offering ids otherwise (empty when the capability is not held)."""
+        return self.cap_scopes[cap] if cap in self.cap_scopes else set()
+
+    def can(self, cap, offering_id=None):
+        """Without offering_id: the capability is held in at least one scope. With it: held FOR that offering."""
+        if cap not in self.cap_scopes:
+            return False
+        scope = self.cap_scopes[cap]
+        return offering_id is None or scope is None or str(offering_id) in scope
+
+    def can_org(self, cap):
+        return cap in self.cap_scopes and self.cap_scopes[cap] is None
+
+    def require(self, cap, offering_id=None):
+        if not self.can(cap, offering_id):
+            raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability=cap)
+
+    def require_org(self, cap):
+        """Organization-level operations need the capability from an organization-scoped grant."""
+        if not self.can_org(cap):
+            raise ApiError(403, "FORBIDDEN", "This action requires organization-level authority.", capability=cap,
+                           scope="organization")
+
+    def sees(self, offering_id, cap=None):
+        if cap is not None:
+            return self.can(cap, offering_id)
+        return self.offering_scope is None or str(offering_id) in self.offering_scope
+
+    def scope_sql(self, column="offering_id", cap=None):
+        """SQL fragment + params restricting rows to offerings visible (for `cap`, when given)."""
+        scope = self.offering_scope if cap is None else self.scope_for(cap)
+        if scope is None:
+            return "TRUE", {}
+        return f"{column} = ANY(CAST(:scope_ids AS uuid[]))", {"scope_ids": list(scope)}
+
+
+def hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_session(conn, principal_id, org_id, hours=12):
+    token = secrets.token_urlsafe(32)
+    conn.execute(text("INSERT INTO app_session(token_hash, principal_id, org_id, expires_at) "
+                      "VALUES (:h, :p, :o, now() + make_interval(hours => :hrs))"),
+                 {"h": hash_token(token), "p": principal_id, "o": org_id, "hrs": hours})
+    return token
+
+
+def load_ctx(conn, token, correlation_id):
+    row = conn.execute(text("""
+        SELECT s.principal_id, s.org_id, o.key AS org_key, o.name AS org_name, p.display_name, p.subject
+        FROM app_session s JOIN principal p ON p.id = s.principal_id JOIN organization o ON o.id = s.org_id
+        JOIN membership m ON m.org_id = s.org_id AND m.principal_id = s.principal_id AND m.status = 'active'
+        WHERE s.token_hash = :h AND s.revoked_at IS NULL AND s.expires_at > now()
+    """), {"h": hash_token(token)}).mappings().one_or_none()
+    if row is None:
+        return None
+    grants = conn.execute(text("""
+        SELECT g.id, g.role, g.scope_type, g.scope_id, g.version, o.key AS scope_key
+        FROM role_grant g LEFT JOIN offering o ON o.org_id = g.org_id AND o.id = g.scope_id
+        WHERE g.org_id = :o AND g.principal_id = :p AND g.valid_from <= now()
+          AND (g.valid_to IS NULL OR g.valid_to > now())
+    """), {"o": row["org_id"], "p": row["principal_id"]}).mappings().all()
+    caps, roles, scope, cap_scopes = set(), [], set(), {}
+    org_wide = False
+    for g in grants:
+        role_caps = ROLE_CAPS.get(g["role"], set())
+        caps |= role_caps
+        roles.append(g["role"])
+        if g["scope_type"] == "org":
+            org_wide = True
+            for cap in role_caps:
+                cap_scopes[cap] = None
         else:
-            valid_to = parse_time(body.get("valid_to"), "valid_to")
-            conn.execute(text("UPDATE role_grant SET valid_to = :vt, version = version + 1 WHERE id = :id"),
-                         {"vt": valid_to, "id": grant_id})
-            audit(conn, ctx, "grant.update", "role_grant", grant_id, after={"valid_to": iso(valid_to)})
-        version = conn.execute(text("SELECT version FROM role_grant WHERE id=:id"), {"id": grant_id}).scalar_one()
-    return {"id": grant_id, "version": version}
+            scope.add(str(g["scope_id"]))
+            for cap in role_caps:
+                if cap_scopes.get(cap, set()) is not None:
+                    cap_scopes.setdefault(cap, set()).add(str(g["scope_id"]))
+    return Ctx(str(row["principal_id"]), str(row["org_id"]), row["org_key"], row["org_name"],
+               row["display_name"], row["subject"], sorted(set(roles)), caps,
+               None if org_wide else scope, correlation_id,
+               [{"id": str(g["id"]), "role": g["role"], "scope_type": g["scope_type"],
+                 "scope_key": g["scope_key"], "version": g["version"]} for g in grants], cap_scopes)
 
 
-# ---------------------------------------------------------------- teams
-@router.get("/teams")
-def teams(ctx=CurrentCtx):
-    ctx.require("registry.read")
+def current(request: Request, authorization: str | None = Header(default=None)) -> Ctx:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise ApiError(401, "UNAUTHENTICATED", "Sign in to continue.")
     with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT t.id, t.key, t.name, t.kind,
-              (SELECT count(*) FROM team_member tm WHERE tm.org_id = t.org_id AND tm.team_id = t.id) AS members,
-              (SELECT count(*) FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
-                 AND v.valid @> now()) AS owned_offerings,
-              (SELECT count(*) FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
-                 AND r.valid @> now()) AS resolver_links
-            FROM team t WHERE t.org_id = :o ORDER BY t.name
-        """), {"o": ctx.org_id}).mappings().all()
-    return {"items": [jsonable(r) for r in rows]}
+        ctx = load_ctx(conn, authorization[7:], getattr(request.state, "correlation_id", None))
+    if ctx is None:
+        raise ApiError(401, "UNAUTHENTICATED", "Your session has expired or was revoked.")
+    return ctx
 
 
-@router.post("/teams", status_code=201)
-def create_team(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    key, name, kind = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip(), body.get("kind")
-    if not key.replace("-", "").isalnum() or not name or kind not in ("support", "resolver"):
-        raise ApiError(422, "INVALID_TEAM", "key (letters, digits, dashes), name and kind are required.")
+CurrentCtx = Depends(current)
+
+
+def audit(conn, ctx, action, target_type, target_id, result="success", before=None, after=None,
+          actor_kind="principal"):
+    conn.execute(text("""
+        INSERT INTO audit_event(org_id, actor_id, actor_kind, action, target_type, target_id, result,
+                                correlation_id, policy_version, before_ref, after_ref)
+        VALUES (:org, :actor, :kind, :action, :tt, :tid, :result, :cid, :pv,
+                CAST(:before AS jsonb), CAST(:after AS jsonb))
+    """), {"org": ctx.org_id if ctx else None, "actor": ctx.principal_id if ctx else None, "kind": actor_kind,
+           "action": action, "tt": target_type, "tid": str(target_id) if target_id else None, "result": result,
+           "cid": ctx.correlation_id if ctx else None, "pv": POLICY_VERSION,
+           "before": json.dumps(before, default=str) if before is not None else None,
+           "after": json.dumps(after, default=str) if after is not None else None})
+
+
+def audit_denied(ctx, action, target_type, target_id, reason):
+    """Record a scope-safe denial in its own transaction (business state unchanged)."""
     with engine.begin() as conn:
-        tid = str(uuid.uuid4())
-        try:
-            conn.execute(text("INSERT INTO team(id, org_id, key, name, kind) VALUES (:id,:o,:k,:n,:kind)"),
-                         {"id": tid, "o": ctx.org_id, "k": key, "n": name, "kind": kind})
-        except IntegrityError:
-            raise ApiError(409, "DUPLICATE_KEY", "A team with this key already exists.")
-        audit(conn, ctx, "team.create", "team", tid, after={"key": key})
-    return {"id": tid}
+        audit(conn, ctx, action, target_type, target_id, result=f"denied:{reason}")
 
 
-# ---------------------------------------------------------------- offerings
-@router.get("/offerings")
-def offerings(as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    clause, params = ctx.scope_sql("f.id")
-    with engine.connect() as conn:
-        rows = conn.execute(text(f"""
-            SELECT f.id, f.key, f.name, f.ownership_version, t.key AS owner_team, t.name AS owner_team_name,
-                   v.criticality, v.calendar_key, lower(v.valid) AS owner_since,
-                   (SELECT count(*) FROM resolver_relation r WHERE r.org_id=f.org_id AND r.offering_id=f.id
-                      AND r.valid @> CAST(:t AS timestamptz)) AS resolver_count,
-                   (SELECT min(lower(v2.valid)) FROM offering_version v2 WHERE v2.org_id=f.org_id
-                      AND v2.offering_id=f.id AND lower(v2.valid) > CAST(:t AS timestamptz)) AS next_change_at
-            FROM offering f
-            LEFT JOIN offering_version v ON v.org_id=f.org_id AND v.offering_id=f.id AND v.valid @> CAST(:t AS timestamptz)
-            LEFT JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
-            WHERE f.org_id = :o AND {clause} ORDER BY f.name
-        """), {"o": ctx.org_id, "t": at, **params}).mappings().all()
-    return {"as_of": iso(at), "items": [jsonable(r) for r in rows]}
+def encode_cursor(value):
+    return base64.urlsafe_b64encode(json.dumps(value, default=str).encode()).decode()
 
 
-@router.post("/offerings", status_code=201)
-def create_offering(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    key, name = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip()
-    criticality = body.get("criticality", "medium")
-    if not key.replace("-", "").isalnum() or not name or criticality not in ("critical", "high", "medium", "low"):
-        raise ApiError(422, "INVALID_OFFERING", "key, name and a valid criticality are required.")
-    effective = parse_time(body.get("effective_at"), "effective_at") or utcnow()
-    with engine.begin() as conn:
-        team = team_from_body(conn, ctx, body)
-        oid = str(uuid.uuid4())
-        try:
-            conn.execute(text("INSERT INTO offering(id, org_id, key, name) VALUES (:id,:o,:k,:n)"),
-                         {"id": oid, "o": ctx.org_id, "k": key, "n": name})
-        except IntegrityError:
-            raise ApiError(409, "DUPLICATE_KEY", "An offering with this key already exists.")
-        conn.execute(text("""
-            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
-                                         created_by)
-            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:from, NULL, '[)'), :by)
-        """), {"id": str(uuid.uuid4()), "o": ctx.org_id, "f": oid, "t": team["id"], "c": criticality,
-               "cal": body.get("calendar_key") or "standard", "from": effective, "by": ctx.principal_id})
-        audit(conn, ctx, "offering.create", "offering", oid, after={"key": key, "owner": team["key"]})
-    return {"id": oid, "key": key}
+def decode_cursor(cursor):
+    if not cursor:
+        return None
+    try:
+        return json.loads(base64.urlsafe_b64decode(cursor.encode()))
+    except (ValueError, json.JSONDecodeError):
+        raise ApiError(422, "INVALID_CURSOR", "The pagination cursor is not valid.")
 
 
-@router.get("/offerings/{key}")
-def offering_detail(key: str, as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    with engine.connect() as conn:
-        off = offering_by_key(conn, ctx, key)
-        owner = owner_as_of(conn, ctx.org_id, off["id"], at)
-        resolvers = resolvers_as_of(conn, ctx.org_id, off["id"], at)
-    return {"as_of": iso(at), "offering": jsonable(off), "owner": jsonable(owner) if owner else None,
-            "resolvers": [jsonable(r) for r in resolvers]}
+def clamp_limit(limit, default=50, maximum=200):
+    try:
+        value = int(limit or default)
+    except ValueError:
+        raise ApiError(422, "INVALID_LIMIT", "limit must be an integer")
+    return max(1, min(value, maximum))
 
 
-@router.get("/offerings/{key}/history")
-def offering_history(key: str, as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    with engine.connect() as conn:
-        off = offering_by_key(conn, ctx, key)
-        versions = conn.execute(text("""
-            SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
-                   lower(v.valid) AS valid_from, upper(v.valid) AS valid_to, v.created_at,
-                   p.display_name AS created_by, v.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
-            FROM offering_version v JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
-            LEFT JOIN principal p ON p.id = v.created_by
-            WHERE v.org_id=:o AND v.offering_id=:f ORDER BY lower(v.valid)
-        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
-        relations = conn.execute(text("""
-            SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to,
-                   r.version, r.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
-            FROM resolver_relation r JOIN team t ON t.org_id=r.org_id AND t.id=r.resolver_team_id
-            WHERE r.org_id=:o AND r.offering_id=:f ORDER BY lower(r.valid), t.name
-        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
-    return {"as_of": iso(at), "offering": jsonable(off), "ownership": [jsonable(v) for v in versions],
-            "resolver_relations": [jsonable(r) for r in relations]}
+def jsonable(row):
+    out = {}
+    for key, value in dict(row).items():
+        if isinstance(value, datetime):
+            out[key] = iso(value)
+        elif isinstance(value, uuid.UUID):
+            out[key] = str(value)
+        else:
+            out[key] = value
+    return out
 
 
-@router.put("/offerings/{key}/ownership")
-def transfer_ownership(key: str, body: dict = Body(...), ctx=CurrentCtx):
-    """Append a new effective-dated ownership version; the prior version is closed at effective_at."""
-    ctx.require("registry.manage")
-    expected = body.get("expected_version")
-    if not isinstance(expected, int):
-        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
-    effective = parse_time(body.get("effective_at"), "effective_at")
-    if effective is None:
-        raise ApiError(422, "EFFECTIVE_AT_REQUIRED", "effective_at is required.", field="effective_at")
-    with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "transfer")
-        locked = conn.execute(text("SELECT ownership_version FROM offering WHERE id=:id FOR UPDATE"),
-                              {"id": off["id"]}).scalar_one()
-        if locked != expected:
-            raise ApiError(409, "STALE_VERSION", "Ownership changed since you loaded it. Refresh and retry.",
-                           current_version=locked)
-        team = team_from_body(conn, ctx, body)
-        later = conn.execute(text("""SELECT count(*) FROM offering_version WHERE org_id=:o AND offering_id=:f
-                                     AND lower(valid) >= :e"""),
-                             {"o": ctx.org_id, "f": off["id"], "e": effective}).scalar_one()
-        if later:
-            raise ApiError(409, "OVERLAPPING_PERIOD",
-                           "A later ownership version already exists; effective dates cannot overlap.")
-        prior = conn.execute(text("""SELECT id, criticality, calendar_key, owner_team_id FROM offering_version
-                                     WHERE org_id=:o AND offering_id=:f AND valid @> CAST(:e AS timestamptz)"""),
-                             {"o": ctx.org_id, "f": off["id"], "e": effective}).mappings().one_or_none()
-        if prior is None:
-            raise ApiError(409, "NO_PRIOR_VERSION", "No ownership version is effective at that time.")
-        conn.execute(text("UPDATE offering_version SET valid = tstzrange(lower(valid), :e, '[)') WHERE id=:id"),
-                     {"e": effective, "id": prior["id"]})
-        new_id = str(uuid.uuid4())
-        conn.execute(text("""
-            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
-                                         created_by)
-            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:e, NULL, '[)'), :by)
-        """), {"id": new_id, "o": ctx.org_id, "f": off["id"], "t": team["id"],
-               "c": body.get("criticality") or prior["criticality"], "cal": prior["calendar_key"],
-               "e": effective, "by": ctx.principal_id})
-        conn.execute(text("UPDATE offering SET ownership_version = ownership_version + 1 WHERE id=:id"),
-                     {"id": off["id"]})
-        audit(conn, ctx, "offering.ownership.transfer", "offering", off["id"],
-              before={"version_id": str(prior["id"])},
-              after={"version_id": new_id, "owner": team["key"], "effective_at": iso(effective)})
-    return {"offering": key, "ownership_version": expected + 1, "version_id": new_id,
-            "effective_at": iso(effective), "correlation_id": ctx.correlation_id}
-
-
-@router.get("/offerings/{key}/resolver-relations")
-def resolver_relations(key: str, as_of: str | None = None, ctx=CurrentCtx):
-    ctx.require("registry.read")
-    at = parse_time(as_of, "as_of") or utcnow()
-    with engine.connect() as conn:
-        off = offering_by_key(conn, ctx, key)
-        return {"as_of": iso(at), "items": [jsonable(r) for r in resolvers_as_of(conn, ctx.org_id, off["id"], at)]}
-
-
-@router.post("/offerings/{key}/resolver-relations", status_code=201)
-def add_resolver(key: str, body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    start = parse_time(body.get("effective_from"), "effective_from") or utcnow()
-    end = parse_time(body.get("effective_to"), "effective_to")
-    if end and end <= start:
-        raise ApiError(422, "INVALID_RANGE", "effective_to must be after effective_from.")
-    with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "resolver")
-        team = team_by_key(conn, ctx, body.get("resolver_team"))
-        rid = str(uuid.uuid4())
-        try:
-            with conn.begin_nested():
-                conn.execute(text("""
-                    INSERT INTO resolver_relation(id, org_id, offering_id, resolver_team_id, valid, created_by)
-                    VALUES (:id, :o, :f, :t, tstzrange(:s, :e, '[)'), :by)
-                """), {"id": rid, "o": ctx.org_id, "f": off["id"], "t": team["id"], "s": start, "e": end,
-                       "by": ctx.principal_id})
-        except IntegrityError:
-            raise ApiError(409, "OVERLAPPING_PERIOD", "This resolver link overlaps an existing period.")
-        audit(conn, ctx, "offering.resolver.add", "offering", off["id"],
-              after={"relation_id": rid, "team": team["key"], "from": iso(start), "to": iso(end)})
-    return {"id": rid}
-
-
-@router.put("/offerings/{key}/resolver-relations/{relation_id}")
-def end_resolver(key: str, relation_id: str, body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
-    end = parse_time(body.get("effective_to"), "effective_to") or utcnow()
-    with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "resolver")
-        row = conn.execute(text("""SELECT id, version, lower(valid) AS s, upper(valid) AS e FROM resolver_relation
-                                   WHERE id=CAST(:id AS uuid) AND org_id=:o AND offering_id=:f FOR UPDATE"""),
-                           {"id": relation_id, "o": ctx.org_id, "f": off["id"]}).mappings().one_or_none()
-        if row is None:
-            raise not_found("resolver relation")
-        if row["version"] != body.get("expected_version"):
-            raise ApiError(409, "STALE_VERSION", "The relation changed since you loaded it.")
-        if end <= row["s"]:
-            raise ApiError(422, "INVALID_RANGE", "End must be after the start of the relation.")
-        conn.execute(text("UPDATE resolver_relation SET valid = tstzrange(lower(valid), :e, '[)'),"
-                          " version = version + 1 WHERE id = :id"), {"e": end, "id": row["id"]})
-        audit(conn, ctx, "offering.resolver.end", "offering", off["id"],
-              after={"relation_id": relation_id, "to": iso(end)})
-    return {"id": relation_id, "version": row["version"] + 1}
-
-
-# ---------------------------------------------------------------- audit
-@router.get("/audit/events")
-def audit_events(target_type: str | None = None, action: str | None = None, target_id: str | None = None,
-                 limit: str | None = None,
-                 cursor: str | None = None, ctx=CurrentCtx):
-    ctx.require("audit.read")
-    lim = clamp_limit(limit)
-    after = decode_cursor(cursor)
-    with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT a.id, a.at, a.action, a.target_type, a.target_id, a.result, a.correlation_id, a.policy_version,
-                   a.actor_kind, p.display_name AS actor, a.after_ref
-            FROM audit_event a LEFT JOIN principal p ON p.id = a.actor_id
-            WHERE a.org_id = :o AND (CAST(:tt AS text) IS NULL OR a.target_type = :tt)
-              AND (CAST(:ac AS text) IS NULL OR a.action LIKE :ac || '%')
-              AND (CAST(:tid AS text) IS NULL OR a.target_id = :tid)
-              AND (CAST(:after AS bigint) IS NULL OR a.id < :after)
-            ORDER BY a.id DESC LIMIT :lim
-        """), {"o": ctx.org_id, "tt": target_type, "ac": action, "tid": target_id, "after": after, "lim": lim + 1}).mappings().all()
-    items = [jsonable(r) for r in rows[:lim]]
-    return {"items": items, "next_cursor": encode_cursor(rows[lim - 1]["id"]) if len(rows) > lim else None}
+def identity_adapter():
+    return os.getenv("IDENTITY_ADAPTER", "synthetic")
 </file>
 
 <file path="backend/app/main.py">
@@ -6509,6 +5576,155 @@ SQLAlchemy==2.1.9
 uvicorn==0.55.0
 </file>
 
+<file path="docs/evidence/p01/backend-tests.txt">
+test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
+ok
+test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
+test_contract_owner_team_id (tests.test_p01_identity.P01Identity.test_contract_owner_team_id)
+Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write. ... {"event": "http_request", "correlation_id": "0c089d89-59b3-4b24-9374-fa699b7cb7e5", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 16}
+ok
+test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "3312499d-e60f-4775-b0f9-4a65ab9d7687", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 16}
+ok
+test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "3706ddae-806d-4e69-bcf5-936a1ebe0850", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 16}
+ok
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "21832b39-1dc0-4fa3-8786-fcd5a5abb3db", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 12}
+ok
+test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "44e3876e-de31-42da-9bd9-63e9d566e7c6", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 18}
+ok
+test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "2489b7d1-a442-46c3-a9d6-91c75e819ff6", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 28}
+ok
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "3e789ff0-6942-463a-a9d4-914f595b7694", "route": "/api/v1/session", "status": 200, "elapsed_ms": 10}
+ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.722s
+
+OK
+</file>
+
+<file path="docs/evidence/p01/repomix-run.txt">
+📦 Repomix v1.19.0
+
+No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
+
+[?25l⠋ Initializing...
+
+
+[?25l⠙ Searching for files...
+
+
+[?25l⠹ Searching for files...
+
+
+[?25l⠸ Searching for files...
+
+
+[?25l⠼ Searching for files...
+
+
+[?25l⠴ Collecting files...
+
+
+[?25l⠦ Processing file... (86/86) SOURCE_MANIFEST.sha256
+
+
+[?25l⠧ Processing file... (86/86) SOURCE_MANIFEST.sha256
+
+
+[?25l⠇ Processing file... (86/86) SOURCE_MANIFEST.sha256
+
+
+[?25l⠏ Processing file... (86/86) SOURCE_MANIFEST.sha256
+
+
+[?25l⠋ Processing file... (86/86) SOURCE_MANIFEST.sha256
+
+
+[?25l⠙ Running security check... (50/86) docs/p00/P00_SOURCE_ACCEPTANCE.md
+
+
+[?25l⠹ Generating output...
+
+
+[?25l⠸ Generating output...
+
+
+[?25l⠼ Calculating metrics... (86/86) docs/p01/P01_PHASE_REPORT.md
+
+
+[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+──────────────────────────────
+1.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 8.1%)
+2.  backend/app/modules/identity.py (6,900 tokens, 27,549 chars, 7.1%)
+3.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 6.9%)
+4.  web/app/styles.css (5,624 tokens, 17,004 chars, 5.8%)
+5.  web/app/_components/ui.tsx (4,077 tokens, 9,637 chars, 4.2%)
+
+🔎 Security Check:
+──────────────────
+✔ No suspicious files detected.
+
+📄 Binary Files Detected:
+─────────────────────────
+2 files detected as binary by content inspection:
+1. docs/evidence/p01/web-build.txt
+2. docs/evidence/p01/web-typecheck.txt
+
+These files have been excluded from the output.
+Please review these files if you expected them to contain text content.
+
+📊 Pack Summary:
+────────────────
+  Total Files: 86 files
+ Total Tokens: 96,625 tokens
+  Total Chars: 3,44,878 chars
+       Output: <RUNTIME>\evidence\p01\repomix-p01-becf5d4.xml
+     Security: ✔ No suspicious files detected
+
+🎉 All Done!
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at https://repomix.com
+</file>
+
+<file path="docs/evidence/p01/TESTED_COMMIT">
+becf5d435f0e2ef14fba57f532a414c96450f079
+</file>
+
+<file path="docs/evidence/p01/ui-journey.txt">
+PASS: p01-login (anonymous /login)
+PASS: p01-home-admin (admin@demo /)
+PASS: p01-services (admin@demo /services)
+PASS: p01-service-identity (admin@demo /services/identity)
+PASS: p01-service-identity-asof-2025 (admin@demo /services/identity?as_of=2025-09-01)
+PASS: p01-admin (admin@demo /admin)
+PASS: p01-admin-teams (admin@demo /admin?tab=teams)
+PASS: p01-audit (auditor@demo /audit)
+PASS: p01-lead-scoped (lead.identity@demo /services)
+PASS: p01-other-org (admin@other /services)
+PASS: p01-u01-transfer (admin@demo /services/developer)
+PASS: p01-u01-grant (admin@demo /admin)
+PASS: p01-u01-audit-after (auditor@demo /audit)
+</file>
+
+<file path="docs/p01/P01_ACCEPTANCE_LEDGER.csv">
+phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
+P01,P01-F01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Transfer ownership at a future date,Earlier and current queries resolve the correct effective owner.,"test_contract_owner_team_id: a transfer by owner_team_id resolves the earlier and later owner correctly, and a foreign-organization team id is rejected with no new version. test_f01_*: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-S01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,"Request another organization's offering, grant and audit by ID",No record or existence leak; audit captures safe disposition.,"test_s01_*: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited",PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-S02,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Revoke an offering grant before refresh,Subsequent server request denies access even if UI had a stale action.,test_s02_*: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-I01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Submit overlapping ownership updates or a cross-org resolver edge,Database or domain constraint rejects without partial writes.,test_i01_*: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+P01,P01-U01,"VA-02, VA-12","BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,Migrated and seeded synthetic database at predecessor P00,Complete registry and scoped granting journey in browser,Required screens operate on persistent authorized state.,"ui-journey.txt: 13 steps PASS, including a browser ownership transfer, add member with scoped grant, revoke, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data",PASS,docs/p01/P01_PHASE_REPORT.md#acceptance-coverage,FDE engineer
+P01,P01-REG,regression,"BR-003, BR-021, BR-022",p01-identity-service-management,becf5d435f0e2ef14fba57f532a414c96450f079,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,See backend-tests.txt,PASS,docs/evidence/p01/backend-tests.txt,FDE engineer
+</file>
+
 <file path="scripts/smoke.py">
 """Check running local-synthetic API and web services."""
 import argparse
@@ -6554,6 +5770,510 @@ def main():
 
 if __name__ == "__main__":
     main()
+</file>
+
+<file path="web/app/_lib/api.ts">
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+/* Same-origin BFF client (ADR-02). The session token lives in an HttpOnly cookie
+   and is forwarded server-side only; the browser never talks to the API directly. */
+
+export const SESSION_COOKIE = "p15_session";
+const ORIGIN = process.env.OPS_API_ORIGIN ?? "http://127.0.0.1:8000";
+
+export type ApiError = { code: string; message: string; correlation_id?: string; [k: string]: unknown };
+export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: ApiError };
+
+type Init = { method?: string; json?: unknown; form?: FormData; token?: string | null; headers?: Record<string, string> };
+
+export async function api<T = any>(path: string, init: Init = {}): Promise<ApiResult<T>> {
+  const token = init.token === undefined ? (await cookies()).get(SESSION_COOKIE)?.value : init.token;
+  const headers: Record<string, string> = { ...(init.headers ?? {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let body: BodyInit | undefined;
+  if (init.json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(init.json); }
+  if (init.form) body = init.form;
+  try {
+    const response = await fetch(new URL(path, ORIGIN), {
+      method: init.method ?? (body ? "POST" : "GET"), headers, body, cache: "no-store", signal: AbortSignal.timeout(8000),
+    });
+    const text = await response.text();
+    const parsed = text ? JSON.parse(text) : {};
+    if (response.ok) return { ok: true, status: response.status, data: parsed as T };
+    return { ok: false, status: response.status, error: parsed.error ?? { code: `HTTP_${response.status}`, message: "Request failed." } };
+  } catch {
+    return { ok: false, status: 503, error: { code: "API_UNAVAILABLE", message: "The Operations Intelligence API is unavailable." } };
+  }
+}
+
+/** Fetch for a page: redirect to sign-in when the session is missing or expired. */
+export async function load<T = any>(path: string): Promise<ApiResult<T>> {
+  const result = await api<T>(path);
+  if (!result.ok && result.status === 401) redirect("/login?expired=1");
+  return result;
+}
+
+export type Session = {
+  principal: { id: string; display_name: string; subject: string };
+  organization: { id: string; key: string; name: string };
+  roles: { role: string; label: string }[];
+  grants: { id: string; role: string; scope_type: string; scope_key: string | null; version: number }[];
+  offering_scope: "organization" | "restricted";
+  capabilities: string[];
+  org_capabilities?: string[];
+};
+
+export async function session(): Promise<Session> {
+  const result = await load<Session>("/api/v1/session");
+  if (!result.ok) redirect(`/login?error=${encodeURIComponent(result.error.code)}`);
+  return result.data;
+}
+
+export const can = (s: Session, cap: string) => s.capabilities.includes(cap);
+/** Capability conferred by an organization-level grant (needed for organization-wide operations). */
+export const canOrg = (s: Session, cap: string) => (s.org_capabilities ?? []).includes(cap);
+
+/** Build a redirect target that carries a flash message back to the page. */
+export function flash(path: string, result: ApiResult<any>, okMessage: string): string {
+  const sep = path.includes("?") ? "&" : "?";
+  if (result.ok) return `${path}${sep}ok=${encodeURIComponent(okMessage)}`;
+  const e = result.error;
+  return `${path}${sep}error=${encodeURIComponent(e.code)}&msg=${encodeURIComponent(e.message ?? "")}${e.correlation_id ? `&cid=${e.correlation_id}` : ""}`;
+}
+
+export function qs(params: Record<string, string | undefined | null>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) p.set(k, v);
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+</file>
+
+<file path="web/app/(app)/admin/page.tsx">
+import { redirect } from "next/navigation";
+import { api, canOrg, flash, load, session } from "../../_lib/api";
+import { Badge, Card, Empty, Flash, PageHeader, Unavailable, fmtDate, initials } from "../../_components/ui";
+
+export const metadata = { title: "Administration" };
+
+async function addMember(formData: FormData) {
+  "use server";
+  const result = await api("/api/v1/admin/memberships", { json: {
+    subject: formData.get("subject"), display_name: formData.get("display_name"), title: formData.get("title"),
+    role: formData.get("role") || undefined, scope_key: formData.get("scope_key") || undefined } });
+  redirect(flash("/admin", result, `${formData.get("display_name")} added.`));
+}
+
+async function addGrant(formData: FormData) {
+  "use server";
+  const result = await api("/api/v1/admin/grants", { json: {
+    principal_id: formData.get("principal_id"), role: formData.get("role"), scope_key: formData.get("scope_key") || undefined } });
+  redirect(flash("/admin", result, "Grant added. It applies from the member's next request."));
+}
+
+async function revoke(formData: FormData) {
+  "use server";
+  const result = await api(`/api/v1/admin/grants/${formData.get("id")}`, { method: "PUT", json: {
+    action: "revoke", expected_version: Number(formData.get("version")) } });
+  redirect(flash("/admin", result, "Grant revoked. The next server request from that member is denied."));
+}
+
+async function addTeam(formData: FormData) {
+  "use server";
+  const result = await api("/api/v1/teams", { json: { key: formData.get("key"), name: formData.get("name"), kind: formData.get("kind") } });
+  redirect(flash("/admin?tab=teams", result, `Team ${formData.get("name")} created.`));
+}
+
+export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await session();
+  const sp = await searchParams;
+  if (!canOrg(s, "admin.manage")) return <><PageHeader title="Administration" /><Unavailable error={{ code: "FORBIDDEN", message: "Your role does not include administration." }} /></>;
+  const tab = sp.tab === "teams" ? "teams" : "members";
+  const [members, offerings, teams] = await Promise.all([load("/api/v1/admin/memberships"), load("/api/v1/offerings"), load("/api/v1/teams")]);
+  return (
+    <>
+      <PageHeader eyebrow="Governance" title="Administration">
+        Manage who belongs to {s.organization.name} and what they may see and do. Grants are deny-by-default, never span organizations, and are version-bound.
+      </PageHeader>
+      <nav className="tabs" aria-label="Administration sections">
+        <a href="/admin" aria-current={tab === "members" ? "page" : undefined}>Members and grants</a>
+        <a href="/admin?tab=teams" aria-current={tab === "teams" ? "page" : undefined}>Team directory</a>
+      </nav>
+      <Flash searchParams={Promise.resolve(sp)} />
+      {tab === "members" && (!members.ok ? <Unavailable error={members.error} /> : (
+        <div className="grid g-main">
+          <Card title={`${members.data.items.length} members`} flush>
+            <div className="table-wrap"><table className="data">
+              <thead><tr><th>Member</th><th>Grants</th><th>Status</th></tr></thead>
+              <tbody>{members.data.items.map((m: any) => (
+                <tr key={m.id}>
+                  <th scope="row"><div style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><span className="avatar" style={{ width: 30, height: 30, fontSize: ".72rem" }} aria-hidden="true">{initials(m.display_name)}</span>
+                    <span>{m.display_name}<span className="cell-sub">{m.title ?? m.subject}</span></span></div></th>
+                  <td><div className="stack" style={{ display: "grid", gap: ".35rem" }}>{m.grants.length === 0 && <span className="muted small">No grants — no access</span>}
+                    {m.grants.map((g: any) => (
+                      <div key={g.id} style={{ display: "flex", gap: ".4rem", alignItems: "center", flexWrap: "wrap" }}>
+                        <Badge tone={g.active ? "info" : "neutral"}>{g.label}</Badge>
+                        <span className="small muted">{g.scope_type === "org" ? "organization" : g.scope_name}{g.valid_to ? ` · until ${fmtDate(g.valid_to, true)}` : ""}</span>
+                        {g.active ? <form action={revoke} className="inline"><input type="hidden" name="id" value={g.id} /><input type="hidden" name="version" value={g.version} />
+                          <button className="btn btn-sm btn-danger" type="submit" aria-label={`Revoke ${g.label} from ${m.display_name}`}>Revoke</button></form> : <Badge tone="revoked">revoked</Badge>}
+                      </div>))}</div></td>
+                  <td><Badge>{m.status}</Badge></td>
+                </tr>))}</tbody>
+            </table></div>
+          </Card>
+          <div className="stack">
+            <Card title="Add member" sub="Synthetic identity in this environment">
+              <form action={addMember} className="form">
+                <label className="field">Display name<input name="display_name" required maxLength={120} /></label>
+                <label className="field">Identity subject<input name="subject" required maxLength={120} placeholder="name@demo" /></label>
+                <label className="field">Job title<input name="title" maxLength={120} /></label>
+                <RoleScope roles={members.data.roles} offerings={offerings.ok ? offerings.data.items : []} optional />
+                <button className="btn btn-primary" type="submit">Add member</button>
+              </form>
+            </Card>
+            <Card title="Grant a role">
+              <form action={addGrant} className="form">
+                <label className="field">Member<select name="principal_id" required>{members.data.items.map((m: any) => <option key={m.id} value={m.id}>{m.display_name}</option>)}</select></label>
+                <RoleScope roles={members.data.roles} offerings={offerings.ok ? offerings.data.items : []} />
+                <button className="btn" type="submit">Add grant</button>
+              </form>
+            </Card>
+          </div>
+        </div>
+      ))}
+      {tab === "teams" && (!teams.ok ? <Unavailable error={teams.error} /> : (
+        <div className="grid g-main">
+          <Card title="Team directory" flush>
+            {teams.data.items.length === 0 ? <Empty title="No teams yet" /> : (
+              <div className="table-wrap"><table className="data">
+                <thead><tr><th>Team</th><th>Type</th><th className="num">Owned offerings</th><th className="num">Resolver links</th><th className="num">Members</th></tr></thead>
+                <tbody>{teams.data.items.map((t: any) => <tr key={t.key}><th scope="row">{t.name}<span className="cell-sub mono">{t.key}</span></th><td><Badge tone={t.kind === "resolver" ? "info" : "violet"}>{t.kind}</Badge></td><td className="num">{t.owned_offerings}</td><td className="num">{t.resolver_links}</td><td className="num">{t.members}</td></tr>)}</tbody>
+              </table></div>
+            )}
+          </Card>
+          <Card title="Create team">
+            <form action={addTeam} className="form">
+              <label className="field">Name<input name="name" required maxLength={120} /></label>
+              <label className="field">Key<input name="key" required pattern="[a-z0-9-]+" maxLength={40} /></label>
+              <label className="field">Type<select name="kind"><option value="resolver">Resolver</option><option value="support">Support</option></select></label>
+              <button className="btn btn-primary" type="submit">Create team</button>
+            </form>
+          </Card>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function RoleScope({ roles, offerings, optional }: { roles: { role: string; label: string }[]; offerings: any[]; optional?: boolean }) {
+  return (
+    <div className="form-row">
+      <label className="field">Role<select name="role" required={!optional}>{optional && <option value="">No role yet</option>}{roles.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select></label>
+      <label className="field">Scope<select name="scope_key"><option value="">Whole organization</option>{offerings.map((o: any) => <option key={o.key} value={o.key}>{o.name}</option>)}</select></label>
+    </div>
+  );
+}
+</file>
+
+<file path="web/app/(app)/services/[key]/page.tsx">
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { api, flash, load, qs, session } from "../../../_lib/api";
+import { PALETTE } from "../../../_components/charts";
+import { Badge, Card, Flash, PageHeader, Unavailable, fmtDate } from "../../../_components/ui";
+
+export const metadata = { title: "Offering" };
+
+async function transfer(formData: FormData) {
+  "use server";
+  const key = String(formData.get("key"));
+  const result = await api(`/api/v1/offerings/${key}/ownership`, { method: "PUT", json: {
+    owner_team: formData.get("owner_team"), effective_at: `${formData.get("effective_at")}:00Z`,
+    expected_version: Number(formData.get("expected_version")), criticality: formData.get("criticality") || undefined,
+  } });
+  redirect(flash(`/services/${key}`, result, "Ownership transfer recorded as a new effective-dated version."));
+}
+
+async function addResolver(formData: FormData) {
+  "use server";
+  const key = String(formData.get("key"));
+  const from = formData.get("effective_from"), to = formData.get("effective_to");
+  const result = await api(`/api/v1/offerings/${key}/resolver-relations`, { json: {
+    resolver_team: formData.get("resolver_team"), effective_from: from ? `${from}:00Z` : undefined, effective_to: to ? `${to}:00Z` : undefined,
+  } });
+  redirect(flash(`/services/${key}`, result, "Resolver relationship added."));
+}
+
+async function endResolver(formData: FormData) {
+  "use server";
+  const key = String(formData.get("key"));
+  const result = await api(`/api/v1/offerings/${key}/resolver-relations/${formData.get("id")}`, { method: "PUT", json: {
+    expected_version: Number(formData.get("version")) } });
+  redirect(flash(`/services/${key}`, result, "Resolver relationship ended now; history is retained."));
+}
+
+export default async function Offering({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const { key } = await params;
+  const sp = await searchParams;
+  const s = await session();
+  const asOf = sp.as_of ? `${sp.as_of}T23:59:59Z` : undefined;
+  const [detail, history, teams, audit] = await Promise.all([
+    load(`/api/v1/offerings/${key}${qs({ as_of: asOf })}`), load(`/api/v1/offerings/${key}/history${qs({ as_of: asOf })}`),
+    load("/api/v1/teams"), Promise.resolve(null),
+  ]);
+  if (!detail.ok) return <><PageHeader eyebrow="Service portfolio" title="Offering" /><Unavailable error={detail.error} /></>;
+  const d = detail.data, h = history.ok ? history.data : { ownership: [], resolver_relations: [] };
+  const manage = Boolean(d.can_manage);
+  const auditRes = d.can_audit ? await load(`/api/v1/audit/events?target_type=offering&target_id=${d.offering.id}&limit=25`) : null;
+  const offeringEvents = auditRes?.ok ? auditRes.data.items : [];
+  return (
+    <>
+      <PageHeader eyebrow="Service portfolio" title={d.offering.name}
+        actions={<form className="filters" method="get"><label className="field">As of<input type="date" name="as_of" defaultValue={sp.as_of} /></label><button className="btn" type="submit">Apply</button><Link className="btn btn-ghost" href="/services">All offerings</Link></form>}>
+        Effective ownership and resolver relationships as of <b>{fmtDate(d.as_of, true)}</b>. Changes are appended as new versions; earlier periods stay queryable.
+      </PageHeader>
+      <Flash searchParams={Promise.resolve(sp)} />
+      <div className="grid g3">
+        <Card title="Effective owner">
+          {d.owner ? <dl className="kv"><dt>Team</dt><dd>{d.owner.owner_team_name}</dd><dt>Criticality</dt><dd><Badge>{d.owner.criticality}</Badge></dd>
+            <dt>Since</dt><dd>{fmtDate(d.owner.valid_from)}</dd><dt>Until</dt><dd>{d.owner.valid_to ? fmtDate(d.owner.valid_to) : "Open-ended"}</dd>
+            <dt>Calendar</dt><dd className="mono">{d.owner.calendar_key}</dd></dl>
+            : <p className="muted">No ownership version is effective at this date.</p>}
+        </Card>
+        <Card title="Resolver teams" sub="Effective at the selected date">
+          <ul className="list">{d.resolvers.map((r: any) => <li key={r.id}><span>{r.team_name}</span><span className="small muted">since {fmtDate(r.valid_from)}</span></li>)}
+            {d.resolvers.length === 0 && <li className="muted">No resolver relationships at this date.</li>}</ul>
+        </Card>
+        <Card title="Record"><dl className="kv"><dt>Key</dt><dd className="mono">{d.offering.key}</dd><dt>Ownership version</dt><dd>{d.offering.ownership_version}</dd>
+          <dt>Versions</dt><dd>{h.ownership.length}</dd><dt>Resolver periods</dt><dd>{h.resolver_relations.length}</dd></dl></Card>
+      </div>
+
+      <Card title="Ownership timeline" sub="Each bar is one effective-dated ownership version" className="section">
+        <OwnershipTimeline versions={h.ownership} asOf={d.as_of} />
+        <ol className="timeline section">
+          {h.ownership.map((v: any) => {
+            const future = new Date(v.valid_from) > new Date();
+            return <li key={v.id} className={v.effective_at_cutoff ? "" : future ? "future" : "past"}>
+              <b>{v.owner_team_name}</b> <Badge>{v.criticality}</Badge> {v.effective_at_cutoff && <Badge tone="ok">Effective at cut-off</Badge>} {future && <Badge tone="warn">Scheduled</Badge>}
+              <div className="small muted">{fmtDate(v.valid_from, true)} → {v.valid_to ? fmtDate(v.valid_to, true) : "open-ended"}{v.created_by ? ` · recorded by ${v.created_by}` : " · seeded"}</div>
+            </li>;
+          })}
+        </ol>
+      </Card>
+
+      <div className={manage ? "grid g2 section" : "section"}>
+        <Card title="Resolver relationship history" flush>
+          <div className="table-wrap"><table className="data">
+            <thead><tr><th>Resolver team</th><th>From</th><th>To</th><th>Status</th>{manage && <th><span className="sr-only">Action</span></th>}</tr></thead>
+            <tbody>{h.resolver_relations.map((r: any) => (
+              <tr key={r.id}><th scope="row">{r.team_name}</th><td>{fmtDate(r.valid_from)}</td><td>{r.valid_to ? fmtDate(r.valid_to) : "Open"}</td>
+                <td>{r.effective_at_cutoff ? <Badge tone="ok">Effective</Badge> : <Badge tone="neutral">Not effective</Badge>}</td>
+                {manage && <td className="right">{!r.valid_to && <form action={endResolver} className="inline"><input type="hidden" name="key" value={key} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="version" value={r.version} /><button className="btn btn-sm btn-danger" type="submit">End now</button></form>}</td>}
+              </tr>))}</tbody>
+          </table></div>
+        </Card>
+        {manage && teams.ok && (
+          <div className="stack">
+            <Card title="Transfer ownership" sub="Future-dated transfers keep today's owner until the effective time">
+              <form action={transfer} className="form">
+                <input type="hidden" name="key" value={key} /><input type="hidden" name="expected_version" value={d.offering.ownership_version} />
+                <div className="form-row">
+                  <label className="field">New owner team<select name="owner_team" required>{teams.data.items.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
+                  <label className="field">Effective at (UTC)<input type="datetime-local" name="effective_at" required /></label>
+                </div>
+                <label className="field">Criticality<select name="criticality" defaultValue=""><option value="">Keep current</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
+                <button className="btn btn-primary" type="submit">Record transfer</button>
+              </form>
+            </Card>
+            <Card title="Add resolver team">
+              <form action={addResolver} className="form">
+                <input type="hidden" name="key" value={key} />
+                <label className="field">Resolver team<select name="resolver_team" required>{teams.data.items.filter((t: any) => t.kind === "resolver").map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
+                <div className="form-row"><label className="field">From<input type="datetime-local" name="effective_from" /></label><label className="field">To (optional)<input type="datetime-local" name="effective_to" /></label></div>
+                <button className="btn" type="submit">Add relationship</button>
+              </form>
+            </Card>
+          </div>
+        )}
+      </div>
+
+      {auditRes && (
+        <Card title="Audit for this offering" sub="Most recent first" flush className="section">
+          <div className="table-wrap"><table className="data">
+            <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Result</th><th>Correlation</th></tr></thead>
+            <tbody>{offeringEvents.length === 0 ? <tr><td colSpan={5} className="muted">No recorded changes for this offering yet.</td></tr> :
+              offeringEvents.map((e: any) => <tr key={e.id}><td className="nowrap">{fmtDate(e.at, true)}</td><td>{e.actor ?? e.actor_kind}</td><td className="mono">{e.action}</td><td><Badge tone={e.result === "success" ? "ok" : "bad"}>{e.result}</Badge></td><td className="mono small">{e.correlation_id?.slice(0, 8)}</td></tr>)}</tbody>
+          </table></div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function OwnershipTimeline({ versions, asOf }: { versions: any[]; asOf: string }) {
+  if (versions.length === 0) return <p className="muted">No ownership versions.</p>;
+  const start = new Date(versions[0].valid_from).getTime();
+  const lastStart = new Date(versions[versions.length - 1].valid_from).getTime();
+  const end = Math.max(Date.now(), lastStart, new Date(asOf).getTime()) + 60 * 86400000;
+  const x = (t: number) => 10 + (980 * (t - start)) / (end - start);
+  const cut = x(new Date(asOf).getTime());
+  return (
+    <svg className="chart" viewBox="0 0 1000 74" role="img" aria-label={`Ownership timeline: ${versions.map((v) => `${v.owner_team_name} from ${v.valid_from}`).join("; ")}`}>
+      {versions.map((v, i) => {
+        const a = x(new Date(v.valid_from).getTime()), b = x(v.valid_to ? new Date(v.valid_to).getTime() : end);
+        return <g key={v.id}><rect x={a} y={14} width={Math.max(2, b - a - 2)} height={26} rx={6} fill={PALETTE[i % PALETTE.length]} opacity={0.85} />
+          <text x={a + 8} y={31} fontSize="11" fill="#fff" fontWeight="600">{b - a > 90 ? v.owner_team_name : ""}</text>
+          <text x={a} y={56} fontSize="10" fill="#64748b">{new Date(v.valid_from).toISOString().slice(0, 10)}</text></g>;
+      })}
+      <line x1={cut} x2={cut} y1={6} y2={46} stroke="#0f1c2e" strokeWidth={2} strokeDasharray="3 3" />
+      <text x={Math.min(cut + 4, 940)} y={70} fontSize="10" fill="#0f1c2e" fontWeight="700">cut-off</text>
+    </svg>
+  );
+}
+</file>
+
+<file path="web/app/(app)/services/page.tsx">
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { api, canOrg, flash, load, qs, session } from "../../_lib/api";
+import { Badge, Card, Empty, Flash, PageHeader, Unavailable, fmtDate } from "../../_components/ui";
+
+export const metadata = { title: "Service portfolio" };
+
+async function createOffering(formData: FormData) {
+  "use server";
+  const result = await api("/api/v1/offerings", { json: {
+    key: formData.get("key"), name: formData.get("name"), owner_team: formData.get("owner_team"),
+    criticality: formData.get("criticality"), effective_at: formData.get("effective_at") ? `${formData.get("effective_at")}:00Z` : undefined,
+  } });
+  redirect(flash("/services", result, `Offering ${formData.get("name")} created.`));
+}
+
+export default async function Services({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await session();
+  const sp = await searchParams;
+  const asOf = sp.as_of ? `${sp.as_of}T23:59:59Z` : undefined;
+  const [offerings, teams] = await Promise.all([load(`/api/v1/offerings${qs({ as_of: asOf })}`), load("/api/v1/teams")]);
+  return (
+    <>
+      <PageHeader eyebrow="Service management" title="Service portfolio"
+        actions={<form className="filters" method="get"><label className="field">View as of<input type="date" name="as_of" defaultValue={sp.as_of} /></label><button className="btn" type="submit">Apply</button>{sp.as_of && <Link className="btn btn-ghost" href="/services">Today</Link>}</form>}>
+        Every IT service offering with its effective owner, criticality and resolver teams. Choose a date to see ownership as it was — or will be.
+      </PageHeader>
+      <Flash searchParams={Promise.resolve(sp)} />
+      {!offerings.ok ? <Unavailable error={offerings.error} /> : (
+        <div className={canOrg(s, "registry.manage") ? "grid g-main" : ""}>
+          <Card title={`${offerings.data.items.length} offerings`} sub={`Effective as of ${fmtDate(offerings.data.as_of, true)}`} flush>
+            {offerings.data.items.length === 0 ? <Empty title="No offerings in your scope" icon="layers">Ask an administrator for an offering grant.</Empty> : (
+              <div className="table-wrap"><table className="data">
+                <thead><tr><th>Offering</th><th>Owner team</th><th>Criticality</th><th className="num">Resolvers</th><th>Next change</th></tr></thead>
+                <tbody>{offerings.data.items.map((o: any) => (
+                  <tr key={o.key}>
+                    <th scope="row"><Link href={`/services/${o.key}${qs({ as_of: sp.as_of })}`}>{o.name}</Link><span className="cell-sub mono">{o.key}</span></th>
+                    <td>{o.owner_team_name ?? <Badge tone="neutral">No owner at date</Badge>}<span className="cell-sub">since {fmtDate(o.owner_since)}</span></td>
+                    <td>{o.criticality ? <Badge>{o.criticality}</Badge> : "—"}</td>
+                    <td className="num">{o.resolver_count}</td>
+                    <td>{o.next_change_at ? <Badge tone="warn">{fmtDate(o.next_change_at)}</Badge> : <span className="muted">None scheduled</span>}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            )}
+          </Card>
+          {canOrg(s, "registry.manage") && teams.ok && (
+            <Card title="Register an offering" sub="Creates the offering with its first ownership version">
+              <form action={createOffering} className="form">
+                <label className="field">Name<input name="name" required maxLength={120} placeholder="e.g. Payroll Service" /></label>
+                <label className="field">Key<span className="hint">Lowercase letters, digits and dashes</span><input name="key" required pattern="[a-z0-9-]+" maxLength={40} placeholder="payroll" /></label>
+                <label className="field">Owner team<select name="owner_team" required>{teams.data.items.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
+                <div className="form-row">
+                  <label className="field">Criticality<select name="criticality" defaultValue="medium"><option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
+                  <label className="field">Effective from<input type="datetime-local" name="effective_at" /></label>
+                </div>
+                <button className="btn btn-primary" type="submit">Create offering</button>
+              </form>
+            </Card>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+</file>
+
+<file path="web/app/(app)/page.tsx">
+import Link from "next/link";
+import { can, canOrg, load, session } from "../_lib/api";
+import { Badge, Card, Icon, Kpi, PageHeader, Unavailable, fmtDate } from "../_components/ui";
+
+export const metadata = { title: "Home" };
+
+export default async function Home() {
+  const s = await session();
+  const [offerings, teams] = await Promise.all([
+    can(s, "registry.read") ? load("/api/v1/offerings") : Promise.resolve(null),
+    can(s, "registry.read") ? load("/api/v1/teams") : Promise.resolve(null),
+  ]);
+  const items = offerings?.ok ? offerings.data.items : [];
+  const critical = items.filter((o: any) => o.criticality === "critical").length;
+  const scheduled = items.filter((o: any) => o.next_change_at).length;
+  const hour = new Date().getUTCHours();
+  return (
+    <>
+      <PageHeader eyebrow={s.organization.name} title={`Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${s.principal.display_name.split(" ")[0]}`}>
+        Your workspace shows only the capabilities your role grants. Every change you make is versioned and audited.
+      </PageHeader>
+      {offerings && !offerings.ok && <Unavailable error={offerings.error} />}
+      {can(s, "registry.read") && (
+        <div className="grid g4">
+          <Kpi label="Services in scope" value={items.length} icon="layers" foot={s.offering_scope === "organization" ? "Organization-wide" : "Assigned offerings only"} />
+          <Kpi label="Critical services" value={critical} icon="alert" tone="rose" foot="By current criticality" />
+          <Kpi label="Teams" value={teams?.ok ? teams.data.items.length : "—"} icon="users" tone="teal" foot="Support and resolver groups" />
+          <Kpi label="Scheduled ownership changes" value={scheduled} icon="calendar" tone="amber" foot="Future-dated transfers" />
+        </div>
+      )}
+      <div className="grid g-main section">
+        <Card title="Start here" sub="Shortcuts for your role">
+          <div className="grid g2">
+            {can(s, "registry.read") && <Shortcut href="/services" icon="layers" title="Service portfolio" text="Offerings, effective ownership, resolver teams and history as of any date." />}
+            {canOrg(s, "admin.manage") && <Shortcut href="/admin" icon="users" title="Administration" text="Members, role grants and teams. Grant changes take effect on the next request." />}
+            {can(s, "audit.read") && <Shortcut href="/audit" icon="shield" title="Audit trail" text="Append-only record of every change and denied access with correlation IDs." />}
+            {(can(s, "system.read") || can(s, "admin.manage")) && <Shortcut href="/system" icon="server" title="System status" text="Runtime health, worker heartbeat and schema revision." />}
+          </div>
+        </Card>
+        <Card title="Your access" sub="Active role grants resolved by the server">
+          <ul className="list">
+            {s.grants.map((g) => (
+              <li key={g.id}><span>{s.roles.find((r) => r.role === g.role)?.label ?? g.role}</span>
+                <Badge tone={g.scope_type === "org" ? "info" : "violet"}>{g.scope_type === "org" ? "Whole organization" : `Offering: ${g.scope_key}`}</Badge></li>
+            ))}
+            {s.grants.length === 0 && <li className="muted">No active grants — access is denied by default.</li>}
+          </ul>
+        </Card>
+      </div>
+      {can(s, "registry.read") && items.length > 0 && (
+        <Card title="Services at a glance" sub="Current owner and criticality" flush className="section">
+          <div className="table-wrap"><table className="data">
+            <thead><tr><th>Service</th><th>Owner team</th><th>Criticality</th><th className="num">Resolver teams</th><th>Owner since</th></tr></thead>
+            <tbody>{items.map((o: any) => (
+              <tr key={o.key}><th scope="row"><Link href={`/services/${o.key}`}>{o.name}</Link></th><td>{o.owner_team_name ?? "—"}</td>
+                <td><Badge>{o.criticality ?? "unknown"}</Badge></td><td className="num">{o.resolver_count}</td><td>{fmtDate(o.owner_since)}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Shortcut({ href, icon, title, text }: { href: string; icon: string; title: string; text: string }) {
+  return (
+    <Link href={href} className="card" style={{ display: "flex", gap: ".8rem", boxShadow: "none", color: "inherit" }}>
+      <span className="icon-tile tile-blue" style={{ width: 38, height: 38, borderRadius: 10, display: "grid", placeItems: "center", flex: "none" }}><Icon name={icon} /></span>
+      <span><b>{title}</b><span className="cell-sub">{text}</span></span>
+    </Link>
+  );
+}
 </file>
 
 <file path="web/app/layout.tsx">
@@ -6893,6 +6613,512 @@ Use a dedicated PostgreSQL 17 database. Set PGHOST, PGPORT, PGDATABASE, PGUSER, 
 The v2.0.0 documentation is the phase implementation authority after lead approval. P01 introduces organization and identity; P04 owns the agent; P09 owns read-only integration. P00 has no production deployment, live ticket upload or provider. See docs/BASELINE_VERIFICATION.md for the actual verification record and Set 04 for the acceptance evidence Arya must attach from the assigned repository.
 </file>
 
+<file path="backend/app/modules/identity.py">
+"""P01 · Organization, identity, administration, service registry and audit."""
+import uuid
+
+from fastapi import APIRouter, Body, Request
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from app.core import (ROLE_CAPS, ROLE_LABELS, ApiError, CurrentCtx, audit, audit_denied, clamp_limit,
+                      create_session, decode_cursor, encode_cursor, hash_token, identity_adapter, iso, jsonable,
+                      not_found, parse_time, utcnow)
+from app.db import engine
+
+router = APIRouter(prefix="/api/v1")
+SYNTHETIC_ISSUER = "synthetic-local"
+
+
+# ---------------------------------------------------------------- session
+@router.get("/auth/personas")
+def personas():
+    if identity_adapter() != "synthetic":
+        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT p.subject, p.display_name, o.key AS org_key, o.name AS org_name, m.title,
+                   array_agg(DISTINCT g.role) FILTER (WHERE g.role IS NOT NULL) AS roles
+            FROM principal p JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
+            JOIN organization o ON o.id = m.org_id
+            LEFT JOIN role_grant g ON g.org_id = m.org_id AND g.principal_id = p.id
+                 AND (g.valid_to IS NULL OR g.valid_to > now())
+            WHERE p.issuer = :iss GROUP BY p.subject, p.display_name, o.key, o.name, m.title
+            ORDER BY o.key, p.display_name
+        """), {"iss": SYNTHETIC_ISSUER}).mappings().all()
+    return {"adapter": "synthetic", "personas": [dict(r) for r in rows]}
+
+
+@router.post("/auth/synthetic-login")
+def synthetic_login(body: dict = Body(...)):
+    """Local synthetic identity adapter (ADR-02). Disabled outside local-synthetic mode."""
+    if identity_adapter() != "synthetic":
+        raise ApiError(404, "NOT_FOUND", "Synthetic identity is disabled.")
+    subject, org_key = body.get("subject"), body.get("org")
+    with engine.begin() as conn:
+        row = conn.execute(text("""
+            SELECT p.id AS principal_id, o.id AS org_id FROM principal p
+            JOIN membership m ON m.principal_id = p.id AND m.status = 'active'
+            JOIN organization o ON o.id = m.org_id
+            WHERE p.issuer = :iss AND p.subject = :s AND (CAST(:o AS text) IS NULL OR o.key = :o)
+            ORDER BY o.key LIMIT 1
+        """), {"iss": SYNTHETIC_ISSUER, "s": subject, "o": org_key}).mappings().one_or_none()
+        if row is None:
+            raise ApiError(401, "UNAUTHENTICATED", "Unknown synthetic identity.")
+        token = create_session(conn, row["principal_id"], row["org_id"])
+    return {"token": token, "expires_in": 12 * 3600}
+
+
+@router.post("/auth/logout")
+def logout(request: Request):
+    header = request.headers.get("authorization", "")
+    if header.startswith("Bearer "):
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE app_session SET revoked_at = now() WHERE token_hash = :h"),
+                         {"h": hash_token(header[7:])})
+    return {"status": "signed_out"}
+
+
+@router.get("/session")
+def session(ctx=CurrentCtx):
+    return {"principal": {"id": ctx.principal_id, "display_name": ctx.display_name, "subject": ctx.subject},
+            "organization": {"id": ctx.org_id, "key": ctx.org_key, "name": ctx.org_name},
+            "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ctx.roles],
+            "grants": ctx.grants,
+            "offering_scope": "organization" if ctx.offering_scope is None else "restricted",
+            "capabilities": sorted(ctx.caps),
+            "org_capabilities": sorted(c for c in ctx.caps if ctx.can_org(c))}
+
+
+# ---------------------------------------------------------------- helpers
+def offering_by_key(conn, ctx, key, action="read", cap="registry.read"):
+    """Resolve an offering the caller may read. When `cap` is not the read capability it must ALSO be held for
+    THIS offering: 403 for a visible offering without it, 404 for anything not visible (P01-FIND-001)."""
+    row = conn.execute(text("SELECT id, key, name, ownership_version FROM offering WHERE org_id=:o AND key=:k"),
+                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
+    if row is None or not ctx.can("registry.read", row["id"]):
+        if row is None:
+            audit_denied(ctx, f"offering.{action}", "offering", key, "not_found_or_foreign")
+        else:
+            audit_denied(ctx, f"offering.{action}", "offering", key, "out_of_scope")
+        raise not_found("offering")
+    if cap != "registry.read" and not ctx.can(cap, row["id"]):
+        audit_denied(ctx, f"offering.{action}", "offering", key, "capability_not_granted_for_offering")
+        raise ApiError(403, "FORBIDDEN", "Your grants do not permit this action for this offering.", capability=cap)
+    return row
+
+
+def team_by_key(conn, ctx, key):
+    row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND key=:k"),
+                       {"o": ctx.org_id, "k": key}).mappings().one_or_none()
+    if row is None:
+        raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="team")
+    return row
+
+
+def team_from_body(conn, ctx, body):
+    """Owner team by `owner_team_id` (contract field, team UUID) or `owner_team` (team key), always within the
+    caller's organization: a team id from another organization is indistinguishable from an unknown team."""
+    tid = body.get("owner_team_id")
+    if tid:
+        try:
+            uuid.UUID(str(tid))
+        except ValueError:
+            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
+        row = conn.execute(text("SELECT id, key, name FROM team WHERE org_id=:o AND id=:id"),
+                           {"o": ctx.org_id, "id": str(tid)}).mappings().one_or_none()
+        if row is None:
+            raise ApiError(422, "UNKNOWN_TEAM", "The team does not exist in your organization.", field="owner_team_id")
+        return row
+    return team_by_key(conn, ctx, body.get("owner_team"))
+
+
+def owner_as_of(conn, org_id, offering_id, as_of):
+    return conn.execute(text("""
+        SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
+               lower(v.valid) AS valid_from, upper(v.valid) AS valid_to
+        FROM offering_version v JOIN team t ON t.org_id = v.org_id AND t.id = v.owner_team_id
+        WHERE v.org_id = :o AND v.offering_id = :f AND v.valid @> CAST(:t AS timestamptz)
+    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().one_or_none()
+
+
+def resolvers_as_of(conn, org_id, offering_id, as_of):
+    return conn.execute(text("""
+        SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to
+        FROM resolver_relation r JOIN team t ON t.org_id = r.org_id AND t.id = r.resolver_team_id
+        WHERE r.org_id = :o AND r.offering_id = :f AND r.valid @> CAST(:t AS timestamptz) ORDER BY t.name
+    """), {"o": org_id, "f": offering_id, "t": as_of}).mappings().all()
+
+
+# ---------------------------------------------------------------- administration
+@router.get("/admin/memberships")
+def memberships(ctx=CurrentCtx):
+    ctx.require_org("admin.manage")
+    with engine.connect() as conn:
+        members = conn.execute(text("""
+            SELECT p.id, p.display_name, p.subject, m.status, m.title, m.version FROM membership m
+            JOIN principal p ON p.id = m.principal_id WHERE m.org_id = :o ORDER BY p.display_name
+        """), {"o": ctx.org_id}).mappings().all()
+        grants = conn.execute(text("""
+            SELECT g.id, g.principal_id, g.role, g.scope_type, o.key AS scope_key, o.name AS scope_name,
+                   g.valid_from, g.valid_to, g.version,
+                   (g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now())) AS active
+            FROM role_grant g LEFT JOIN offering o ON o.org_id = g.org_id AND o.id = g.scope_id
+            WHERE g.org_id = :o ORDER BY g.created_at
+        """), {"o": ctx.org_id}).mappings().all()
+    out = []
+    for m in members:
+        item = jsonable(m)
+        item["grants"] = [jsonable(g) | {"label": ROLE_LABELS[g["role"]]} for g in grants
+                          if g["principal_id"] == m["id"]]
+        out.append(item)
+    return {"items": out, "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ROLE_CAPS]}
+
+
+@router.post("/admin/memberships", status_code=201)
+def add_membership(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require_org("admin.manage")
+    subject = (body.get("subject") or "").strip().lower()
+    name = (body.get("display_name") or "").strip()
+    if not subject or not name or len(subject) > 120 or len(name) > 120:
+        raise ApiError(422, "INVALID_MEMBER", "subject and display_name are required (max 120 chars).")
+    with engine.begin() as conn:
+        pid = conn.execute(text("""
+            INSERT INTO principal(id, issuer, subject, display_name) VALUES (:id, :iss, :s, :n)
+            ON CONFLICT (issuer, subject) DO UPDATE SET display_name = principal.display_name RETURNING id
+        """), {"id": str(uuid.uuid4()), "iss": SYNTHETIC_ISSUER, "s": subject, "n": name}).scalar_one()
+        created = conn.execute(text("""
+            INSERT INTO membership(org_id, principal_id, title) VALUES (:o, :p, :t)
+            ON CONFLICT DO NOTHING RETURNING principal_id
+        """), {"o": ctx.org_id, "p": pid, "t": body.get("title")}).scalar_one_or_none()
+        if created is None:
+            raise ApiError(409, "ALREADY_MEMBER", "This identity is already a member.")
+        audit(conn, ctx, "membership.create", "principal", pid, after={"subject": subject})
+        if body.get("role"):
+            _create_grant(conn, ctx, str(pid), body["role"], body.get("scope_key"))
+    return {"id": str(pid)}
+
+
+def _create_grant(conn, ctx, principal_id, role, scope_key):
+    if role not in ROLE_CAPS:
+        raise ApiError(422, "INVALID_ROLE", "Unknown role.", field="role")
+    scope_id = None
+    if scope_key:
+        scope_id = offering_by_key(conn, ctx, scope_key)["id"]
+    member = conn.execute(text("SELECT 1 FROM membership WHERE org_id=:o AND principal_id=:p"),
+                          {"o": ctx.org_id, "p": principal_id}).scalar_one_or_none()
+    if member is None:
+        raise not_found("member")
+    gid = str(uuid.uuid4())
+    conn.execute(text("""
+        INSERT INTO role_grant(id, org_id, principal_id, role, scope_type, scope_id, created_by)
+        VALUES (:id, :o, :p, :r, :st, :sid, :by)
+    """), {"id": gid, "o": ctx.org_id, "p": principal_id, "r": role,
+           "st": "offering" if scope_id else "org", "sid": scope_id, "by": ctx.principal_id})
+    audit(conn, ctx, "grant.create", "role_grant", gid, after={"role": role, "scope": scope_key or "org"})
+    return gid
+
+
+@router.post("/admin/grants", status_code=201)
+def create_grant(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require_org("admin.manage")
+    with engine.begin() as conn:
+        gid = _create_grant(conn, ctx, body.get("principal_id"), body.get("role"), body.get("scope_key"))
+    return {"id": gid}
+
+
+@router.put("/admin/grants/{grant_id}")
+def update_grant(grant_id: str, body: dict = Body(...), ctx=CurrentCtx):
+    """Version-bound grant change. action=revoke ends the grant now (takes effect on the next request)."""
+    ctx.require_org("admin.manage")
+    expected = body.get("expected_version")
+    if not isinstance(expected, int):
+        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
+    try:
+        uuid.UUID(grant_id)
+    except ValueError:
+        raise not_found("grant")
+    with engine.begin() as conn:
+        row = conn.execute(text("SELECT * FROM role_grant WHERE id=:id AND org_id=:o FOR UPDATE"),
+                           {"id": grant_id, "o": ctx.org_id}).mappings().one_or_none()
+        if row is None:
+            raise not_found("grant")
+        if row["version"] != expected:
+            raise ApiError(409, "STALE_VERSION", "The grant changed since you loaded it. Refresh and retry.",
+                           current_version=row["version"])
+        if body.get("action") == "revoke":
+            if row["valid_to"] is not None and row["valid_to"] <= utcnow():
+                raise ApiError(409, "ALREADY_REVOKED", "The grant is no longer active.")
+            conn.execute(text("UPDATE role_grant SET valid_to = greatest(now(), valid_from + interval '1 microsecond'),"
+                              " version = version + 1 WHERE id = :id"), {"id": grant_id})
+            audit(conn, ctx, "grant.revoke", "role_grant", grant_id, before={"role": row["role"]},
+                  after={"valid_to": "now"})
+        else:
+            valid_to = parse_time(body.get("valid_to"), "valid_to")
+            conn.execute(text("UPDATE role_grant SET valid_to = :vt, version = version + 1 WHERE id = :id"),
+                         {"vt": valid_to, "id": grant_id})
+            audit(conn, ctx, "grant.update", "role_grant", grant_id, after={"valid_to": iso(valid_to)})
+        version = conn.execute(text("SELECT version FROM role_grant WHERE id=:id"), {"id": grant_id}).scalar_one()
+    return {"id": grant_id, "version": version}
+
+
+# ---------------------------------------------------------------- teams
+@router.get("/teams")
+def teams(ctx=CurrentCtx):
+    ctx.require("registry.read")
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT t.id, t.key, t.name, t.kind,
+              (SELECT count(*) FROM team_member tm WHERE tm.org_id = t.org_id AND tm.team_id = t.id) AS members,
+              (SELECT count(*) FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
+                 AND v.valid @> now()) AS owned_offerings,
+              (SELECT count(*) FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
+                 AND r.valid @> now()) AS resolver_links
+            FROM team t WHERE t.org_id = :o AND (CAST(:org_wide AS boolean) OR EXISTS (
+                SELECT 1 FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
+                  AND v.offering_id = ANY(CAST(:scope_ids AS uuid[]))
+                UNION ALL SELECT 1 FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
+                  AND r.offering_id = ANY(CAST(:scope_ids AS uuid[]))))
+            ORDER BY t.name
+        """), {"o": ctx.org_id, "org_wide": ctx.can_org("registry.read"),
+               "scope_ids": list(ctx.scope_for("registry.read") or [])}).mappings().all()
+    return {"items": [jsonable(r) for r in rows]}
+
+
+@router.post("/teams", status_code=201)
+def create_team(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require_org("registry.manage")
+    key, name, kind = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip(), body.get("kind")
+    if not key.replace("-", "").isalnum() or not name or kind not in ("support", "resolver"):
+        raise ApiError(422, "INVALID_TEAM", "key (letters, digits, dashes), name and kind are required.")
+    with engine.begin() as conn:
+        tid = str(uuid.uuid4())
+        try:
+            conn.execute(text("INSERT INTO team(id, org_id, key, name, kind) VALUES (:id,:o,:k,:n,:kind)"),
+                         {"id": tid, "o": ctx.org_id, "k": key, "n": name, "kind": kind})
+        except IntegrityError:
+            raise ApiError(409, "DUPLICATE_KEY", "A team with this key already exists.")
+        audit(conn, ctx, "team.create", "team", tid, after={"key": key})
+    return {"id": tid}
+
+
+# ---------------------------------------------------------------- offerings
+@router.get("/offerings")
+def offerings(as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    clause, params = ctx.scope_sql("f.id", cap="registry.read")
+    with engine.connect() as conn:
+        rows = conn.execute(text(f"""
+            SELECT f.id, f.key, f.name, f.ownership_version, t.key AS owner_team, t.name AS owner_team_name,
+                   v.criticality, v.calendar_key, lower(v.valid) AS owner_since,
+                   (SELECT count(*) FROM resolver_relation r WHERE r.org_id=f.org_id AND r.offering_id=f.id
+                      AND r.valid @> CAST(:t AS timestamptz)) AS resolver_count,
+                   (SELECT min(lower(v2.valid)) FROM offering_version v2 WHERE v2.org_id=f.org_id
+                      AND v2.offering_id=f.id AND lower(v2.valid) > CAST(:t AS timestamptz)) AS next_change_at
+            FROM offering f
+            LEFT JOIN offering_version v ON v.org_id=f.org_id AND v.offering_id=f.id AND v.valid @> CAST(:t AS timestamptz)
+            LEFT JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
+            WHERE f.org_id = :o AND {clause} ORDER BY f.name
+        """), {"o": ctx.org_id, "t": at, **params}).mappings().all()
+    return {"as_of": iso(at), "items": [jsonable(r) for r in rows]}
+
+
+@router.post("/offerings", status_code=201)
+def create_offering(body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require_org("registry.manage")
+    key, name = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip()
+    criticality = body.get("criticality", "medium")
+    if not key.replace("-", "").isalnum() or not name or criticality not in ("critical", "high", "medium", "low"):
+        raise ApiError(422, "INVALID_OFFERING", "key, name and a valid criticality are required.")
+    effective = parse_time(body.get("effective_at"), "effective_at") or utcnow()
+    with engine.begin() as conn:
+        team = team_from_body(conn, ctx, body)
+        oid = str(uuid.uuid4())
+        try:
+            conn.execute(text("INSERT INTO offering(id, org_id, key, name) VALUES (:id,:o,:k,:n)"),
+                         {"id": oid, "o": ctx.org_id, "k": key, "n": name})
+        except IntegrityError:
+            raise ApiError(409, "DUPLICATE_KEY", "An offering with this key already exists.")
+        conn.execute(text("""
+            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
+                                         created_by)
+            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:from, NULL, '[)'), :by)
+        """), {"id": str(uuid.uuid4()), "o": ctx.org_id, "f": oid, "t": team["id"], "c": criticality,
+               "cal": body.get("calendar_key") or "standard", "from": effective, "by": ctx.principal_id})
+        audit(conn, ctx, "offering.create", "offering", oid, after={"key": key, "owner": team["key"]})
+    return {"id": oid, "key": key}
+
+
+@router.get("/offerings/{key}")
+def offering_detail(key: str, as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    with engine.connect() as conn:
+        off = offering_by_key(conn, ctx, key)
+        owner = owner_as_of(conn, ctx.org_id, off["id"], at)
+        resolvers = resolvers_as_of(conn, ctx.org_id, off["id"], at)
+    return {"as_of": iso(at), "offering": jsonable(off), "owner": jsonable(owner) if owner else None,
+            "resolvers": [jsonable(r) for r in resolvers],
+            "can_manage": ctx.can("registry.manage", off["id"]), "can_audit": ctx.can("audit.read", off["id"])}
+
+
+@router.get("/offerings/{key}/history")
+def offering_history(key: str, as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    with engine.connect() as conn:
+        off = offering_by_key(conn, ctx, key)
+        versions = conn.execute(text("""
+            SELECT v.id, t.key AS owner_team, t.name AS owner_team_name, v.criticality, v.calendar_key,
+                   lower(v.valid) AS valid_from, upper(v.valid) AS valid_to, v.created_at,
+                   p.display_name AS created_by, v.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
+            FROM offering_version v JOIN team t ON t.org_id=v.org_id AND t.id=v.owner_team_id
+            LEFT JOIN principal p ON p.id = v.created_by
+            WHERE v.org_id=:o AND v.offering_id=:f ORDER BY lower(v.valid)
+        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
+        relations = conn.execute(text("""
+            SELECT r.id, t.key AS team, t.name AS team_name, lower(r.valid) AS valid_from, upper(r.valid) AS valid_to,
+                   r.version, r.valid @> CAST(:t AS timestamptz) AS effective_at_cutoff
+            FROM resolver_relation r JOIN team t ON t.org_id=r.org_id AND t.id=r.resolver_team_id
+            WHERE r.org_id=:o AND r.offering_id=:f ORDER BY lower(r.valid), t.name
+        """), {"o": ctx.org_id, "f": off["id"], "t": at}).mappings().all()
+    return {"as_of": iso(at), "offering": jsonable(off), "ownership": [jsonable(v) for v in versions],
+            "resolver_relations": [jsonable(r) for r in relations]}
+
+
+@router.put("/offerings/{key}/ownership")
+def transfer_ownership(key: str, body: dict = Body(...), ctx=CurrentCtx):
+    """Append a new effective-dated ownership version; the prior version is closed at effective_at."""
+    ctx.require("registry.manage")
+    expected = body.get("expected_version")
+    if not isinstance(expected, int):
+        raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
+    effective = parse_time(body.get("effective_at"), "effective_at")
+    if effective is None:
+        raise ApiError(422, "EFFECTIVE_AT_REQUIRED", "effective_at is required.", field="effective_at")
+    with engine.begin() as conn:
+        off = offering_by_key(conn, ctx, key, "transfer", cap="registry.manage")
+        locked = conn.execute(text("SELECT ownership_version FROM offering WHERE id=:id FOR UPDATE"),
+                              {"id": off["id"]}).scalar_one()
+        if locked != expected:
+            raise ApiError(409, "STALE_VERSION", "Ownership changed since you loaded it. Refresh and retry.",
+                           current_version=locked)
+        team = team_from_body(conn, ctx, body)
+        later = conn.execute(text("""SELECT count(*) FROM offering_version WHERE org_id=:o AND offering_id=:f
+                                     AND lower(valid) >= :e"""),
+                             {"o": ctx.org_id, "f": off["id"], "e": effective}).scalar_one()
+        if later:
+            raise ApiError(409, "OVERLAPPING_PERIOD",
+                           "A later ownership version already exists; effective dates cannot overlap.")
+        prior = conn.execute(text("""SELECT id, criticality, calendar_key, owner_team_id FROM offering_version
+                                     WHERE org_id=:o AND offering_id=:f AND valid @> CAST(:e AS timestamptz)"""),
+                             {"o": ctx.org_id, "f": off["id"], "e": effective}).mappings().one_or_none()
+        if prior is None:
+            raise ApiError(409, "NO_PRIOR_VERSION", "No ownership version is effective at that time.")
+        conn.execute(text("UPDATE offering_version SET valid = tstzrange(lower(valid), :e, '[)') WHERE id=:id"),
+                     {"e": effective, "id": prior["id"]})
+        new_id = str(uuid.uuid4())
+        conn.execute(text("""
+            INSERT INTO offering_version(id, org_id, offering_id, owner_team_id, criticality, calendar_key, valid,
+                                         created_by)
+            VALUES (:id, :o, :f, :t, :c, :cal, tstzrange(:e, NULL, '[)'), :by)
+        """), {"id": new_id, "o": ctx.org_id, "f": off["id"], "t": team["id"],
+               "c": body.get("criticality") or prior["criticality"], "cal": prior["calendar_key"],
+               "e": effective, "by": ctx.principal_id})
+        conn.execute(text("UPDATE offering SET ownership_version = ownership_version + 1 WHERE id=:id"),
+                     {"id": off["id"]})
+        audit(conn, ctx, "offering.ownership.transfer", "offering", off["id"],
+              before={"version_id": str(prior["id"])},
+              after={"version_id": new_id, "owner": team["key"], "effective_at": iso(effective)})
+    return {"offering": key, "ownership_version": expected + 1, "version_id": new_id,
+            "effective_at": iso(effective), "correlation_id": ctx.correlation_id}
+
+
+@router.get("/offerings/{key}/resolver-relations")
+def resolver_relations(key: str, as_of: str | None = None, ctx=CurrentCtx):
+    ctx.require("registry.read")
+    at = parse_time(as_of, "as_of") or utcnow()
+    with engine.connect() as conn:
+        off = offering_by_key(conn, ctx, key)
+        return {"as_of": iso(at), "items": [jsonable(r) for r in resolvers_as_of(conn, ctx.org_id, off["id"], at)]}
+
+
+@router.post("/offerings/{key}/resolver-relations", status_code=201)
+def add_resolver(key: str, body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("registry.manage")
+    start = parse_time(body.get("effective_from"), "effective_from") or utcnow()
+    end = parse_time(body.get("effective_to"), "effective_to")
+    if end and end <= start:
+        raise ApiError(422, "INVALID_RANGE", "effective_to must be after effective_from.")
+    with engine.begin() as conn:
+        off = offering_by_key(conn, ctx, key, "resolver", cap="registry.manage")
+        team = team_by_key(conn, ctx, body.get("resolver_team"))
+        rid = str(uuid.uuid4())
+        try:
+            with conn.begin_nested():
+                conn.execute(text("""
+                    INSERT INTO resolver_relation(id, org_id, offering_id, resolver_team_id, valid, created_by)
+                    VALUES (:id, :o, :f, :t, tstzrange(:s, :e, '[)'), :by)
+                """), {"id": rid, "o": ctx.org_id, "f": off["id"], "t": team["id"], "s": start, "e": end,
+                       "by": ctx.principal_id})
+        except IntegrityError:
+            raise ApiError(409, "OVERLAPPING_PERIOD", "This resolver link overlaps an existing period.")
+        audit(conn, ctx, "offering.resolver.add", "offering", off["id"],
+              after={"relation_id": rid, "team": team["key"], "from": iso(start), "to": iso(end)})
+    return {"id": rid}
+
+
+@router.put("/offerings/{key}/resolver-relations/{relation_id}")
+def end_resolver(key: str, relation_id: str, body: dict = Body(...), ctx=CurrentCtx):
+    ctx.require("registry.manage")
+    end = parse_time(body.get("effective_to"), "effective_to") or utcnow()
+    with engine.begin() as conn:
+        off = offering_by_key(conn, ctx, key, "resolver", cap="registry.manage")
+        row = conn.execute(text("""SELECT id, version, lower(valid) AS s, upper(valid) AS e FROM resolver_relation
+                                   WHERE id=CAST(:id AS uuid) AND org_id=:o AND offering_id=:f FOR UPDATE"""),
+                           {"id": relation_id, "o": ctx.org_id, "f": off["id"]}).mappings().one_or_none()
+        if row is None:
+            raise not_found("resolver relation")
+        if row["version"] != body.get("expected_version"):
+            raise ApiError(409, "STALE_VERSION", "The relation changed since you loaded it.")
+        if end <= row["s"]:
+            raise ApiError(422, "INVALID_RANGE", "End must be after the start of the relation.")
+        conn.execute(text("UPDATE resolver_relation SET valid = tstzrange(lower(valid), :e, '[)'),"
+                          " version = version + 1 WHERE id = :id"), {"e": end, "id": row["id"]})
+        audit(conn, ctx, "offering.resolver.end", "offering", off["id"],
+              after={"relation_id": relation_id, "to": iso(end)})
+    return {"id": relation_id, "version": row["version"] + 1}
+
+
+# ---------------------------------------------------------------- audit
+@router.get("/audit/events")
+def audit_events(target_type: str | None = None, action: str | None = None, target_id: str | None = None,
+                 limit: str | None = None,
+                 cursor: str | None = None, ctx=CurrentCtx):
+    ctx.require("audit.read")
+    lim = clamp_limit(limit)
+    after = decode_cursor(cursor)
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT a.id, a.at, a.action, a.target_type, a.target_id, a.result, a.correlation_id, a.policy_version,
+                   a.actor_kind, p.display_name AS actor, a.after_ref
+            FROM audit_event a LEFT JOIN principal p ON p.id = a.actor_id
+            WHERE a.org_id = :o AND (CAST(:org_wide AS boolean) OR (a.target_type = 'offering'
+                  AND (a.target_id = ANY(CAST(:scope_ids AS text[])) OR a.target_id IN (
+                       SELECT key FROM offering WHERE org_id = :o AND id = ANY(CAST(:scope_uuid AS uuid[]))))))
+              AND (CAST(:tt AS text) IS NULL OR a.target_type = :tt)
+              AND (CAST(:ac AS text) IS NULL OR a.action LIKE :ac || '%')
+              AND (CAST(:tid AS text) IS NULL OR a.target_id = :tid)
+              AND (CAST(:after AS bigint) IS NULL OR a.id < :after)
+            ORDER BY a.id DESC LIMIT :lim
+        """), {"o": ctx.org_id, "tt": target_type, "ac": action, "tid": target_id, "after": after, "lim": lim + 1,
+               "org_wide": ctx.can_org("audit.read"), "scope_ids": [str(x) for x in (ctx.scope_for("audit.read") or [])],
+               "scope_uuid": list(ctx.scope_for("audit.read") or [])}).mappings().all()
+    items = [jsonable(r) for r in rows[:lim]]
+    return {"items": items, "next_cursor": encode_cursor(rows[lim - 1]["id"]) if len(rows) > lim else None}
+</file>
+
 <file path="docs/gap-analysis/GAP_REGISTER.csv">
 gap_id,project,observed_phase,observed_date,repository,tested_commit,repomix_hash,phase_post_url,role_or_user_journey,actual_observation,expected_or_desired_outcome,approved_requirement_or_phase,classification,business_impact,architecture_or_security_impact,evidence_ref,decision_now,final_stage_candidate,owner,status,approval_ref
 P15-GAP-0001,Project 15 Operations Intelligence,P00,2026-12-16,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,3d295e041f730b5fa0bfb2dd0d48ced0f87a1399,b9812dae385cb03ea55cdbbc0620808fbd4c4bbddfef42c55e29d8e69979b1b7,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1,FDE engineer / native developer setup on Windows (README 'Native development option'),"backend/requirements.lock.txt lists 21 packages, but on Windows `pip install -r requirements.lock.txt` also installs tzdata==2026.6 (psycopg declares tzdata for sys_platform==win32). The installed environment therefore differs from the lock by one package. Linux (Docker image) is unaffected.","Lock file fully describes the installed environment on every supported developer platform (e.g. a platform marker entry for tzdata), so environments are reproducible.",P00 baseline native development option; reproducibility controls owned by P11 Enterprise Qualification,NONBLOCKING_UX_PRODUCT_GAP,Low. Install and runtime succeed; only strict lock-to-environment reproducibility on Windows is affected.,None to runtime behaviour or security. Supply-chain reproducibility consideration only. Baseline file not modified in P00 (manifest must stay intact).,docs/evidence/p00/logs/pip-freeze.txt vs backend/requirements.lock.txt (tzdata is the only extra line); docs/evidence/p00/logs/pip-check.txt,DEFERRED_TO_FINAL_STAGE_REVIEW,YES,FDE (Arya),OPEN,Reviewed and accepted as non-blocking (Non-blocking engineering gap) in P00 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522; reconcile at qualification or final-stage review
@@ -6908,10 +7134,11 @@ P15-GAP-0003,Project 15 Operations Intelligence,P00,2026-12-16,https://github.co
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Phase | P01 · Organization, identity and service management |
 | Phase post | [Discussion #2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) |
-| Status | Implemented and validated. **Submitted for review; depends on P00 acceptance** (stacked branch). |
-| Branch / base | `p01-identity-service-management` → base `p00-foundation` |
-| **Tested commit** | `ed1a3352562cb19fce722cbc078ce48e7b5d0166` (see `docs/evidence/p01/TESTED_COMMIT`) |
-| Repomix | `docs/evidence/p01/repomix-p01-ed1a335.xml` · SHA-256 `94ea02d4249f3ec578a9a753de4d169f7609940bf1c963031364a0c0bb0cb061` |
+| Status | Implemented, **reconciled against the accepted P00 baseline** and re-validated. **Submitted for formal acceptance.** |
+| Branch / base | `p01-identity-service-management` → base `main` (accepted P00) |
+| Accepted predecessor | P00 · PASS WITH ACCEPTED LIMITATIONS ([acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1#discussioncomment-20490522)) · accepted main commit `8b8e56ba81fd6623a6d6f46b808ba459b87b04f6` · Repomix `docs/evidence/p00/accepted-baseline/repomix-p00-accepted-8b8e56b.xml` SHA-256 `3727e264baa47fad120982bfb2f50bfec264d6ed45e11ae716c11467ee22827d` |
+| **Tested commit** | `becf5d435f0e2ef14fba57f532a414c96450f079` (see `docs/evidence/p01/TESTED_COMMIT`). It supersedes the pre-acceptance commit `ed1a335`. |
+| Repomix | `docs/evidence/p01/repomix-p01-becf5d4.xml` · SHA-256 `4b337652c0dd6fed82d5f78d3529bbe3ee2db6451a9f8986d9045e3eba94e450` (86 files, security check clean) |
 | Migration head | `0002_p01` |
 
 
@@ -6923,7 +7150,7 @@ These are the required contents of a phase completion submission (Product Lead c
 |---|---|---|
 | 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p01-identity-service-management` · `ed1a3352562cb19fce722cbc078ce48e7b5d0166` (`docs/evidence/p01/TESTED_COMMIT`) |
+| 3 | Branch and exact tested commit | `p01-identity-service-management` · `becf5d435f0e2ef14fba57f532a414c96450f079` (`docs/evidence/p01/TESTED_COMMIT`) |
 | 4 | Implementation summary | [Implementation summary](#implementation-summary) |
 | 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
 | 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
@@ -6933,6 +7160,18 @@ These are the required contents of a phase completion submission (Product Lead c
 | — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
 | — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P01_ACCEPTANCE_LEDGER.csv` |
 | — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
+
+## Previous-phase Repomix gate and reconciliation
+
+* **Gate.** P01 was developed on `a8e001e` (the reviewed P00 evidence commit). The tree of the accepted main commit `8b8e56b` is **identical** to `a8e001e`, and the accepted P00 Repomix was regenerated from `8b8e56b`. **No mismatch** was found, so nothing needed to be raised.
+* **Reconciliation.**
+  * The accepted baseline and its closure records (tracker disposition, gap dispositions, accepted Repomix) were merged into this branch.
+  * The P00 limitations L1 (Docker Compose NOT_RUN) and L2 (no screen-reader pass) are carried forward unchanged and are **not** represented as passed.
+  * The full P01 gate was re-run on the reconciled source.
+* **Contract alignment found during the reconciliation review.** The Set 02 API example names the ownership field `owner_team_id`, while the pre-acceptance build accepted only `owner_team` (the team key).
+  * `PUT /offerings/{key}/ownership` and `POST /offerings` now also accept `owner_team_id`: a team UUID, resolved only inside the caller's organization, so a foreign team id is rejected as unknown (422) with no write.
+  * The offering key in the path follows the same API example (`/offerings/identity/ownership`).
+  * A regression test was added (`test_contract_owner_team_id`).
 
 ## Implementation summary
 
@@ -6956,31 +7195,32 @@ These are the required contents of a phase completion submission (Product Lead c
 
 | Check | Evidence | Result |
 |---|---|---|
-| P01-F01 future-dated transfer: earlier and current owner correct | `test_f01_*`: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches | **PASS** |
+| P01-F01 future-dated transfer: earlier and current owner correct | `test_contract_owner_team_id`: a transfer by `owner_team_id` resolves the earlier and later owner correctly, and a foreign-organization team id is rejected with no new version. `test_f01_*`: the as-of before, today and after resolve to service-desk, service-desk and identity; a stale version or an overlap returns 409; the audit correlation ID matches | **PASS** |
 | P01-S01 no cross-org record, existence or audit leak | `test_s01_*`: another org's admin gets 404 on demo offerings and grants, sees none of demo's audit, and the denial is audited | **PASS** |
 | P01-S02 revoked grant denied on the next request | `test_s02_*`: the member reads → admin revokes → the same session is denied; a re-revoke on a stale version returns 409 | **PASS** |
 | P01-I01 overlap or cross-org edge rejected without partial write | `test_i01_*`: GiST exclusion and the composite FK reject direct SQL; the API returns 409 or 422; row counts are unchanged | **PASS** |
 | P01-U01 registry and scoped granting journey in the browser | `ui-journey.txt`: 13 steps PASS, including a browser **ownership transfer**, **add member with scoped grant**, **revoke**, and the audit showing all three; the offering lead sees one offering only; the other-org admin sees no demo data | **PASS** |
 | Regression | P00 `test_foundation` (2/2) still passes; readiness now expects `0002_p01` | **PASS** |
 
-Totals: backend **9/9 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
+Totals: backend **10/10 tests OK** (`backend-tests.txt`), web typecheck and production build OK, UI journey **13/13 PASS** at desktop (1440 px) and narrow (390 px) widths with no page overflow (`screenshots/`).
 
 ## Outstanding limitations
 
 * OIDC authorization-code with PKCE is **not exercised**: no approved IdP is available. The synthetic adapter stands in behind the same session contract (ADR-02 allows this locally).
 * CSRF for state changes relies on Next.js Server Actions' built-in origin check plus SameSite=Lax cookies. A separate CSRF token for non-local deployments is recorded for P11 deployment qualification.
-* Docker Compose is still NOT_RUN on this host (see P00 L1). `compose.yaml` was updated to run `app.seed_demo`.
+* Docker Compose is **NOT_RUN** on this host. This is the accepted P00 limitation L1; container qualification stays outstanding before containerized deployment acceptance. `compose.yaml` was updated to run `app.seed_demo`, but it is not executed here.
+* Screen-reader validation was **not performed**. This is the accepted P00 limitation L2, carried forward.
 
 
 ## Phase closure details
 
 | Item | Value |
 |---|---|
-| Phase ID and date | P01 · tested 2026-12-16 |
+| Phase ID and date | P01 · tested 2026-12-17 |
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Branch | `p01-identity-service-management` |
-| Predecessor commit | `3d295e041f730b5fa0bfb2dd0d48ced0f87a1399` (P00 tested commit; submitted, awaiting formal acceptance) |
-| Current tested commit | `ed1a3352562cb19fce722cbc078ce48e7b5d0166` |
+| Predecessor commit | `8b8e56ba81fd6623a6d6f46b808ba459b87b04f6` (accepted P00 main commit; PASS WITH ACCEPTED LIMITATIONS) |
+| Current tested commit | `becf5d435f0e2ef14fba57f532a414c96450f079` |
 | Business requirements covered | BR-003, BR-021, BR-022 |
 | Parent validations | VA-02, VA-12 |
 | Result ledger | [`docs/p01/P01_ACCEPTANCE_LEDGER.csv`](P01_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
@@ -6988,7 +7228,7 @@ Totals: backend **9/9 tests OK** (`backend-tests.txt`), web typecheck and produc
 | Open decisions | Choice of the approved production identity provider. |
 | UI and adapter paths | UI in phase (captured). Adapter: synthetic identity adapter (captured through sign-in). |
 
-**Changed paths.** 36 source and documentation paths changed between the predecessor tested commit `3d295e0` and `ed1a335` (evidence excluded):
+**Changed paths.** 37 source and documentation paths changed between the accepted P00 main commit `8b8e56b` and `becf5d4` (evidence excluded):
 
 * `backend/app`: 3
 * `backend/app/modules`: 2
@@ -6998,7 +7238,8 @@ Totals: backend **9/9 tests OK** (`backend-tests.txt`), web typecheck and produc
 * `backend/tests`: 4
 * `compose.yaml`: 1
 * `docs/gap-analysis`: 1
-* `docs/p00`: 2
+* `docs/p00`: 1
+* `docs/p01`: 2
 * `docs/tracker`: 1
 * `scripts/smoke.py`: 1
 * `scripts/ui`: 1
@@ -7012,11 +7253,11 @@ Totals: backend **9/9 tests OK** (`backend-tests.txt`), web typecheck and produc
 
 ## Actual validation results
 
-These were run against the tested commit `ed1a3352562cb19fce722cbc078ce48e7b5d0166` on a fresh database with synthetic data (`docs/evidence/p01/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
+These were run against the tested commit `becf5d435f0e2ef14fba57f532a414c96450f079` on a fresh database with synthetic data (`docs/evidence/p01/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
 
 | Check | Result | Evidence |
 |---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 9 tests in 0.354 s | `docs/evidence/p01/backend-tests.txt` |
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 10 tests in 1.722 s | `docs/evidence/p01/backend-tests.txt` |
 | Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p01/web-typecheck.txt` |
 | Web production build | **PASS** | `docs/evidence/p01/web-build.txt` |
 | Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0002_p01"}` | `docs/evidence/p01/stack-start.txt` |
@@ -7048,16 +7289,16 @@ Each journey step is captured at desktop (1440 px) and narrow (390 px) width, wi
 
 | Item | Value |
 |---|---|
-| File | `docs/evidence/p01/repomix-p01-ed1a335.xml` |
-| SHA-256 | `94ea02d4249f3ec578a9a753de4d169f7609940bf1c963031364a0c0bb0cb061` (`repomix-p01-ed1a335.xml.sha256`) |
-| Source | Tested commit `ed1a3352562cb19fce722cbc078ce48e7b5d0166` |
-| Files packed | 74 |
+| File | `docs/evidence/p01/repomix-p01-becf5d4.xml` |
+| SHA-256 | `4b337652c0dd6fed82d5f78d3529bbe3ee2db6451a9f8986d9045e3eba94e450` (`repomix-p01-becf5d4.xml.sha256`) |
+| Source | Tested commit `becf5d435f0e2ef14fba57f532a414c96450f079` |
+| Files packed | 86 |
 | Security scan | clean (no suspicious files) |
 | Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
 
 ## Requested reviewer disposition
 
-* **Phase acceptance:** please review P01 at tested commit `ed1a3352562cb19fce722cbc078ce48e7b5d0166` and record a formal accept or reject at the phase acceptance gate.
+* **Phase acceptance:** please review P01 at tested commit `becf5d435f0e2ef14fba57f532a414c96450f079` and record a formal accept or reject at the phase acceptance gate.
 * **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
 * **Merge:** the PR for `p01-identity-service-management` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
 
