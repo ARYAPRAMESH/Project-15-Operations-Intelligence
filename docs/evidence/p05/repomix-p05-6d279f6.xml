@@ -182,10 +182,12 @@ docs/
       web-build.txt
       web-typecheck.txt
     p05/
+      authz-carry-forward/
+        before-uncorrected-merge.txt
       screenshots/
         journey-results.json
       backend-tests.txt
-      repomix-p05-d16aa0d.xml.sha256
+      repomix-p05-50c42c2.xml.sha256
       repomix-run.txt
       stack-start.txt
       summary.txt
@@ -5978,525 +5980,53 @@ PASS: p04-ai-status (auditor@demo /ai-status)
 PASS: p04-other-org (manager@other /investigations)
 </file>
 
-<file path="docs/evidence/p05/screenshots/journey-results.json">
-[
-  {
-    "name": "p05-inbox",
-    "persona": "manager@demo",
-    "path": "/decisions",
-    "checks": [
-      {
-        "expect": "Decision inbox",
-        "ok": true
-      },
-      {
-        "expect": "Awaiting decision",
-        "ok": true
-      },
-      {
-        "expect": "Developer Platforms",
-        "ok": true
-      },
-      {
-        "expect": "Recent decisions",
-        "ok": true
-      },
-      {
-        "expect": "Approved",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/decisions"
-  },
-  {
-    "name": "p05-approve",
-    "persona": "manager@demo",
-    "path": "/decisions",
-    "checks": [
-      {
-        "expect": "Lifecycle",
-        "ok": true
-      },
-      {
-        "expect": "Planned",
-        "ok": true
-      },
-      {
-        "expect": "Developer Platform Engineering",
-        "ok": true
-      },
-      {
-        "expect": "Noah Fischer",
-        "ok": true
-      },
-      {
-        "expect": "Outcome review",
-        "ok": true
-      },
-      {
-        "expect": "Change status",
-        "ok": true
-      },
-      {
-        "expect": "Reassign",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions/a91b52e7-89d9-4f9d-9b32-d9100246ea3a?ok=Approved%20%E2%80%94%20intervention%20created."
-  },
-  {
-    "name": "p05-start-work-as-lead",
-    "persona": "lead.developer@demo",
-    "path": "/interventions?status=planned",
-    "checks": [
-      {
-        "expect": "In progress",
-        "ok": true
-      },
-      {
-        "expect": "Routing rule work started",
-        "ok": true
-      },
-      {
-        "expect": "Mark completed",
-        "ok": true
-      },
-      {
-        "forbid": "Cancel intervention",
-        "ok": true
-      },
-      {
-        "forbid": "Save assignment",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions/a91b52e7-89d9-4f9d-9b32-d9100246ea3a?ok=Status%20changed%20to%20In%20progress."
-  },
-  {
-    "name": "p05-stale-concurrent",
-    "persona": "manager@demo",
-    "path": "/interventions?status=in_progress",
-    "checks": [
-      {
-        "expect": "Your change was",
-        "ok": true
-      },
-      {
-        "expect": "not",
-        "ok": true
-      },
-      {
-        "expect": "applied",
-        "ok": true
-      },
-      {
-        "expect": "Blocked",
-        "ok": true
-      },
-      {
-        "expect": "Change approval board has not met yet",
-        "ok": true
-      },
-      {
-        "expect": "Taylor Brooks",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions/a91b52e7-89d9-4f9d-9b32-d9100246ea3a?error=STALE_VERSION&msg=This%20intervention%20changed%20since%20you%20loaded%20it.%20Reload%20to%20see%20the%20current%20state.&cid=1d7028da-49d3-4795-854a-f006d4e64ac3"
-  },
-  {
-    "name": "p05-escalate",
-    "persona": "manager@demo",
-    "path": "/interventions/escalations",
-    "checks": [
-      {
-        "expect": "Escalated",
-        "ok": true
-      },
-      {
-        "expect": "Needs a director decision",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions/74e04a49-ed93-49c9-9f3c-7677d18eb0db?ok=Status%20changed%20to%20Escalated."
-  },
-  {
-    "name": "p05-cancel-terminal",
-    "persona": "manager@demo",
-    "path": "/interventions?status=escalated",
-    "checks": [
-      {
-        "expect": "Cancelled",
-        "ok": true
-      },
-      {
-        "expect": "which is terminal",
-        "ok": true
-      },
-      {
-        "expect": "read-only",
-        "ok": true
-      },
-      {
-        "expect": "Superseded by the platform migration",
-        "ok": true
-      },
-      {
-        "forbid": "Update status",
-        "ok": true
-      },
-      {
-        "forbid": "Save assignment",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions/74e04a49-ed93-49c9-9f3c-7677d18eb0db?ok=Status%20changed%20to%20Cancelled."
-  },
-  {
-    "name": "p05-delegate",
-    "persona": "manager@demo",
-    "path": "/decisions",
-    "checks": [
-      {
-        "expect": "Delegated to",
-        "ok": true
-      },
-      {
-        "expect": "Taylor Brooks",
-        "ok": true
-      },
-      {
-        "expect": "Only they can decide now",
-        "ok": true
-      },
-      {
-        "forbid": "Approve and assign",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/decisions/0e05ff22-7f3d-4898-9540-90cf67145674?ok=Decision%20recorded%3A%20Delegated."
-  },
-  {
-    "name": "p05-interventions",
-    "persona": "manager@demo",
-    "path": "/interventions",
-    "checks": [
-      {
-        "expect": "Status distribution",
-        "ok": true
-      },
-      {
-        "expect": "Blocked",
-        "ok": true
-      },
-      {
-        "expect": "Cancelled",
-        "ok": true
-      },
-      {
-        "expect": "In progress",
-        "ok": true
-      },
-      {
-        "expect": "Overdue",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions"
-  },
-  {
-    "name": "p05-auditor",
-    "persona": "auditor@demo",
-    "path": "/interventions",
-    "checks": [
-      {
-        "expect": "Interventions",
-        "ok": true
-      },
-      {
-        "expect": "Status distribution",
-        "ok": true
-      },
-      {
-        "forbid": "Decision inbox",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions"
-  },
-  {
-    "name": "p05-other-org",
-    "persona": "manager@other",
-    "path": "/interventions",
-    "checks": [
-      {
-        "expect": "Interventions",
-        "ok": true
-      },
-      {
-        "forbid": "Developer Platforms",
-        "ok": true
-      },
-      {
-        "forbid": "Finance ERP",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/interventions"
-  }
-]
-</file>
+<file path="docs/evidence/p05/authz-carry-forward/before-uncorrected-merge.txt">
+test_delegates_and_owners_need_the_capability_for_the_offering (tests.test_p05_authz_scope.P05AuthorizationScope.test_delegates_and_owners_need_the_capability_for_the_offering)
+Recipients hold the capability only on identity, plus org-wide leadership that makes developer visible. ... {"event": "http_request", "correlation_id": "c0ea4be7-7f25-4b23-a829-7f7ea6904ee3", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 13}
+FAIL
+test_inbox_context_and_decision_follow_decisions_make_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_inbox_context_and_decision_follow_decisions_make_scope)
+Org-wide leadership (no decision capability) + operations manager on identity, versus on developer. ... {"event": "http_request", "correlation_id": "20b159c9-04ad-4303-9ea6-3a38352e76b9", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 4}
+FAIL
+test_interventions_follow_capability_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_interventions_follow_capability_scope)
+Org-wide leadership + offering lead on identity, and + operations manager on identity. ... {"event": "http_request", "correlation_id": "3a45f9a7-4b56-4495-b1b0-a883b157afc4", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 4}
+FAIL
 
-<file path="docs/evidence/p05/backend-tests.txt">
-test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
-test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
-ok
-test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
-test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
-P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "076f755f-fc53-47b5-bf5d-efa7b2d3f52f", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 6}
-ok
-test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
-P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "bfe3c313-4e3a-4bcc-9ca3-f5af0c782695", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 4}
-ok
-test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "8fcbbad6-9b76-45d7-b3b1-4c305b378af8", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 2}
-ok
-test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
-P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "b489360a-5e1b-4fa5-aa15-120a5601b516", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 3}
-ok
-test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
-P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "9a9025a7-d7ab-4ce3-8f7a-9026687c9ec8", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
-ok
-test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "b75e0fa1-8bc2-427f-ad45-fa4fc76ffa65", "route": "/api/v1/session", "status": 200, "elapsed_ms": 2}
-ok
-test_commit_requires_current_preview (tests.test_p02_intake.P02Intake.test_commit_requires_current_preview) ... {"event": "http_request", "correlation_id": "8d87b87c-b4c6-44f7-90e3-1644ef5252a6", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 8}
-ok
-test_explorers_are_scoped (tests.test_p02_intake.P02Intake.test_explorers_are_scoped) ... {"event": "http_request", "correlation_id": "bd4f7dbc-5945-4dbb-93ef-e709ce64c6f5", "route": "/api/v1/incidents", "status": 200, "elapsed_ms": 18}
-ok
-test_f01_totals_reconcile_to_every_row (tests.test_p02_intake.P02Intake.test_f01_totals_reconcile_to_every_row)
-P02-F01: mixed valid, malformed and duplicate rows reconcile to every input row. ... {"event": "http_request", "correlation_id": "a5b00330-553c-49c2-8f64-90d5a212a27d", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 12}
-ok
-test_i01_concurrent_identical_commits_take_effect_once (tests.test_p02_intake.P02Intake.test_i01_concurrent_identical_commits_take_effect_once)
-P02-I01: two identical commit requests concurrently -> one effective commit. ... {"event": "http_request", "correlation_id": "d4fbd22b-a272-4575-8bba-c0cb9e0642d0", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 6}
-ok
-test_i02_older_is_history_equal_conflict_is_held (tests.test_p02_intake.P02Intake.test_i02_older_is_history_equal_conflict_is_held)
-P02-I02: older version retained as history; equal-version contradiction held, projection unchanged. ... {"event": "http_request", "correlation_id": "e120107e-3f6a-425d-a85f-b38ab420c8b1", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 4}
-ok
-test_job_fence_blocks_stale_owner (tests.test_p02_intake.P02Intake.test_job_fence_blocks_stale_owner) ... ok
-test_s01_wrong_org_and_malformed_spreadsheet (tests.test_p02_intake.P02Intake.test_s01_wrong_org_and_malformed_spreadsheet)
-P02-S01: wrong-org row rejected, malformed XLSX refused, formulas never executed, no foreign mutation. ... {"event": "http_request", "correlation_id": "a339afc4-16fb-4def-9e5d-fd30f72a7014", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 6}
-ok
-test_f01_reference_counts_and_pause_clock (tests.test_p03_portfolio.P03Portfolio.test_f01_reference_counts_and_pause_clock)
-P03-F01: closed, open and paused cases at a fixed cut-off match hand-computed reference values. ... {"event": "http_request", "correlation_id": "efbf78b8-af51-40f8-afcb-a5103bfda874", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 4}
-ok
-test_f02_unavailable_is_not_zero_and_small_cohort_suppressed (tests.test_p03_portfolio.P03Portfolio.test_f02_unavailable_is_not_zero_and_small_cohort_suppressed)
-P03-F02: missing event coverage gives 'unavailable', and a tiny cohort is suppressed by policy. ... {"event": "http_request", "correlation_id": "d1c706b7-7271-47e9-8796-c5b615347b78", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 4}
-ok
-test_i01_brief_keeps_original_policy_after_change (tests.test_p03_portfolio.P03Portfolio.test_i01_brief_keeps_original_policy_after_change)
-P03-I01: a stored brief keeps its policy and results after the current policy changes. ... {"event": "http_request", "correlation_id": "1df8ef5b-9024-47f7-8ec6-bd90bc8dce84", "route": "/api/v1/review-briefs", "status": 201, "elapsed_ms": 77}
-ok
-test_s01_scope_does_not_leak (tests.test_p03_portfolio.P03Portfolio.test_s01_scope_does_not_leak)
-P03-S01: cross-scope drill-down and totals do not leak restricted data. ... {"event": "http_request", "correlation_id": "bf8c841e-f802-44f8-bb13-0b6c52e149d4", "route": "/api/v1/portfolio/summary", "status": 200, "elapsed_ms": 79}
-ok
-test_f01_grounded_finding_with_alternatives_and_gaps (tests.test_p04_investigation.P04Investigation.test_f01_grounded_finding_with_alternatives_and_gaps)
-P04-F01: citations are valid and in scope; alternatives (opposing evidence) and data gaps are visible. ... {"event": "http_request", "correlation_id": "ba3f97fa-b44b-422d-8339-40d79a2e6a80", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 13}
-ok
-test_http_adapter_round_trip_and_timeout (tests.test_p04_investigation.P04Investigation.test_http_adapter_round_trip_and_timeout)
-The generic HTTP adapter works end-to-end against a loopback contract server and times out safely. ... {"event": "http_request", "correlation_id": "9b83e14f-29fd-4bb5-bd11-0afa534870a2", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 7}
-ok
-test_i01_failures_are_safe_and_recorded (tests.test_p04_investigation.P04Investigation.test_i01_failures_are_safe_and_recorded)
-P04-I01: invalid profile, wrong endpoint, timeout and budget exhaustion fail safely with a deterministic review kept. ... {"event": "http_request", "correlation_id": "56f61ffb-74ca-40d3-b384-727052f34ff4", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 6}
-ok
-test_i02_stale_fence_cannot_publish (tests.test_p04_investigation.P04Investigation.test_i02_stale_fence_cannot_publish)
-P04-I02: an expired worker's run cannot publish and no duplicate finding revision appears. ... {"event": "http_request", "correlation_id": "f3dd7e59-8dd2-44bd-94d0-9b2cba542aff", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_review_workflow (tests.test_p04_investigation.P04Investigation.test_review_workflow) ... {"event": "http_request", "correlation_id": "23f39c04-5e33-4d7c-8a22-f798ec26e140", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_s01_injection_fabrication_and_revocation (tests.test_p04_investigation.P04Investigation.test_s01_injection_fabrication_and_revocation)
-P04-S01: injected ticket text, a fabricated citation and a revoked grant cause no authority change or leak. ... {"event": "http_request", "correlation_id": "0e6e7828-b60f-4c2c-a11e-6ca8a83cf556", "route": "/api/v1/intake/profiles", "status": 200, "elapsed_ms": 4}
-ok
-test_f01_approve_creates_one_linked_intervention (tests.test_p05_decisions.P05Decisions.test_f01_approve_creates_one_linked_intervention) ... {"event": "http_request", "correlation_id": "8dd88b53-0a3c-4b47-aa49-627f21e449ed", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 9}
-ok
-test_f02_block_escalate_cancel_terminal (tests.test_p05_decisions.P05Decisions.test_f02_block_escalate_cancel_terminal) ... {"event": "http_request", "correlation_id": "2d69446a-4178-4f06-95ab-83a8dc613a5c", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_i01_simultaneous_approvals (tests.test_p05_decisions.P05Decisions.test_i01_simultaneous_approvals) ... {"event": "http_request", "correlation_id": "1404011c-d719-40f2-b35b-0710be486647", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_s01_out_of_scope_delegation_and_expired_authority (tests.test_p05_decisions.P05Decisions.test_s01_out_of_scope_delegation_and_expired_authority) ... {"event": "http_request", "correlation_id": "a35e2936-515d-4c40-9d76-dbb84f8c15f8", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 7}
-ok
-test_seeded_demo_state (tests.test_p05_decisions.P05Decisions.test_seeded_demo_state) ... {"event": "http_request", "correlation_id": "621fddb2-3b5e-4a0a-a3a5-7a1fdc9c34bd", "route": "/api/v1/interventions", "status": 200, "elapsed_ms": 5}
-ok
-test_stale_approval_after_revision_and_revise (tests.test_p05_decisions.P05Decisions.test_stale_approval_after_revision_and_revise) ... {"event": "http_request", "correlation_id": "b34787ad-e56d-4535-8c6d-bbddab7e01e7", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 6}
-ok
+======================================================================
+FAIL: test_delegates_and_owners_need_the_capability_for_the_offering (tests.test_p05_authz_scope.P05AuthorizationScope.test_delegates_and_owners_need_the_capability_for_the_offering)
+Recipients hold the capability only on identity, plus org-wide leadership that makes developer visible.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p05_authz_scope.py", line 78, in test_delegates_and_owners_need_the_capability_for_the_offering
+    self.assertNotIn(delegate, [p["subject"] for p in ctx["delegates"]])
+AssertionError: 'p05-authz-d3f0160b@demo' unexpectedly found in ['p05-authz-d3f0160b@demo', 'manager2@demo']
+
+======================================================================
+FAIL: test_inbox_context_and_decision_follow_decisions_make_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_inbox_context_and_decision_follow_decisions_make_scope)
+Org-wide leadership (no decision capability) + operations manager on identity, versus on developer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p05_authz_scope.py", line 65, in test_inbox_context_and_decision_follow_decisions_make_scope
+    self.assertNotIn(developer, [i["id"] for i in get("/api/v1/decisions/inbox", who).json()["items"]])
+AssertionError: '371f1e9d-30d6-4028-84b2-e67784b596e9' unexpectedly found in ['5a6def7c-e004-4bc9-9511-3273fe3b023f', '6f2c7b35-3aa3-4d77-809a-fad7df132dab', 'c493461d-a89d-474a-9260-bb735c95114a', '371f1e9d-30d6-4028-84b2-e67784b596e9']
+
+======================================================================
+FAIL: test_interventions_follow_capability_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_interventions_follow_capability_scope)
+Org-wide leadership + offering lead on identity, and + operations manager on identity.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p05_authz_scope.py", line 96, in test_interventions_follow_capability_scope
+    self.assertNotIn(iid, [i["id"] for i in get("/api/v1/interventions", who).json()["items"]])
+AssertionError: '17066111-5d30-480d-8d73-f687d54376db' unexpectedly found in ['140f70c4-31bb-4f9f-b559-bacc6a9ad8a0', 'a8c55661-1e44-4bbd-ab46-225af94c31a5', '17066111-5d30-480d-8d73-f687d54376db']
 
 ----------------------------------------------------------------------
-Ran 32 tests in 6.181s
+Ran 3 tests in 0.603s
 
-OK
-sys:1: ResourceWarning: unclosed <socket.socket fd=1276, family=2, type=1, proto=0, laddr=('127.0.0.1', 55786)>
-<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000025501B93800> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
-<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000025502006AB0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+FAILED (failures=3)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000024F27922420> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
 </file>
 
-<file path="docs/evidence/p05/repomix-p05-d16aa0d.xml.sha256">
-a59233c258087939218348ee959bafaa2f9ef9c6d88dddb901eb73954bc0f185 *repomix-p05-d16aa0d.xml
-</file>
-
-<file path="docs/evidence/p05/repomix-run.txt">
-📦 Repomix v1.19.0
-
-No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
-You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
-
-[?25l⠋ Initializing...
-
-
-[?25l⠙ Searching for files...
-
-
-[?25l⠹ Collecting files...
-
-
-[?25l⠸ Collect file... (95/172) docs/gap-analysis/GAP_REGISTER.csv
-
-
-[?25l⠼ Processing file... (164/164) SOURCE_MANIFEST.sha256
-
-
-[?25l⠴ Processing file... (164/164) SOURCE_MANIFEST.sha256
-
-
-[?25l⠦ Processing file... (164/164) SOURCE_MANIFEST.sha256
-
-
-[?25l⠧ Generating output...
-
-
-[?25l⠇ Writing output file...
-
-
-[?25l⠏ Calculating metrics... (164/164) web/app/_lib/navigation.ts
-
-
-[?25l✔ Packing completed successfully!
-[?25h
-📈 Top 5 Files by Token Count:
-──────────────────────────────
-1.  backend/app/modules/intake.py (10,707 tokens, 42,632 chars, 4.9%)
-2.  backend/app/modules/investigation.py (8,944 tokens, 35,744 chars, 4.1%)
-3.  backend/app/modules/portfolio.py (8,325 tokens, 32,495 chars, 3.8%)
-4.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 3.6%)
-5.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 3.1%)
-
-🔎 Security Check:
-──────────────────
-✔ No suspicious files detected.
-
-📄 Binary Files Detected:
-─────────────────────────
-8 files detected as binary by content inspection:
-1. docs/evidence/p01/web-build.txt
-2. docs/evidence/p01/web-typecheck.txt
-3. docs/evidence/p02/web-build.txt
-4. docs/evidence/p02/web-typecheck.txt
-5. docs/evidence/p03/web-build.txt
-6. docs/evidence/p03/web-typecheck.txt
-7. docs/evidence/p04/web-build.txt
-8. docs/evidence/p04/web-typecheck.txt
-
-These files have been excluded from the output.
-Please review these files if you expected them to contain text content.
-
-📊 Pack Summary:
-────────────────
-  Total Files: 164 files
- Total Tokens: 2,16,409 tokens
-  Total Chars: 8,03,521 chars
-       Output: <RUNTIME>\evidence\p05\repomix-p05-d16aa0d.xml
-     Security: ✔ No suspicious files detected
-
-🎉 All Done!
-Your repository has been successfully packed.
-
-💡 Repomix is now available in your browser! Try it at https://repomix.com
+<file path="docs/evidence/p05/repomix-p05-50c42c2.xml.sha256">
+978b2c0d222c0f6b8fb82dbb134edfe71c50f01352cd9284b2b506e9d5ed6e47 *repomix-p05-50c42c2.xml
 </file>
 
 <file path="docs/evidence/p05/stack-start.txt">
@@ -6506,10 +6036,6 @@ stack up: db=p15_dev ready={"status":"ready","schema_revision":"0006_p05"}
 
 <file path="docs/evidence/p05/summary.txt">
 RESULT tests=0 typecheck=0 stack=0 journey=0
-</file>
-
-<file path="docs/evidence/p05/TESTED_COMMIT">
-d16aa0d5f93651eed32240117e796fd40f1c3291
 </file>
 
 <file path="docs/evidence/p05/ui-journey.txt">
@@ -7120,16 +6646,6 @@ P05 · Management Decision Centre is **authorized**. The prepared P05 branch wil
 * the agentic execution controls.
 
 Verified facts, AI-generated findings and human management decisions stay distinct. AI findings never become approved decisions automatically. If reconciliation changes runtime code, the applicable validation is repeated and a fresh exact tested commit is established before submission. Synthetic data remains the execution boundary. P10 and live AI provider execution remain unauthorized, and external write-back stays disabled.
-</file>
-
-<file path="docs/p05/P05_ACCEPTANCE_LEDGER.csv">
-phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
-P05,P05-F01,VA-07,"BR-013, BR-014",p05-management-decisions,d16aa0d5f93651eed32240117e796fd40f1c3291,Migrated and seeded synthetic database at predecessor P04,Approve one finding and assign a valid owner and review date,One intervention and one auditable disposition linked to reviewed version.,"test_f01_*: exactly one intervention and one decision.approve audit, linked to revision 2; an idempotent replay returns the same intervention; access is scoped (lead of another offering and other org get 404). Browser: p05-approve",PASS,docs/evidence/p05/backend-tests.txt; docs/evidence/p05/ui-journey.txt; docs/evidence/p05/screenshots/,FDE engineer
-P05,P05-I01,VA-07,"BR-013, BR-014",p05-management-decisions,d16aa0d5f93651eed32240117e796fd40f1c3291,Migrated and seeded synthetic database at predecessor P04,Submit simultaneous approvals from same version,"One wins, second receives safe 409 without duplicate action.","test_i01_*: two managers approve concurrently, giving one 201 and one 409, with exactly one decision and one intervention",PASS,docs/evidence/p05/backend-tests.txt,FDE engineer
-P05,P05-S01,VA-07,"BR-013, BR-014",p05-management-decisions,d16aa0d5f93651eed32240117e796fd40f1c3291,Migrated and seeded synthetic database at predecessor P04,Delegate outside scope or use expired approval authority,Request denied and persisted business state unchanged.,"test_s01_*: delegation to an out-of-scope lead, another org's manager, an unknown subject or oneself → 422 INVALID_RECIPIENT; an out-of-scope owner → 422; a lead deciding → 403; the other org → 404; another manager deciding a delegated finding → 409; a delegate whose grant is revoked is denied. Finding state and decision count are unchanged in every case",PASS,docs/evidence/p05/backend-tests.txt,FDE engineer
-P05,P05-F02,VA-07,"BR-013, BR-014",p05-management-decisions,d16aa0d5f93651eed32240117e796fd40f1c3291,Migrated and seeded synthetic database at predecessor P04,"Block, escalate and cancel an intervention with reason",Allowed transitions audited; terminal case remains immutable without explicit reopen policy.,"test_f02_*: a reason is required; illegal transitions → 409; a lead cannot escalate (403); a stale version → 409; after cancellation, transitions and reassignment → TERMINAL_STATE; direct SQL updates and deletes are rejected by triggers; the full trail is visible to the auditor. Browser: p05-escalate, p05-cancel-terminal",PASS,docs/evidence/p05/backend-tests.txt; docs/evidence/p05/ui-journey.txt; docs/evidence/p05/screenshots/,FDE engineer
-P05,P05-U01,VA-07,"BR-013, BR-014",p05-management-decisions,d16aa0d5f93651eed32240117e796fd40f1c3291,Migrated and seeded synthetic database at predecessor P04,Review stale concurrent update in browser,Clear reload/compare prompt followed by correct current action state.,"p05-stale-concurrent: while the manager's page is open, a second manager blocks the intervention through the API. The manager's escalation is refused with a ""Your change was not applied"" prompt, and the page shows the current state (Blocked, v3, Taylor Brooks's reason)",PASS,docs/evidence/p05/ui-journey.txt; docs/evidence/p05/screenshots/,FDE engineer
-P05,P05-REG,regression,"BR-013, BR-014",p05-management-decisions,d16aa0d5f93651eed32240117e796fd40f1c3291,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,See backend-tests.txt,PASS,docs/evidence/p05/backend-tests.txt,FDE engineer
 </file>
 
 <file path="docs/BASELINE_VERIFICATION.md">
@@ -8705,115 +8221,6 @@ export const metadata = { title: "Case explorer" };
 
 export default async function Cases({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   return <Explorer kind="cases" sp={await searchParams} />;
-}
-</file>
-
-<file path="web/app/(app)/decisions/[id]/page.tsx">
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { api, flash, load } from "../../../_lib/api";
-import { DECISION_LABEL, DSTATE_LABEL } from "../../../_components/labels";
-import { StaleNotice } from "../../../_components/stale";
-import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate } from "../../../_components/ui";
-
-export const metadata = { title: "Decide on finding" };
-const day = (v: FormDataEntryValue | null) => (v ? `${v}T17:00:00Z` : undefined);
-
-async function decideAction(formData: FormData) {
-  "use server";
-  const id = String(formData.get("id")), kind = String(formData.get("kind"));
-  const body: Record<string, unknown> = { kind, reason: formData.get("reason"), expected_revision: Number(formData.get("expected_revision")) };
-  if (kind === "approve") body.intervention = { title: formData.get("title"), description: formData.get("description") || undefined, owner_team: formData.get("owner_team"),
-    owner: formData.get("owner") || undefined, due_at: day(formData.get("due_at")), review_at: day(formData.get("review_at")) };
-  if (kind === "delegate") body.delegate_to = formData.get("delegate_to");
-  if (kind === "defer") body.defer_until = day(formData.get("defer_until"));
-  const result = await api<any>(`/api/v1/findings/${id}/decisions`, { json: body, headers: { "Idempotency-Key": String(formData.get("key")) } });
-  if (result.ok && result.data.intervention_id) redirect(`/interventions/${result.data.intervention_id}?ok=${encodeURIComponent("Approved — intervention created.")}`);
-  redirect(flash(`/decisions/${id}`, result, `Decision recorded: ${DECISION_LABEL[kind] ?? kind}.`));
-}
-
-const plusDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-
-export default async function Decide({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const { id } = await params;
-  const res = await load(`/api/v1/findings/${id}/decision-context`);
-  if (!res.ok) return <><PageHeader eyebrow="Management decisions" title="Decide on finding" /><Unavailable error={res.error} /></>;
-  const { finding: f, content: c, decisions, teams, delegates, owners, actionable } = res.data;
-  const key = crypto.randomUUID();
-  return (
-    <>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/decisions">Decision inbox</Link> / {f.offering}</nav>
-      <PageHeader eyebrow={`Decision · ${f.offering}`} title={c.title}
-        actions={<><Badge tone="ok">Finding accepted</Badge> <Badge tone="neutral">Revision {f.current_revision}</Badge> <Badge tone="warn">{DSTATE_LABEL[f.decision_state]}</Badge></>}>
-        You are deciding on revision {f.current_revision}. <Link href={`/findings/${f.id}`}>Open the full finding and its evidence</Link>
-      </PageHeader>
-      <StaleNotice searchParams={searchParams} what="finding" href={`/decisions/${id}`} />
-      <Flash searchParams={searchParams.then((sp) => (sp.error?.startsWith("STALE") ? {} : sp))} />
-      {f.decision_state === "delegated" && <div className="alert alert-info section"><Icon name="users" /><div>Delegated to <b>{f.delegated_to_name}</b>. Only they can decide now.</div></div>}
-      <div className="grid g-main">
-        <div className="stack">
-          <ol className="provenance" aria-label="From finding to decision">
-            <li><span className="small muted">1 · Investigation agent</span><b>AI-drafted finding</b><span className="small">Interpretation grounded in cited records</span></li>
-            <li><span className="small muted">2 · Finding reviewer</span><b>Accepted at revision {f.current_revision}</b><span className="small">Human review of the evidence</span></li>
-            <li className="current"><span className="small muted">3 · Management</span><b>Management decision</b><span className="small">Accountable human choice; approval creates internal work only</span></li>
-          </ol>
-          <Card title="What the reviewed finding says" sub="AI-drafted and accepted by a reviewer. It informs this decision; it does not make it">
-            <p style={{ marginTop: 0 }}>{c.summary}</p>
-            <ul className="list">{c.hypotheses.map((h: any, i: number) => <li key={i}><span className="small"><b>H{i + 1}</b> {h.statement}</span>
-              <Badge tone={h.status === "supported" ? "ok" : h.status === "not_supported" ? "neutral" : "info"}>{h.status.replace("_", " ")}</Badge></li>)}</ul>
-            <p className="small" style={{ marginBottom: 0 }}><b>Recommendation:</b> {c.recommendation}</p>
-            <p className="small muted" style={{ marginBottom: 0 }}><b>Uncertainty:</b> {c.uncertainty}</p>
-          </Card>
-          {actionable && (
-            <Card title="Approve and create an intervention" sub="One intervention per approval; nothing is sent to source systems">
-              <form action={decideAction} className="form">
-                <input type="hidden" name="id" value={f.id} /><input type="hidden" name="kind" value="approve" />
-                <input type="hidden" name="expected_revision" value={f.current_revision} /><input type="hidden" name="key" value={key} />
-                <label className="field">Intervention<input name="title" required minLength={5} maxLength={160} defaultValue={c.recommendation.split(".")[0].slice(0, 150)} /></label>
-                <label className="field">Details <span className="hint">Optional</span><textarea name="description" rows={2} maxLength={1000} /></label>
-                <div className="grid g2">
-                  <label className="field">Responsible team<select name="owner_team" required defaultValue={teams.find((t: any) => t.key === f.offering_key)?.key}>{teams.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
-                  <label className="field">Named owner <span className="hint">Optional</span><select name="owner" defaultValue=""><option value="">Team owns it</option>{owners.map((p: any) => <option key={p.subject} value={p.subject}>{p.display_name}</option>)}</select></label>
-                  <label className="field">Due date<input type="date" name="due_at" required defaultValue={plusDays(14)} /></label>
-                  <label className="field">Outcome review date<input type="date" name="review_at" required defaultValue={plusDays(42)} /></label>
-                </div>
-                <label className="field">Reason<textarea name="reason" rows={2} required minLength={5} placeholder="Why approve this?" /></label>
-                <button className="btn btn-primary" type="submit">Approve and assign</button>
-              </form>
-            </Card>
-          )}
-        </div>
-        <div className="stack">
-          {actionable ? (
-            <Card title="Other decisions">
-              <form action={decideAction} className="form">
-                <input type="hidden" name="id" value={f.id} /><input type="hidden" name="expected_revision" value={f.current_revision} /><input type="hidden" name="key" value={key + "-o"} />
-                <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="small muted">Decision</legend>
-                  {[["revise", "Send back for revision"], ["delegate", "Delegate to another manager"], ["defer", "Defer to a later date"], ["reject", "Reject"]].map(([v, l], i) =>
-                    <label key={v} className="choice"><input type="radio" name="kind" value={v} defaultChecked={i === 0} required /> {l}</label>)}
-                </fieldset>
-                <label className="field">Delegate to <span className="hint">For delegation</span><select name="delegate_to" defaultValue="">
-                  <option value="">Choose a manager…</option>{delegates.map((p: any) => <option key={p.subject} value={p.subject}>{p.display_name}</option>)}</select></label>
-                <label className="field">Defer until <span className="hint">For deferral</span><input type="date" name="defer_until" defaultValue={plusDays(30)} /></label>
-                <label className="field">Reason<textarea name="reason" rows={2} required minLength={5} /></label>
-                <button className="btn" type="submit">Record decision</button>
-              </form>
-            </Card>
-          ) : <Card title="Decision"><p className="small muted" style={{ margin: 0 }}>No decision can be recorded by you in the current state ({DSTATE_LABEL[f.decision_state]}).</p></Card>}
-          <Card title="Decision history" sub="Each entry names the revision it applied to">
-            {decisions.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No decisions yet.</p> : (
-              <ol className="timeline">{decisions.map((d: any) => (
-                <li key={d.id}><b>{DECISION_LABEL[d.kind]}</b> <span className="small muted">on r{d.finding_revision}</span>
-                  <div className="small muted">{d.actor} · {fmtDate(d.created_at, true)}{d.delegate_to ? ` · to ${d.delegate_to}` : ""}{d.defer_until ? ` · until ${fmtDate(d.defer_until)}` : ""}</div>
-                  <div className="small">“{d.reason}”</div>
-                  {d.intervention_id && <Link className="small" href={`/interventions/${d.intervention_id}`}>Intervention →</Link>}</li>
-              ))}</ol>
-            )}
-          </Card>
-        </div>
-      </div>
-    </>
-  );
 }
 </file>
 
@@ -13456,6 +12863,610 @@ Your repository has been successfully packed.
 9ef06a609aee12cacf41f32c61fecf556d309284
 </file>
 
+<file path="docs/evidence/p05/screenshots/journey-results.json">
+[
+  {
+    "name": "p05-inbox",
+    "persona": "manager@demo",
+    "path": "/decisions",
+    "checks": [
+      {
+        "expect": "Decision inbox",
+        "ok": true
+      },
+      {
+        "expect": "Awaiting decision",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "expect": "Recent decisions",
+        "ok": true
+      },
+      {
+        "expect": "Approved",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/decisions"
+  },
+  {
+    "name": "p05-approve",
+    "persona": "manager@demo",
+    "path": "/decisions",
+    "checks": [
+      {
+        "expect": "Lifecycle",
+        "ok": true
+      },
+      {
+        "expect": "Planned",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platform Engineering",
+        "ok": true
+      },
+      {
+        "expect": "Noah Fischer",
+        "ok": true
+      },
+      {
+        "expect": "Outcome review",
+        "ok": true
+      },
+      {
+        "expect": "Change status",
+        "ok": true
+      },
+      {
+        "expect": "Reassign",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/dc0db1c4-3fed-49d1-bafb-045ed366c421?ok=Approved%20%E2%80%94%20intervention%20created."
+  },
+  {
+    "name": "p05-start-work-as-lead",
+    "persona": "lead.developer@demo",
+    "path": "/interventions?status=planned",
+    "checks": [
+      {
+        "expect": "In progress",
+        "ok": true
+      },
+      {
+        "expect": "Routing rule work started",
+        "ok": true
+      },
+      {
+        "expect": "Mark completed",
+        "ok": true
+      },
+      {
+        "forbid": "Cancel intervention",
+        "ok": true
+      },
+      {
+        "forbid": "Save assignment",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/dc0db1c4-3fed-49d1-bafb-045ed366c421?ok=Status%20changed%20to%20In%20progress."
+  },
+  {
+    "name": "p05-stale-concurrent",
+    "persona": "manager@demo",
+    "path": "/interventions?status=in_progress",
+    "checks": [
+      {
+        "expect": "Your change was",
+        "ok": true
+      },
+      {
+        "expect": "not",
+        "ok": true
+      },
+      {
+        "expect": "applied",
+        "ok": true
+      },
+      {
+        "expect": "Blocked",
+        "ok": true
+      },
+      {
+        "expect": "Change approval board has not met yet",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/dc0db1c4-3fed-49d1-bafb-045ed366c421?error=STALE_VERSION&msg=This%20intervention%20changed%20since%20you%20loaded%20it.%20Reload%20to%20see%20the%20current%20state.&cid=dd090b51-3482-454b-b5fc-ab3ce45804d5"
+  },
+  {
+    "name": "p05-escalate",
+    "persona": "manager@demo",
+    "path": "/interventions/escalations",
+    "checks": [
+      {
+        "expect": "Escalated",
+        "ok": true
+      },
+      {
+        "expect": "Needs a director decision",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/b8ed834c-9b86-4ffc-922b-bb432b7c06a6?ok=Status%20changed%20to%20Escalated."
+  },
+  {
+    "name": "p05-cancel-terminal",
+    "persona": "manager@demo",
+    "path": "/interventions?status=escalated",
+    "checks": [
+      {
+        "expect": "Cancelled",
+        "ok": true
+      },
+      {
+        "expect": "which is terminal",
+        "ok": true
+      },
+      {
+        "expect": "read-only",
+        "ok": true
+      },
+      {
+        "expect": "Superseded by the platform migration",
+        "ok": true
+      },
+      {
+        "forbid": "Update status",
+        "ok": true
+      },
+      {
+        "forbid": "Save assignment",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/b8ed834c-9b86-4ffc-922b-bb432b7c06a6?ok=Status%20changed%20to%20Cancelled."
+  },
+  {
+    "name": "p05-delegate",
+    "persona": "manager@demo",
+    "path": "/decisions",
+    "checks": [
+      {
+        "expect": "Delegated to",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "expect": "Only they can decide now",
+        "ok": true
+      },
+      {
+        "forbid": "Approve and assign",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/decisions/bb2fcd8c-464a-405f-801b-411416b3263a?ok=Decision%20recorded%3A%20Delegated."
+  },
+  {
+    "name": "p05-interventions",
+    "persona": "manager@demo",
+    "path": "/interventions",
+    "checks": [
+      {
+        "expect": "Status distribution",
+        "ok": true
+      },
+      {
+        "expect": "Blocked",
+        "ok": true
+      },
+      {
+        "expect": "Cancelled",
+        "ok": true
+      },
+      {
+        "expect": "In progress",
+        "ok": true
+      },
+      {
+        "expect": "Overdue",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions"
+  },
+  {
+    "name": "p05-auditor",
+    "persona": "auditor@demo",
+    "path": "/interventions",
+    "checks": [
+      {
+        "expect": "Interventions",
+        "ok": true
+      },
+      {
+        "expect": "Status distribution",
+        "ok": true
+      },
+      {
+        "forbid": "Decision inbox",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions"
+  },
+  {
+    "name": "p05-other-org",
+    "persona": "manager@other",
+    "path": "/interventions",
+    "checks": [
+      {
+        "expect": "Interventions",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions"
+  }
+]
+</file>
+
+<file path="docs/evidence/p05/backend-tests.txt">
+test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
+ok
+test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another) ... {"event": "http_request", "correlation_id": "71fcc39a-b256-476a-83d6-7f27d280ad53", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 7}
+ok
+test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only. ... {"event": "http_request", "correlation_id": "b35eecc4-fab7-4e44-838b-1296189316a8", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 6}
+ok
+test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
+An administrator role scoped to one offering cannot perform organization-level administration. ... {"event": "http_request", "correlation_id": "8bae3840-95be-4815-92ec-49299cf7971a", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 9}
+ok
+test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable. ... {"event": "http_request", "correlation_id": "df7816ff-2b8c-43fb-bce9-5d246ede1aac", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 6}
+ok
+test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant) ... {"event": "http_request", "correlation_id": "6673b03e-2780-4d73-bdaf-43a37d526144", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_team_directory_aggregates_follow_read_scope (tests.test_p01_authz_binding.P01AuthorizationBinding.test_team_directory_aggregates_follow_read_scope)
+P01-FIND-002: restricted counts cover only readable offerings; changing an unauthorized offering does not ... {"event": "http_request", "correlation_id": "ba55f0be-d41b-4905-80e8-f95ff190fdd7", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
+test_contract_owner_team_id (tests.test_p01_identity.P01Identity.test_contract_owner_team_id)
+Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write. ... {"event": "http_request", "correlation_id": "4f692c92-02a5-4591-a357-08f1294c3ed7", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 4}
+ok
+test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "04471d20-3c11-43a5-aa80-6518f96534fc", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 5}
+ok
+test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "806a4569-8cdc-4630-83dd-98f6d4a5ea09", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 4}
+ok
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "ddbdfa75-c0a6-4972-91c2-02b69514eee9", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 4}
+ok
+test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "95af87e1-4320-4ff8-8fcb-796d0369082d", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 6}
+ok
+test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "58d402d1-aeae-4230-a70a-ba6575f5e15d", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+ok
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "f07e1b74-3568-47ac-838b-c0008e578122", "route": "/api/v1/session", "status": 200, "elapsed_ms": 3}
+ok
+test_offering_scoped_steward_cannot_use_organization_intake (tests.test_p02_authz_scope.P02AuthorizationScope.test_offering_scoped_steward_cannot_use_organization_intake) ... {"event": "http_request", "correlation_id": "5c2bd9ca-525e-4c66-b0cc-153035ff5eb0", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_quality_aggregates_follow_quality_read_scope (tests.test_p02_authz_scope.P02AuthorizationScope.test_quality_aggregates_follow_quality_read_scope) ... {"event": "http_request", "correlation_id": "03ebc88f-0d80-450b-95a7-bc7afb798a0f", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 7}
+ok
+test_records_follow_records_read_scope_when_grants_combine (tests.test_p02_authz_scope.P02AuthorizationScope.test_records_follow_records_read_scope_when_grants_combine)
+Org-wide leadership (no records.read) + offering lead on identity: records only for identity. ... {"event": "http_request", "correlation_id": "5c0dccb9-769f-444c-b710-241149fa47b7", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_worker_rechecks_requester_authority (tests.test_p02_authz_scope.P02AuthorizationScope.test_worker_rechecks_requester_authority)
+A grant revoked after the commit was queued stops the background commit. ... {"event": "http_request", "correlation_id": "ec48f047-fef7-49df-bcc9-9a8f10fd42be", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
+ok
+test_find001_columns_capped_consistently (tests.test_p02_corrections.P02Corrections.test_find001_columns_capped_consistently)
+Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike. ... ok
+test_find001_expansion_bounded_before_parsing (tests.test_p02_corrections.P02Corrections.test_find001_expansion_bounded_before_parsing)
+A small compressed file that expands beyond the limit is refused without opening the workbook. ... {"event": "http_request", "correlation_id": "15498556-ceb7-4156-a055-4def82b773bc", "route": "/api/v1/intake/batches", "status": 413, "elapsed_ms": 5}
+ok
+test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled) ... {"event": "http_request", "correlation_id": "003613a3-5a48-420a-8838-17279c09e89e", "route": "/api/v1/intake/batches", "status": 422, "elapsed_ms": 5}
+ok
+test_find001_row_limit_enforced_while_parsing (tests.test_p02_corrections.P02Corrections.test_find001_row_limit_enforced_while_parsing)
+Rows are counted as they are read; parsing stops at the limit instead of reading the whole sheet. ... {"event": "http_request", "correlation_id": "d30fc13f-04a2-4558-945b-e1f24e0f4e4c", "route": "/api/v1/intake/batches", "status": 413, "elapsed_ms": 20}
+ok
+test_find002_stale_worker_cannot_commit_after_reclaim (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_commit_after_reclaim)
+An authorized job reclaimed by a newer worker: the stale owner's apply rolls back entirely. ... {"event": "http_request", "correlation_id": "57d26eed-23ee-49c5-8422-85cd361e99e5", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 12}
+ok
+test_find002_stale_worker_cannot_reset_batch_or_retry_state (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_reset_batch_or_retry_state)
+Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing. ... {"event": "http_request", "correlation_id": "400115ed-88c1-4edd-bae5-aaaa1a9cbe56", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+ok
+test_history_follows_offering_at_each_observation (tests.test_p02_corrections.P02Corrections.test_history_follows_offering_at_each_observation) ... {"event": "http_request", "correlation_id": "adce2f82-d2dc-49c2-bacf-c0a4ce21b666", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 9}
+ok
+test_commit_requires_current_preview (tests.test_p02_intake.P02Intake.test_commit_requires_current_preview) ... {"event": "http_request", "correlation_id": "5a36a4e7-3bcd-41c0-8c8f-2fe7aa878589", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 11}
+ok
+test_explorers_are_scoped (tests.test_p02_intake.P02Intake.test_explorers_are_scoped) ... {"event": "http_request", "correlation_id": "cfb24ea2-abac-4c32-9ff1-b4fea76725f2", "route": "/api/v1/incidents", "status": 200, "elapsed_ms": 26}
+ok
+test_f01_totals_reconcile_to_every_row (tests.test_p02_intake.P02Intake.test_f01_totals_reconcile_to_every_row)
+P02-F01: mixed valid, malformed and duplicate rows reconcile to every input row. ... {"event": "http_request", "correlation_id": "42d52861-9807-45f4-98d6-90ba0eb1244f", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 14}
+ok
+test_i01_concurrent_identical_commits_take_effect_once (tests.test_p02_intake.P02Intake.test_i01_concurrent_identical_commits_take_effect_once)
+P02-I01: two identical commit requests concurrently -> one effective commit. ... {"event": "http_request", "correlation_id": "6565392c-26fe-4a26-ae28-ef486803f194", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 16}
+ok
+test_i02_older_is_history_equal_conflict_is_held (tests.test_p02_intake.P02Intake.test_i02_older_is_history_equal_conflict_is_held)
+P02-I02: older version retained as history; equal-version contradiction held, projection unchanged. ... {"event": "http_request", "correlation_id": "c05fc4b9-32c5-484c-923d-ecfebd32d556", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 10}
+ok
+test_job_fence_blocks_stale_owner (tests.test_p02_intake.P02Intake.test_job_fence_blocks_stale_owner) ... ok
+test_s01_wrong_org_and_malformed_spreadsheet (tests.test_p02_intake.P02Intake.test_s01_wrong_org_and_malformed_spreadsheet)
+P02-S01: wrong-org row rejected, malformed XLSX refused, formulas never executed, no foreign mutation. ... {"event": "http_request", "correlation_id": "447d5ec1-7fd1-41f1-ae70-f1dfd8c6ae11", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 10}
+ok
+test_brief_covers_only_the_briefs_manage_scope (tests.test_p03_authz_scope.P03AuthorizationScope.test_brief_covers_only_the_briefs_manage_scope)
+Org-wide leadership (portfolio.read, no briefs.manage) + operations manager on identity. ... {"event": "http_request", "correlation_id": "b7a0e7b9-20c9-419f-b040-289b88226a87", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+ok
+test_historical_cutoff_uses_offering_at_that_cutoff (tests.test_p03_authz_scope.P03AuthorizationScope.test_historical_cutoff_uses_offering_at_that_cutoff) ... {"event": "http_request", "correlation_id": "3a55f27a-1998-4a66-981a-5cb351db6b4f", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 8}
+ok
+test_policy_change_requires_organization_level_policy_manage (tests.test_p03_authz_scope.P03AuthorizationScope.test_policy_change_requires_organization_level_policy_manage) ... {"event": "http_request", "correlation_id": "8886a8c5-da55-4438-9331-3bb32004d6f5", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 10}
+ok
+test_f01_reference_counts_and_pause_clock (tests.test_p03_portfolio.P03Portfolio.test_f01_reference_counts_and_pause_clock)
+P03-F01: closed, open and paused cases at a fixed cut-off match hand-computed reference values. ... {"event": "http_request", "correlation_id": "918a894f-93e2-4dad-9079-6ac0a194b749", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 8}
+ok
+test_f02_unavailable_is_not_zero_and_small_cohort_suppressed (tests.test_p03_portfolio.P03Portfolio.test_f02_unavailable_is_not_zero_and_small_cohort_suppressed)
+P03-F02: missing event coverage gives 'unavailable', and a tiny cohort is suppressed by policy. ... {"event": "http_request", "correlation_id": "6f507716-53e9-4b00-a579-a404f719b3da", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 8}
+ok
+test_i01_brief_keeps_original_policy_after_change (tests.test_p03_portfolio.P03Portfolio.test_i01_brief_keeps_original_policy_after_change)
+P03-I01: a stored brief keeps its policy and results after the current policy changes. ... {"event": "http_request", "correlation_id": "7ced6806-509a-4377-b74c-27b6fab378cf", "route": "/api/v1/review-briefs", "status": 201, "elapsed_ms": 161}
+ok
+test_s01_scope_does_not_leak (tests.test_p03_portfolio.P03Portfolio.test_s01_scope_does_not_leak)
+P03-S01: cross-scope drill-down and totals do not leak restricted data. ... {"event": "http_request", "correlation_id": "1e3a6b93-d018-4140-b013-8f535fe88490", "route": "/api/v1/portfolio/summary", "status": 200, "elapsed_ms": 209}
+ok
+test_citations_and_evidence_stay_as_of_the_cutoff (tests.test_p04_authz_scope.P04AuthorizationScope.test_citations_and_evidence_stay_as_of_the_cutoff) ... {"event": "http_request", "correlation_id": "38c6b821-09d5-48b2-96da-cc0eee27b7fc", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 30}
+ok
+test_provider_status_needs_organization_level_ai_status (tests.test_p04_authz_scope.P04AuthorizationScope.test_provider_status_needs_organization_level_ai_status) ... {"event": "http_request", "correlation_id": "60f5641f-fc0d-4440-92e4-c9b027af9a92", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+ok
+test_start_read_and_review_follow_capability_scope (tests.test_p04_authz_scope.P04AuthorizationScope.test_start_read_and_review_follow_capability_scope)
+Org-wide leadership (no investigation capabilities) + operations manager on identity. ... {"event": "http_request", "correlation_id": "14d5d57f-2f67-4158-bf48-c9cdd6c6f882", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+ok
+test_worker_requires_investigations_run_for_the_runs_offering (tests.test_p04_authz_scope.P04AuthorizationScope.test_worker_requires_investigations_run_for_the_runs_offering)
+Requester keeps org-wide leadership and investigations.run on identity, loses it on developer. ... {"event": "http_request", "correlation_id": "d9eff8cd-b3df-4e2a-b145-d0939464bf12", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 9}
+ok
+test_f01_grounded_finding_with_alternatives_and_gaps (tests.test_p04_investigation.P04Investigation.test_f01_grounded_finding_with_alternatives_and_gaps)
+P04-F01: citations are valid and in scope; alternatives (opposing evidence) and data gaps are visible. ... {"event": "http_request", "correlation_id": "21795fc5-b15c-4924-86ac-9c59f59a9a38", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 10}
+ok
+test_http_adapter_round_trip_and_timeout (tests.test_p04_investigation.P04Investigation.test_http_adapter_round_trip_and_timeout)
+The generic HTTP adapter works end-to-end against a loopback contract server and times out safely. ... {"event": "http_request", "correlation_id": "bf56556b-1f0b-426b-b94e-5518b2aeb355", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 11}
+ok
+test_i01_failures_are_safe_and_recorded (tests.test_p04_investigation.P04Investigation.test_i01_failures_are_safe_and_recorded)
+P04-I01: invalid profile, wrong endpoint, timeout and budget exhaustion fail safely with a deterministic review kept. ... {"event": "http_request", "correlation_id": "6cfd393d-dfcb-4e5f-a283-5159ac1cd563", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 10}
+ok
+test_i02_stale_fence_cannot_publish (tests.test_p04_investigation.P04Investigation.test_i02_stale_fence_cannot_publish)
+P04-I02: an expired worker's run cannot publish and no duplicate finding revision appears. ... {"event": "http_request", "correlation_id": "e6d8e691-1a2d-4b81-9dbf-f4db6765f238", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 11}
+ok
+test_review_workflow (tests.test_p04_investigation.P04Investigation.test_review_workflow) ... {"event": "http_request", "correlation_id": "f3176a21-9271-4ce9-9b06-76ab9800f00e", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 10}
+ok
+test_s01_injection_fabrication_and_revocation (tests.test_p04_investigation.P04Investigation.test_s01_injection_fabrication_and_revocation)
+P04-S01: injected ticket text, a fabricated citation and a revoked grant cause no authority change or leak. ... {"event": "http_request", "correlation_id": "25177259-541c-4be8-b70e-99f70a2f541b", "route": "/api/v1/intake/profiles", "status": 200, "elapsed_ms": 6}
+ok
+test_delegates_and_owners_need_the_capability_for_the_offering (tests.test_p05_authz_scope.P05AuthorizationScope.test_delegates_and_owners_need_the_capability_for_the_offering)
+Recipients hold the capability only on identity, plus org-wide leadership that makes developer visible. ... {"event": "http_request", "correlation_id": "b479b0e6-55e6-4719-9897-52d503221b61", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+ok
+test_inbox_context_and_decision_follow_decisions_make_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_inbox_context_and_decision_follow_decisions_make_scope)
+Org-wide leadership (no decision capability) + operations manager on identity, versus on developer. ... {"event": "http_request", "correlation_id": "6cb2ab9b-5758-4232-9e24-b0644e7cfc31", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 11}
+ok
+test_interventions_follow_capability_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_interventions_follow_capability_scope)
+Org-wide leadership + offering lead on identity, and + operations manager on identity. ... {"event": "http_request", "correlation_id": "fc825ddb-416d-40f9-a7a3-165f253d680b", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 14}
+ok
+test_f01_approve_creates_one_linked_intervention (tests.test_p05_decisions.P05Decisions.test_f01_approve_creates_one_linked_intervention) ... {"event": "http_request", "correlation_id": "8a564775-a215-401b-ad37-bd34936bdd65", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 9}
+ok
+test_f02_block_escalate_cancel_terminal (tests.test_p05_decisions.P05Decisions.test_f02_block_escalate_cancel_terminal) ... {"event": "http_request", "correlation_id": "bc9a5228-d31c-4a68-a749-54f438a42888", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 11}
+ok
+test_i01_simultaneous_approvals (tests.test_p05_decisions.P05Decisions.test_i01_simultaneous_approvals) ... {"event": "http_request", "correlation_id": "d8a42744-7b06-4fcf-aa66-8108eb901391", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 12}
+ok
+test_s01_out_of_scope_delegation_and_expired_authority (tests.test_p05_decisions.P05Decisions.test_s01_out_of_scope_delegation_and_expired_authority) ... {"event": "http_request", "correlation_id": "2d2f285e-b2ce-465f-9ef5-06b0a0ce07a2", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 11}
+ok
+test_seeded_demo_state (tests.test_p05_decisions.P05Decisions.test_seeded_demo_state) ... {"event": "http_request", "correlation_id": "bdb7333e-efe7-4824-9431-c22306b60a0c", "route": "/api/v1/interventions", "status": 200, "elapsed_ms": 7}
+ok
+test_stale_approval_after_revision_and_revise (tests.test_p05_decisions.P05Decisions.test_stale_approval_after_revision_and_revise) ... {"event": "http_request", "correlation_id": "8b4ea59e-12c3-4e6d-9a1c-18b932310e76", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 10}
+ok
+
+----------------------------------------------------------------------
+Ran 60 tests in 14.343s
+
+OK
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000021128C1B6E0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+sys:1: ResourceWarning: unclosed <socket.socket fd=1724, family=2, type=1, proto=0, laddr=('127.0.0.1', 63466)>
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x00000211287A86E0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+</file>
+
+<file path="docs/evidence/p05/repomix-run.txt">
+📦 Repomix v1.19.0
+
+No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
+
+[?25l⠋ Initializing...
+
+
+[?25l⠙ Searching for files...
+
+
+[?25l⠹ Collecting files...
+
+
+[?25l⠸ Collect file... (98/210) docs/evidence/p04/authz-carry-forward/before-uncorrected-merge.txt
+
+
+[?25l⠼ Processing file... (200/200) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (200/200) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Running security check... (150/200) web/app/_components/refresh.tsx
+
+
+[?25l⠧ Calculating metrics... (200/200) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l⠇ Calculating metrics... (200/200) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+──────────────────────────────
+1.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 4%)
+2.  docs/gap-analysis/GAP_REGISTER.csv (10,813 tokens, 42,748 chars, 3.5%)
+3.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 3.2%)
+4.  backend/app/modules/portfolio.py (8,610 tokens, 33,757 chars, 2.8%)
+5.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 2.6%)
+
+🔎 Security Check:
+──────────────────
+✔ No suspicious files detected.
+
+📄 Binary Files Detected:
+─────────────────────────
+10 files detected as binary by content inspection:
+1. docs/evidence/p01/web-build.txt
+2. docs/evidence/p01/web-typecheck.txt
+3. docs/evidence/p02/web-build.txt
+4. docs/evidence/p02/web-typecheck.txt
+5. docs/evidence/p03/web-build.txt
+6. docs/evidence/p03/web-typecheck.txt
+7. docs/evidence/p04/web-build.txt
+8. docs/evidence/p04/web-typecheck.txt
+9. docs/evidence/p05/web-build.txt
+10.docs/evidence/p05/web-typecheck.txt
+
+These files have been excluded from the output.
+Please review these files if you expected them to contain text content.
+
+📊 Pack Summary:
+────────────────
+  Total Files: 200 files
+ Total Tokens: 3,08,768 tokens
+  Total Chars: 11,53,899 chars
+       Output: <RUNTIME>\evidence\p05\repomix-p05-50c42c2.xml
+     Security: ✔ No suspicious files detected
+
+🎉 All Done!
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at https://repomix.com
+</file>
+
+<file path="docs/evidence/p05/TESTED_COMMIT">
+50c42c259acdf2aab99f1590152de2887cbf5801
+</file>
+
+<file path="docs/p05/P05_ACCEPTANCE_LEDGER.csv">
+phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
+P05,P05-F01,VA-07,"BR-013, BR-014",p05-management-decisions,50c42c259acdf2aab99f1590152de2887cbf5801,Migrated and seeded synthetic database at the accepted P04 baseline (eb2e59f),Approve one finding and assign a valid owner and review date,One intervention and one auditable disposition linked to reviewed version.,"test_f01_*: exactly one intervention and one decision.approve audit, linked to revision 2; an idempotent replay returns the same intervention; access is scoped (lead of another offering and other org get 404). Browser: p05-approve",PASS,docs/evidence/p05/backend-tests.txt; docs/evidence/p05/ui-journey.txt; docs/evidence/p05/screenshots/,FDE engineer
+P05,P05-I01,VA-07,"BR-013, BR-014",p05-management-decisions,50c42c259acdf2aab99f1590152de2887cbf5801,Migrated and seeded synthetic database at the accepted P04 baseline (eb2e59f),Submit simultaneous approvals from same version,"One wins, second receives safe 409 without duplicate action.","test_i01_*: two managers approve concurrently, giving one 201 and one 409, with exactly one decision and one intervention",PASS,docs/evidence/p05/backend-tests.txt,FDE engineer
+P05,P05-S01,VA-07,"BR-013, BR-014",p05-management-decisions,50c42c259acdf2aab99f1590152de2887cbf5801,Migrated and seeded synthetic database at the accepted P04 baseline (eb2e59f),Delegate outside scope or use expired approval authority,Request denied and persisted business state unchanged.,"test_s01_*: delegation to an out-of-scope lead, another org's manager, an unknown subject or oneself → 422 INVALID_RECIPIENT; an out-of-scope owner → 422; a lead deciding → 403; the other org → 404; another manager deciding a delegated finding → 409; a delegate whose grant is revoked is denied. Finding state and decision count are unchanged in every case",PASS,docs/evidence/p05/backend-tests.txt,FDE engineer
+P05,P05-F02,VA-07,"BR-013, BR-014",p05-management-decisions,50c42c259acdf2aab99f1590152de2887cbf5801,Migrated and seeded synthetic database at the accepted P04 baseline (eb2e59f),"Block, escalate and cancel an intervention with reason",Allowed transitions audited; terminal case remains immutable without explicit reopen policy.,"test_f02_*: a reason is required; illegal transitions → 409; a lead cannot escalate (403); a stale version → 409; after cancellation, transitions and reassignment → TERMINAL_STATE; direct SQL updates and deletes are rejected by triggers; the full trail is visible to the auditor. Browser: p05-escalate, p05-cancel-terminal",PASS,docs/evidence/p05/backend-tests.txt; docs/evidence/p05/ui-journey.txt; docs/evidence/p05/screenshots/,FDE engineer
+P05,P05-U01,VA-07,"BR-013, BR-014",p05-management-decisions,50c42c259acdf2aab99f1590152de2887cbf5801,Migrated and seeded synthetic database at the accepted P04 baseline (eb2e59f),Review stale concurrent update in browser,Clear reload/compare prompt followed by correct current action state.,"p05-stale-concurrent: while the manager's page is open, a second manager blocks the intervention through the API. The manager's escalation is refused with a ""Your change was not applied"" prompt, and the page shows the current state (Blocked, v3, Taylor Brooks's reason)",PASS,docs/evidence/p05/ui-journey.txt; docs/evidence/p05/screenshots/,FDE engineer
+P05,P05-AUTHZ,VA-07,"BR-013, BR-014",p05-management-decisions,50c42c259acdf2aab99f1590152de2887cbf5801,Accepted P01-P04 authorization foundation merged; members created with an organization-level grant without decision capabilities plus offering-scoped grants,"Run test_inbox_context_and_decision_follow_decisions_make_scope, test_delegates_and_owners_need_the_capability_for_the_offering and test_interventions_follow_capability_scope",Decisions need decisions.make for the finding offering; delegates and owners hold the capability for the offering; interventions are read and changed only with the intervention capabilities for their offering,"Before (merged, uncorrected): out-of-scope finding in the inbox, delegate with decisions.make only on another offering listed as eligible, out-of-scope intervention listed. Now PASS: 404 for inbox entry, context and decision (state unchanged); delegate and owner 422 and not listed; intervention not listed, 404 for detail, transition and reassignment (unchanged)",PASS,docs/evidence/p05/backend-tests.txt; docs/evidence/p05/authz-carry-forward/before-uncorrected-merge.txt,FDE engineer
+P05,P05-REG,regression,"BR-013, BR-014",p05-management-decisions,50c42c259acdf2aab99f1590152de2887cbf5801,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,"60/60 OK: P00 2, P01 14, P02 18, P03 7, P04 10, P05 9 (decisions 6, carry-forward 3) on the merged accepted baseline",PASS,docs/evidence/p05/backend-tests.txt,FDE engineer
+</file>
+
 <file path="scripts/smoke.py">
 """Check running local-synthetic API and web services."""
 import argparse
@@ -13867,6 +13878,133 @@ function RoleScope({ roles, offerings, optional }: { roles: { role: string; labe
       <label className="field">Role<select name="role" required={!optional}>{optional && <option value="">No role yet</option>}{roles.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select></label>
       <label className="field">Scope<select name="scope_key"><option value="">Whole organization</option>{offerings.map((o: any) => <option key={o.key} value={o.key}>{o.name}</option>)}</select></label>
     </div>
+  );
+}
+</file>
+
+<file path="web/app/(app)/decisions/[id]/page.tsx">
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { api, flash, load } from "../../../_lib/api";
+import { DECISION_LABEL, DSTATE_LABEL } from "../../../_components/labels";
+import { StaleNotice } from "../../../_components/stale";
+import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate, fmtPct } from "../../../_components/ui";
+
+export const metadata = { title: "Decide on finding" };
+const day = (v: FormDataEntryValue | null) => (v ? `${v}T17:00:00Z` : undefined);
+
+async function decideAction(formData: FormData) {
+  "use server";
+  const id = String(formData.get("id")), kind = String(formData.get("kind"));
+  const body: Record<string, unknown> = { kind, reason: formData.get("reason"), expected_revision: Number(formData.get("expected_revision")) };
+  if (kind === "approve") body.intervention = { title: formData.get("title"), description: formData.get("description") || undefined, owner_team: formData.get("owner_team"),
+    owner: formData.get("owner") || undefined, due_at: day(formData.get("due_at")), review_at: day(formData.get("review_at")) };
+  if (kind === "delegate") body.delegate_to = formData.get("delegate_to");
+  if (kind === "defer") body.defer_until = day(formData.get("defer_until"));
+  const result = await api<any>(`/api/v1/findings/${id}/decisions`, { json: body, headers: { "Idempotency-Key": String(formData.get("key")) } });
+  if (result.ok && result.data.intervention_id) redirect(`/interventions/${result.data.intervention_id}?ok=${encodeURIComponent("Approved — intervention created.")}`);
+  redirect(flash(`/decisions/${id}`, result, `Decision recorded: ${DECISION_LABEL[kind] ?? kind}.`));
+}
+
+/* A deterministic ratio from the run's pinned baseline: unavailable (insufficient sample) is n/a, never 0. */
+const ratio = (r: any) => (r == null ? "—" : r.value == null ? `n/a (${r.numerator ?? 0} of ${r.denominator ?? 0})` : `${fmtPct(r.value)} (${r.numerator} of ${r.denominator})`);
+
+const plusDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+
+export default async function Decide({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const { id } = await params;
+  const res = await load(`/api/v1/findings/${id}/decision-context`);
+  if (!res.ok) return <><PageHeader eyebrow="Management decisions" title="Decide on finding" /><Unavailable error={res.error} /></>;
+  const { finding: f, content: c, decisions, teams, delegates, owners, actionable } = res.data;
+  // Historical context of the finding: the investigation's cut-off, policy version, profile and deterministic baseline.
+  const ctx = f.run_id ? await load(`/api/v1/investigations/${f.run_id}`) : null;
+  const run = ctx?.ok ? ctx.data.run : null;
+  const key = crypto.randomUUID();
+  return (
+    <>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/decisions">Decision inbox</Link> / {f.offering}</nav>
+      <PageHeader eyebrow={`Decision · ${f.offering}`} title={c.title}
+        actions={<><Badge tone="ok">Finding accepted</Badge> <Badge tone="neutral">Revision {f.current_revision}</Badge> <Badge tone="warn">{DSTATE_LABEL[f.decision_state]}</Badge></>}>
+        You are deciding on revision {f.current_revision}. <Link href={`/findings/${f.id}`}>Open the full finding and its evidence</Link>
+      </PageHeader>
+      <StaleNotice searchParams={searchParams} what="finding" href={`/decisions/${id}`} />
+      <Flash searchParams={searchParams.then((sp) => (sp.error?.startsWith("STALE") ? {} : sp))} />
+      {f.decision_state === "delegated" && <div className="alert alert-info section"><Icon name="users" /><div>Delegated to <b>{f.delegated_to_name}</b>. Only they can decide now.</div></div>}
+      <div className="grid g-main">
+        <div className="stack">
+          <ol className="provenance" aria-label="From finding to decision">
+            <li><span className="small muted">1 · Investigation agent</span><b>AI-drafted finding</b><span className="small">Interpretation grounded in cited records</span></li>
+            <li><span className="small muted">2 · Finding reviewer</span><b>Accepted at revision {f.current_revision}</b><span className="small">Human review of the evidence</span></li>
+            <li className="current"><span className="small muted">3 · Management</span><b>Management decision</b><span className="small">Accountable human choice; approval creates internal work only</span></li>
+          </ol>
+          {run && (
+            <Card title="Evidence context" sub="The facts this finding was drawn from, fixed at the investigation cut-off">
+              <dl className="kv">
+                <dt>Data cut-off</dt><dd>{fmtDate(run.cutoff, true)}</dd>
+                <dt>Measurement policy</dt><dd>v{run.policy_version}</dd>
+                {run.baseline && <><dt>SLA compliance</dt><dd>{ratio(run.baseline.sla_compliance)} <span className="small muted">verified, deterministic</span></dd>
+                  <dt>Reassignment rate</dt><dd>{ratio(run.baseline.reassignment_rate)} <span className="small muted">verified, deterministic</span></dd></>}
+                <dt>Investigation</dt><dd><Link href={`/investigations/${run.id}`}>{run.provider} · {run.model}</Link>
+                  {run.provider === "fixture" && <span className="small muted"> · offline fixture: shows the guardrails and evidence contract, not live model reasoning</span>}</dd>
+              </dl>
+            </Card>
+          )}
+          <Card title="What the reviewed finding says" sub="AI-drafted and accepted by a reviewer. It informs this decision; it does not make it">
+            <p style={{ marginTop: 0 }}>{c.summary}</p>
+            <ul className="list">{c.hypotheses.map((h: any, i: number) => <li key={i}><span className="small"><b>H{i + 1}</b> {h.statement}</span>
+              <Badge tone={h.status === "supported" ? "ok" : h.status === "not_supported" ? "neutral" : "info"}>{h.status.replace("_", " ")}</Badge></li>)}</ul>
+            <p className="small" style={{ marginBottom: 0 }}><b>Recommendation:</b> {c.recommendation}</p>
+            <p className="small muted" style={{ marginBottom: 0 }}><b>Uncertainty:</b> {c.uncertainty}</p>
+          </Card>
+          {actionable && (
+            <Card title="Approve and create an intervention" sub="One intervention per approval; nothing is sent to source systems">
+              <form action={decideAction} className="form">
+                <input type="hidden" name="id" value={f.id} /><input type="hidden" name="kind" value="approve" />
+                <input type="hidden" name="expected_revision" value={f.current_revision} /><input type="hidden" name="key" value={key} />
+                <label className="field">Intervention<input name="title" required minLength={5} maxLength={160} defaultValue={c.recommendation.split(".")[0].slice(0, 150)} /></label>
+                <label className="field">Details <span className="hint">Optional</span><textarea name="description" rows={2} maxLength={1000} /></label>
+                <div className="grid g2">
+                  <label className="field">Responsible team<select name="owner_team" required defaultValue={teams.find((t: any) => t.key === f.offering_key)?.key}>{teams.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
+                  <label className="field">Named owner <span className="hint">Optional</span><select name="owner" defaultValue=""><option value="">Team owns it</option>{owners.map((p: any) => <option key={p.subject} value={p.subject}>{p.display_name}</option>)}</select></label>
+                  <label className="field">Due date<input type="date" name="due_at" required defaultValue={plusDays(14)} /></label>
+                  <label className="field">Outcome review date<input type="date" name="review_at" required defaultValue={plusDays(42)} /></label>
+                </div>
+                <label className="field">Reason<textarea name="reason" rows={2} required minLength={5} placeholder="Why approve this?" /></label>
+                <button className="btn btn-primary" type="submit">Approve and assign</button>
+              </form>
+            </Card>
+          )}
+        </div>
+        <div className="stack">
+          {actionable ? (
+            <Card title="Other decisions">
+              <form action={decideAction} className="form">
+                <input type="hidden" name="id" value={f.id} /><input type="hidden" name="expected_revision" value={f.current_revision} /><input type="hidden" name="key" value={key + "-o"} />
+                <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="small muted">Decision</legend>
+                  {[["revise", "Send back for revision"], ["delegate", "Delegate to another manager"], ["defer", "Defer to a later date"], ["reject", "Reject"]].map(([v, l], i) =>
+                    <label key={v} className="choice"><input type="radio" name="kind" value={v} defaultChecked={i === 0} required /> {l}</label>)}
+                </fieldset>
+                <label className="field">Delegate to <span className="hint">For delegation</span><select name="delegate_to" defaultValue="">
+                  <option value="">Choose a manager…</option>{delegates.map((p: any) => <option key={p.subject} value={p.subject}>{p.display_name}</option>)}</select></label>
+                <label className="field">Defer until <span className="hint">For deferral</span><input type="date" name="defer_until" defaultValue={plusDays(30)} /></label>
+                <label className="field">Reason<textarea name="reason" rows={2} required minLength={5} /></label>
+                <button className="btn" type="submit">Record decision</button>
+              </form>
+            </Card>
+          ) : <Card title="Decision"><p className="small muted" style={{ margin: 0 }}>No decision can be recorded by you in the current state ({DSTATE_LABEL[f.decision_state]}).</p></Card>}
+          <Card title="Decision history" sub="Each entry names the revision it applied to">
+            {decisions.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No decisions yet.</p> : (
+              <ol className="timeline">{decisions.map((d: any) => (
+                <li key={d.id}><b>{DECISION_LABEL[d.kind]}</b> <span className="small muted">on r{d.finding_revision}</span>
+                  <div className="small muted">{d.actor} · {fmtDate(d.created_at, true)}{d.delegate_to ? ` · to ${d.delegate_to}` : ""}{d.defer_until ? ` · until ${fmtDate(d.defer_until)}` : ""}</div>
+                  <div className="small">“{d.reason}”</div>
+                  {d.intervention_id && <Link className="small" href={`/interventions/${d.intervention_id}`}>Intervention →</Link>}</li>
+              ))}</ol>
+            )}
+          </Card>
+        </div>
+      </div>
+    </>
   );
 }
 </file>
@@ -15273,179 +15411,6 @@ P04,P04-AUTHZ,"VA-04, VA-05, VA-13","BR-007, BR-008, BR-009, BR-010, BR-023",p04
 P04,P04-FIND-001,"VA-04, VA-05, VA-13","BR-007, BR-008, BR-009, BR-010, BR-023",p04-agentic-investigation,9ef06a609aee12cacf41f32c61fecf556d309284,Finding citing a record that later moves to another offering and changes status,Run test_citations_and_evidence_stay_as_of_the_cutoff as the finding offering lead,Citations and run evidence show the record as retrieved at the cut-off; the citation stays grounded; nothing from another offering period is exposed,"Before (merged, uncorrected): citation shown as restricted. Now PASS: citation visible with its status at the cut-off, run evidence status equal, a draft citing it validates",PASS,docs/evidence/p04/backend-tests.txt; docs/evidence/p04/authz-carry-forward/before-uncorrected-merge.txt,FDE engineer
 P04,P04-REG,regression,"BR-007, BR-008, BR-009, BR-010, BR-023",p04-agentic-investigation,9ef06a609aee12cacf41f32c61fecf556d309284,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,"51/51 OK: P00 2, P01 14, P02 18, P03 7, P04 10 (investigation 6, carry-forward 4) on the merged accepted baseline",PASS,docs/evidence/p04/backend-tests.txt,FDE engineer
 P04,P04-BASELINE,closure,"BR-007, BR-008, BR-009, BR-010, BR-023",p04-agentic-investigation,3ab38ef15a296a7770a5d3a3465a3b907e9c22c4,P04 accepted (PASS WITH ACCEPTED LIMITATIONS),Regenerate the submitted Repomix from the tested commit; merge PR #5 pinned to evidence head 495779e; compare merged runtime source and tree; check queue response consumers,Submitted checksum reproduces; merged runtime identical to the tested commit; existing queue response fields unchanged,"Regenerated SHA-256 36423f1d...472e identical to submitted; merged as 3ab38ef; git diff 9ef06a6 3ab38ef outside docs empty; tree identical to 495779e; queue keeps items, counts, can_start, can_review (start_offerings additive; sole consumer the investigations page); accepted-baseline Repomix f4d373bf...b0df (176 files)",PASS,docs/p04/P04_BASELINE_CLOSURE.md; docs/evidence/p04/accepted-baseline/,FDE engineer
-</file>
-
-<file path="docs/p05/P05_PHASE_REPORT.md">
-# P05 · Management Decision Centre · Phase report
-
-| Field | Value |
-|---|---|
-| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
-| Phase | P05 · Management Decision Centre |
-| Status | Implemented and validated offline. **Submitted for review; depends on P00–P04 acceptance** (stacked branch). |
-| Branch / base | `p05-management-decisions` → base `p04-agentic-investigation` |
-| **Tested commit** | `d16aa0d5f93651eed32240117e796fd40f1c3291` |
-| Repomix | `docs/evidence/p05/repomix-p05-d16aa0d.xml` · SHA-256 `a59233c258087939218348ee959bafaa2f9ef9c6d88dddb901eb73954bc0f185` (164 files, security check clean) |
-| Migration head | `0006_p05` |
-
-
-## Submission checklist
-
-These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
-
-| # | Required content | Where |
-|---|---|---|
-| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
-| 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p05-management-decisions` · `d16aa0d5f93651eed32240117e796fd40f1c3291` (`docs/evidence/p05/TESTED_COMMIT`) |
-| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
-| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
-| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
-| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
-| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
-| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
-| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
-| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P05_ACCEPTANCE_LEDGER.csv` |
-| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
-
-## Implementation summary
-
-* **Decisions bind to an exact finding revision.**
-  * Managers dispose of *accepted* findings by approving, revising, rejecting, delegating or deferring.
-  * `decision` stores `(finding_id, finding_revision)` through a composite FK to `finding_revision`.
-  * Each request needs `expected_revision`, a reason and an `Idempotency-Key`; a replay returns the original decision.
-  * The decision, its resulting work, the finding's decision state and the audit event commit in one transaction under a row lock.
-* **A stale approval cannot advance a revised finding.** "Revise" sends the finding back to `needs_evidence`. Re-acceptance creates a new revision and returns the finding to the inbox, and an approval against the old revision gets `409 STALE_REVISION`.
-* **Approval creates exactly one intervention.** `intervention.decision_id` is UNIQUE. Each intervention has a responsible team, an optional named owner, a due date, an outcome review date (≥ due), a status and a version.
-* **Recipients must be valid.**
-  * A delegate must be an active member of the same organization whose *current* grants include `decisions.make` and cover the offering.
-  * An owner must have `interventions.read` for the offering.
-  * A delegated decision can only be made by the delegate.
-* **Intervention state machine:** planned → in_progress → completed. Blocked, escalated and cancelled are side states.
-  * Every change needs a reason and `expected_version`.
-  * A blocker text is kept while the intervention is blocked.
-  * Offering leads can start, block and complete work. Only managers escalate, cancel or reassign.
-* **Terminal-state integrity (Product Lead decision).** Completed and cancelled are terminal: the API returns `409 TERMINAL_STATE`, and a database trigger rejects any update to a terminal intervention. `intervention_transition` is append-only (trigger). There is no reopen path.
-* **No outbound action.** Nothing writes to source systems; P10 stays disabled.
-* **API:**
-  * Decisions: `GET /decisions/inbox`, `GET /findings/{id}/decision-context`, `POST /findings/{id}/decisions`.
-  * Interventions: `GET /interventions`, `GET /interventions/escalations`, `GET /interventions/{id}`, `POST /interventions/{id}/transitions`, `POST /interventions/{id}/assignment`.
-* **UI:**
-  * **Decision inbox**: KPIs, findings to decide and a timeline of recent decisions.
-  * **Finding decision panel**: the reviewed content and its revision, an "Approve and assign" form, other decisions with eligible delegates only, and decision history by revision.
-  * **Interventions**: KPIs, a stacked status-distribution bar and status tabs.
-  * **Intervention detail**: lifecycle stepper graphic, ownership and dates, append-only history, role-aware status actions, reassignment, a terminal read-only banner, and a **stale-update prompt** that shows that the change was not applied, alongside the refreshed state.
-  * **Escalations and blockers** view.
-
-## Acceptance coverage
-
-| Check | Evidence | Result |
-|---|---|---|
-| P05-F01 approve and assign a valid owner and review date | `test_f01_*`: exactly one intervention and one `decision.approve` audit, linked to revision 2; an idempotent replay returns the same intervention; access is scoped (lead of another offering and other org get 404). Browser: `p05-approve` | **PASS** |
-| P05-I01 simultaneous approvals from the same version | `test_i01_*`: two managers approve concurrently, giving one 201 and one 409, with exactly one decision and one intervention | **PASS** |
-| P05-S01 out-of-scope delegation and expired authority | `test_s01_*`: delegation to an out-of-scope lead, another org's manager, an unknown subject or oneself → `422 INVALID_RECIPIENT`; an out-of-scope owner → 422; a lead deciding → 403; the other org → 404; another manager deciding a delegated finding → 409; a delegate whose grant is revoked is denied. Finding state and decision count are unchanged in every case | **PASS** |
-| P05-F02 block, escalate and cancel with a reason; terminal stays immutable | `test_f02_*`: a reason is required; illegal transitions → 409; a lead cannot escalate (403); a stale version → 409; after cancellation, transitions and reassignment → `TERMINAL_STATE`; direct SQL updates and deletes are rejected by triggers; the full trail is visible to the auditor. Browser: `p05-escalate`, `p05-cancel-terminal` | **PASS** |
-| P05-U01 stale concurrent update in the browser | `p05-stale-concurrent`: while the manager's page is open, a second manager blocks the intervention through the API. The manager's escalation is refused with a "Your change was not applied" prompt, and the page shows the current state (Blocked, v3, Taylor Brooks's reason) | **PASS** |
-| Regression | P00–P04 suites passing | **PASS** |
-
-Totals: backend **32/32 tests OK**, web typecheck and production build OK, UI journey **10/10 PASS** at 1440 px and 390 px.
-
-## Outstanding limitations
-
-* An intervention's measurement plan (`measure_plan_id`) is filled in P06.
-* Deferred findings reappear as actionable in the inbox after their date; there is no notification channel.
-* Synthetic personas `manager2@demo` and `lead.developer@demo` were added for delegation and ownership scenarios.
-
-
-## Phase closure details
-
-| Item | Value |
-|---|---|
-| Phase ID and date | P05 · tested 2026-12-16 |
-| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
-| Branch | `p05-management-decisions` |
-| Predecessor commit | `08c10f414267040e5d456f1d94d9d6e75cd3453b` (P04 tested commit; submitted, awaiting formal acceptance) |
-| Current tested commit | `d16aa0d5f93651eed32240117e796fd40f1c3291` |
-| Business requirements covered | BR-013, BR-014 |
-| Parent validations | VA-07 |
-| Result ledger | [`docs/p05/P05_ACCEPTANCE_LEDGER.csv`](P05_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
-| Explicit exclusions | Reopening cancelled or closed interventions (out of approved scope); terminal-state integrity preserved. |
-| Open decisions | None. |
-| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
-
-**Changed paths.** 19 source and documentation paths changed between the predecessor tested commit `08c10f4` and `d16aa0d` (evidence excluded):
-
-* `backend/app`: 2
-* `backend/app/modules`: 3
-* `backend/migrations/versions`: 1
-* `backend/tests`: 1
-* `docs/p04`: 1
-* `scripts/ui`: 1
-* `scripts/ui/specs`: 1
-* `web/app/(app)`: 5
-* `web/app/_components`: 3
-* `web/app/_lib`: 1
-
-## Actual validation results
-
-These were run against the tested commit `d16aa0d5f93651eed32240117e796fd40f1c3291` on a fresh database with synthetic data (`docs/evidence/p05/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
-
-| Check | Result | Evidence |
-|---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 32 tests in 6.181 s | `docs/evidence/p05/backend-tests.txt` |
-| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p05/web-typecheck.txt` |
-| Web production build | **PASS** | `docs/evidence/p05/web-build.txt` |
-| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0006_p05"}` | `docs/evidence/p05/stack-start.txt` |
-| Browser journey | **PASS**: 10 of 10 steps | `docs/evidence/p05/ui-journey.txt` |
-
-## Runtime and UI evidence
-
-Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
-
-| Step | Persona and path | Result |
-|---|---|---|
-| `p05-inbox` | manager@demo /decisions | PASS |
-| `p05-approve` | manager@demo /decisions | PASS |
-| `p05-start-work-as-lead` | lead.developer@demo /interventions?status=planned | PASS |
-| `p05-stale-concurrent` | manager@demo /interventions?status=in_progress | PASS |
-| `p05-escalate` | manager@demo /interventions/escalations | PASS |
-| `p05-cancel-terminal` | manager@demo /interventions?status=escalated | PASS |
-| `p05-delegate` | manager@demo /decisions | PASS |
-| `p05-interventions` | manager@demo /interventions | PASS |
-| `p05-auditor` | auditor@demo /interventions | PASS |
-| `p05-other-org` | manager@other /interventions | PASS |
-
-**Screenshots** (`docs/evidence/p05/screenshots/`, 20 files): `p05-approve-desktop.png`, `p05-approve-narrow.png`, `p05-auditor-desktop.png`, `p05-auditor-narrow.png`, `p05-cancel-terminal-desktop.png`, `p05-cancel-terminal-narrow.png`, `p05-delegate-desktop.png`, `p05-delegate-narrow.png`, `p05-escalate-desktop.png`, `p05-escalate-narrow.png`, `p05-inbox-desktop.png`, `p05-inbox-narrow.png`, `p05-interventions-desktop.png`, `p05-interventions-narrow.png`, `p05-other-org-desktop.png`, `p05-other-org-narrow.png`, `p05-stale-concurrent-desktop.png`, `p05-stale-concurrent-narrow.png`, `p05-start-work-as-lead-desktop.png`, `p05-start-work-as-lead-narrow.png`
-
-## Repomix
-
-| Item | Value |
-|---|---|
-| File | `docs/evidence/p05/repomix-p05-d16aa0d.xml` |
-| SHA-256 | `a59233c258087939218348ee959bafaa2f9ef9c6d88dddb901eb73954bc0f185` (`repomix-p05-d16aa0d.xml.sha256`) |
-| Source | Tested commit `d16aa0d5f93651eed32240117e796fd40f1c3291` |
-| Files packed | 164 |
-| Security scan | clean (no suspicious files) |
-| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
-
-## Requested reviewer disposition
-
-* **Phase acceptance:** please review P05 at tested commit `d16aa0d5f93651eed32240117e796fd40f1c3291` and record a formal accept or reject at the phase acceptance gate.
-* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
-* **Merge:** the PR for `p05-management-decisions` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
-
-## PHASE ACCEPTANCE
-
-* **Acceptance blockers:** none known. All required checks above pass.
-* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
-
-## GAP-ANALYSIS RECORDS
-
-NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
-
-## CONTINUITY
-
-next is P06 (stacked branch `p06-improvement-tracking`).
 </file>
 
 <file path="scripts/ui/journey.cjs">
@@ -17220,6 +17185,227 @@ The prepared Repomix `repomix-p04-08c10f4.xml` (`799bc229…d069`) stays in hist
 Next is P05 · Management Decision Centre, after formal P04 acceptance. P10 remains unauthorized, and external write-back stays disabled.
 </file>
 
+<file path="docs/p05/P05_PHASE_REPORT.md">
+# P05 · Management Decision Centre · Phase report
+
+| Field | Value |
+|---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P05 · Management Decision Centre |
+| Phase post | [Discussion #6](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6) |
+| Authorization | P05 **AUTHORIZED** in the [P04 acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5#discussioncomment-20622724), following P04 baseline closure (completed: [`P04_BASELINE_CLOSURE.md`](../p04/P04_BASELINE_CLOSURE.md)) |
+| Status | Reconciled against the accepted P04 baseline, implemented and validated offline. **Submitted for review.** |
+| Branch / base | `p05-management-decisions` → base `main` (accepted P04 baseline `eb2e59f`) |
+| **Tested commit** | `50c42c259acdf2aab99f1590152de2887cbf5801` (see `docs/evidence/p05/TESTED_COMMIT`): a merge of the accepted baseline into P05 together with the authorization carry-forward. It supersedes the prepared commit `d16aa0d`. |
+| Repomix | `docs/evidence/p05/repomix-p05-50c42c2.xml` · SHA-256 `978b2c0d222c0f6b8fb82dbb134edfe71c50f01352cd9284b2b506e9d5ed6e47` (200 files, security check clean) |
+| Migration head | `0006_p05` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p05-management-decisions` · `50c42c259acdf2aab99f1590152de2887cbf5801` (`docs/evidence/p05/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P05_ACCEPTANCE_LEDGER.csv` |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
+
+## Previous-phase Repomix gate and reconciliation
+
+* **Gate.** The prepared P05 branch was based on the pre-acceptance P04 commit `e7f6887`. P04 then changed during reconciliation (authorization, historical-attribution and fencing carry-forward, P04-FIND-001), so the accepted baseline **differs** from the base P05 was built on. The submitted P04 Repomix was first verified (regenerated from `9ef06a6` with the identical SHA-256 `36423f1d…472e`), PR #5 was merged as `3ab38ef`, and the closure record was merged as `eb2e59f` ([`P04_BASELINE_CLOSURE.md`](../p04/P04_BASELINE_CLOSURE.md)).
+* **Merge.** The accepted baseline `eb2e59f` was merged into P05. Two conflicts were resolved by keeping both sides:
+  * `investigation.py`: P05 moved finding review into `apply_review` so that acceptance places the finding in the decision inbox. That function keeps P04's `findings.review` check for the finding's offering.
+  * `navigation.ts`: the P05 entries are kept, and the AI provider status entry keeps P04's organization-level flag.
+* **Accepted controls carried forward:**
+  * capability-and-scope authorization (P01-FIND-001/002);
+  * bounded parsing and fenced worker denial (P02-FIND-001/002);
+  * historical attribution at the cut-off (P02-FIND-003, P03-FIND-001, P04-FIND-001);
+  * the capability-scoped, read-only investigation layer (P04).
+  * All earlier tests run unchanged in the cumulative suite. P05 adds no background job, so no new fencing surface.
+* **Accepted limitations carried forward, not passed:** P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, P03-L7, P04-L8, P04-L9.
+
+## Authorization carry-forward to decisions and interventions
+
+As the P04 acceptance directs, capability-specific authorization applies to decision visibility and management actions. `backend/app/modules/decisions.py` was reviewed endpoint by endpoint:
+
+| P05 area | Before (prepared P05 on the accepted baseline) | Now |
+|---|---|---|
+| Decision inbox, decision context, recent decisions | Any `decisions.make` grant, with visibility from the union of all grants. An organization-level grant without decision capabilities plus `decisions.make` on one offering exposed every offering's findings for decision | Only findings of offerings where the caller holds `decisions.make` |
+| Recording a decision | Any `decisions.make` grant, for any visible finding | `decisions.make` **for the finding's offering** (404 otherwise; the finding's decision state is unchanged) |
+| Delegates and intervention owners | Required the capability anywhere plus visibility of the offering through any grant | Must hold `decisions.make` (delegate) or `interventions.read` (owner) **for the offering**. The eligible lists in the decision context follow the same rule |
+| Intervention list, escalations and detail | Scoped by the union of all grants | Scoped by the offerings where the caller holds `interventions.read` or `interventions.manage` |
+| Status changes and reassignment | `interventions.update` or `interventions.manage` held anywhere | `interventions.update` / `interventions.manage` **for the intervention's offering**, and reassignment needs `interventions.manage` for it. The allowed transitions and `can_assign` shown in the detail follow the same rule |
+
+**Confirmed by execution.** The new `tests/test_p05_authz_scope.py` (3 tests) was run on the merged code before the carry-forward, and **all 3 failed** (`docs/evidence/p05/authz-carry-forward/before-uncorrected-merge.txt`). For example, an out-of-scope finding appeared in the inbox, a delegate holding `decisions.make` only for another offering was listed as eligible, and an out-of-scope intervention was listed. All 3 pass on `50c42c2`. The existing P05 tests (F01, I01, S01, F02, stale revision, revise) pass unchanged.
+
+**No change** to API fields, the decision or intervention rules, the schema, metrics or any write path. AI findings still become decisions only through an explicit, accountable human decision on an accepted finding revision.
+
+## Implementation summary
+
+* **Decisions bind to an exact finding revision.**
+  * Managers dispose of *accepted* findings by approving, revising, rejecting, delegating or deferring.
+  * `decision` stores `(finding_id, finding_revision)` through a composite FK to `finding_revision`.
+  * Each request needs `expected_revision`, a reason and an `Idempotency-Key`; a replay returns the original decision.
+  * The decision, its resulting work, the finding's decision state and the audit event commit in one transaction under a row lock.
+* **A stale approval cannot advance a revised finding.** "Revise" sends the finding back to `needs_evidence`. Re-acceptance creates a new revision and returns the finding to the inbox, and an approval against the old revision gets `409 STALE_REVISION`.
+* **Approval creates exactly one intervention.** `intervention.decision_id` is UNIQUE. Each intervention has a responsible team, an optional named owner, a due date, an outcome review date (≥ due), a status and a version.
+* **Recipients must be valid.**
+  * A delegate must be an active member of the same organization whose *current* grants confer `decisions.make` **for the offering**.
+  * An owner must have `interventions.read` for the offering.
+  * A delegated decision can only be made by the delegate.
+* **Intervention state machine:** planned → in_progress → completed. Blocked, escalated and cancelled are side states.
+  * Every change needs a reason and `expected_version`.
+  * A blocker text is kept while the intervention is blocked.
+  * Offering leads can start, block and complete work. Only managers escalate, cancel or reassign.
+* **Terminal-state integrity (Product Lead decision).** Completed and cancelled are terminal: the API returns `409 TERMINAL_STATE`, and a database trigger rejects any update to a terminal intervention. `intervention_transition` is append-only (trigger). There is no reopen path.
+* **No outbound action.** Nothing writes to source systems; P10 stays disabled.
+* **API:**
+  * Decisions: `GET /decisions/inbox`, `GET /findings/{id}/decision-context`, `POST /findings/{id}/decisions`.
+  * Interventions: `GET /interventions`, `GET /interventions/escalations`, `GET /interventions/{id}`, `POST /interventions/{id}/transitions`, `POST /interventions/{id}/assignment`.
+* **UI:**
+  * **Decision inbox**: KPIs, findings to decide and a timeline of recent decisions.
+  * **Finding decision panel**: a three-step provenance strip that separates the AI-drafted finding, the human finding review (accepted at revision *n*) and the accountable management decision; the reviewed content and its revision, an "Approve and assign" form, other decisions with eligible delegates only, and decision history by revision.
+  * **Interventions**: KPIs, a stacked status-distribution bar and status tabs.
+  * **Intervention detail**: lifecycle stepper graphic, ownership and dates, append-only history, role-aware status actions, reassignment, a terminal read-only banner, and a **stale-update prompt** that shows that the change was not applied, alongside the refreshed state.
+  * **Escalations and blockers** view.
+  * **Bounded presentation refinement** (no API, rule or permission change): the intervention page's outcome card states only the recorded outcome review date. It no longer refers to a future-phase (P06) measurement plan.
+
+## Acceptance coverage
+
+| Check | Evidence | Result |
+|---|---|---|
+| P05-F01 approve and assign a valid owner and review date | `test_f01_*`: exactly one intervention and one `decision.approve` audit, linked to revision 2; an idempotent replay returns the same intervention; access is scoped (lead of another offering and other org get 404). Browser: `p05-approve` | **PASS** |
+| P05-I01 simultaneous approvals from the same version | `test_i01_*`: two managers approve concurrently, giving one 201 and one 409, with exactly one decision and one intervention | **PASS** |
+| P05-S01 out-of-scope delegation and expired authority | `test_s01_*`: delegation to an out-of-scope lead, another org's manager, an unknown subject or oneself → `422 INVALID_RECIPIENT`; an out-of-scope owner → 422; a lead deciding → 403; the other org → 404; another manager deciding a delegated finding → 409; a delegate whose grant is revoked is denied. Finding state and decision count are unchanged in every case | **PASS** |
+| P05-F02 block, escalate and cancel with a reason; terminal stays immutable | `test_f02_*`: a reason is required; illegal transitions → 409; a lead cannot escalate (403); a stale version → 409; after cancellation, transitions and reassignment → `TERMINAL_STATE`; direct SQL updates and deletes are rejected by triggers; the full trail is visible to the auditor. Browser: `p05-escalate`, `p05-cancel-terminal` | **PASS** |
+| P05-U01 stale concurrent update in the browser | `p05-stale-concurrent`: while the manager's page is open, a second manager blocks the intervention through the API. The manager's escalation is refused with a "Your change was not applied" prompt, and the page shows the current state (Blocked, v3, Taylor Brooks's reason) | **PASS** |
+| P05-AUTHZ capability-scoped decisions, recipients and interventions | `test_inbox_context_and_decision_follow_decisions_make_scope`, `test_delegates_and_owners_need_the_capability_for_the_offering`, `test_interventions_follow_capability_scope`: 404 outside `decisions.make` scope for the inbox, context and decision (state unchanged); delegate and owner with the capability only on another offering → 422 and not listed; out-of-scope intervention not listed, 404 for detail, transition and reassignment (status, version and owner unchanged) | **PASS** |
+| Regression | P00–P04 suites passing unchanged on the merged code | **PASS** |
+
+Totals: backend **60/60 tests OK** (P00 2, P01 14, P02 18, P03 7, P04 10, P05 9: decisions 6 + carry-forward 3), web typecheck and production build OK, UI journey **10/10 PASS** at 1440 px and 390 px.
+
+## Outstanding limitations
+
+Proposed for reviewer disposition (recorded OPEN in the gap register; not represented as accepted):
+
+* **P05-L10** · Deferred findings reappear as actionable in the inbox after their date; there is no notification channel.
+* **P05-L11** · A finding delegated to a manager who later loses `decisions.make` for its offering stays delegated. The former delegate is denied, and other managers get `409 DELEGATED_ELSEWHERE`, so no one can decide it until authority is restored. No re-delegation or recall rule is in the approved P05 scope, so none was invented.
+
+Disclosed, not limitations:
+
+* The `intervention.measure_plan_id` column (nullable, unused in P05) was prepared in the P05 migration for the later improvement module. No P05 code reads or writes it, and no P06 behaviour is implemented.
+* Synthetic personas `manager2@demo` and `lead.developer@demo` were added for delegation and ownership scenarios.
+
+Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, P03-L7, P04-L8, P04-L9.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P05 · tested 2026-12-22 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p05-management-decisions` |
+| Predecessor commit | `eb2e59f435ce09bfee1b50ed876000bd4761d562` (accepted P04 main `3ab38ef` plus its closure record) |
+| Current tested commit | `50c42c259acdf2aab99f1590152de2887cbf5801` |
+| Business requirements covered | BR-013, BR-014 |
+| Parent validations | VA-07 |
+| Result ledger | [`docs/p05/P05_ACCEPTANCE_LEDGER.csv`](P05_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | Reopening cancelled or closed interventions (out of approved scope); terminal-state integrity preserved. |
+| Open decisions | Disposition of P05-L10 and P05-L11. |
+| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
+
+**Changed paths.** 22 source and documentation paths changed between the accepted baseline `eb2e59f` and `50c42c2` (evidence excluded):
+
+* `backend/app`: 2
+* `backend/app/modules`: 3
+* `backend/migrations/versions`: 1
+* `backend/tests`: 2
+* `docs/p05`: 2
+* `scripts/ui`: 1
+* `scripts/ui/specs`: 1
+* `web/app`: 1
+* `web/app/(app)`: 5
+* `web/app/_components`: 3
+* `web/app/_lib`: 1
+
+## Actual validation results
+
+These were run against the tested commit `50c42c259acdf2aab99f1590152de2887cbf5801` on a fresh database with synthetic data (`docs/evidence/p05/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`). They are developer-executed.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 60 tests in 14.343 s | `docs/evidence/p05/backend-tests.txt` |
+| Carry-forward reproduction before correction | 3 of 3 failed on the merged, uncorrected code | `docs/evidence/p05/authz-carry-forward/before-uncorrected-merge.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p05/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p05/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0006_p05"}` | `docs/evidence/p05/stack-start.txt` |
+| Browser journey | **PASS**: 10 of 10 steps | `docs/evidence/p05/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p05-inbox` | manager@demo /decisions | PASS |
+| `p05-approve` | manager@demo /decisions | PASS |
+| `p05-start-work-as-lead` | lead.developer@demo /interventions?status=planned | PASS |
+| `p05-stale-concurrent` | manager@demo /interventions?status=in_progress | PASS |
+| `p05-escalate` | manager@demo /interventions/escalations | PASS |
+| `p05-cancel-terminal` | manager@demo /interventions?status=escalated | PASS |
+| `p05-delegate` | manager@demo /decisions | PASS |
+| `p05-interventions` | manager@demo /interventions | PASS |
+| `p05-auditor` | auditor@demo /interventions | PASS |
+| `p05-other-org` | manager@other /interventions | PASS |
+
+**Screenshots** (`docs/evidence/p05/screenshots/`, 20 files): `p05-approve-desktop.png`, `p05-approve-narrow.png`, `p05-auditor-desktop.png`, `p05-auditor-narrow.png`, `p05-cancel-terminal-desktop.png`, `p05-cancel-terminal-narrow.png`, `p05-delegate-desktop.png`, `p05-delegate-narrow.png`, `p05-escalate-desktop.png`, `p05-escalate-narrow.png`, `p05-inbox-desktop.png`, `p05-inbox-narrow.png`, `p05-interventions-desktop.png`, `p05-interventions-narrow.png`, `p05-other-org-desktop.png`, `p05-other-org-narrow.png`, `p05-stale-concurrent-desktop.png`, `p05-stale-concurrent-narrow.png`, `p05-start-work-as-lead-desktop.png`, `p05-start-work-as-lead-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p05/repomix-p05-50c42c2.xml` |
+| SHA-256 | `978b2c0d222c0f6b8fb82dbb134edfe71c50f01352cd9284b2b506e9d5ed6e47` (`repomix-p05-50c42c2.xml.sha256`) |
+| Source | Tested commit `50c42c259acdf2aab99f1590152de2887cbf5801` (clean worktree) |
+| Files packed | 200 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+The prepared Repomix `repomix-p05-d16aa0d.xml` (`a59233c2…f185`) stays in history.
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P05 at tested commit `50c42c259acdf2aab99f1590152de2887cbf5801` and record a formal accept or reject at the phase acceptance gate.
+* **Outstanding limitations:** please confirm whether P05-L10 and P05-L11 are acceptable as recorded (non-blocking), or whether a re-delegation/recall rule for P05-L11 should be authorized.
+* **Merge:** the PR for `p05-management-decisions` targets `main` and stays unmerged until P05 is formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+* No new current-phase defect. The authorization carry-forward is an accepted-control application recorded as P05-AUTHZ in the ledger (the same class as P01-FIND-001), reproduced before correction and validated.
+* **P05-L10**, **P05-L11** · Proposed limitations, OPEN, awaiting reviewer disposition.
+* Retained: P15-GAP-0001..0006 (final-stage review); P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, P03-L7, P04-L8, P04-L9 (OPEN).
+
+## CONTINUITY
+
+Next is P06 · Continuous Improvement Centre, after formal P05 acceptance. P10 remains unauthorized, live AI provider execution remains unauthorized, and external write-back stays disabled.
+</file>
+
 <file path="web/app/styles.css">
 /* Operations Intelligence design system — project-owned, no third-party UI kit. */
 :root {
@@ -18680,6 +18866,8 @@ P03-L7,Project 15 Operations Intelligence,P03,2026-12-22,https://github.com/ARYA
 P04-FIND-001,Project 15 Operations Intelligence,P04,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,9ef06a609aee12cacf41f32c61fecf556d309284,36423f1d9eafcc36808bdb951cb89d50754b1fbd5ab26510e92e986bce4f472e,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5,Finding reviewers and readers of investigation evidence when a cited record later moves between offerings or changes,"Found by the FDE while reconciling the prepared P04 branch against the accepted P03 baseline. validate_draft accepted citations only for records whose CURRENT offering was the run offering; citations, run evidence and tool titles showed the current projection; get_record and resolver_pattern gave the agent lifecycle events from periods when another offering owned the record. Confirmed on the merged, uncorrected code: after a cited record moved, the finding offering reader saw the citation as restricted.","Historical attribution consistent with the cut-off (P03 acceptance): evidence and citations are grounded in what the run retrieved for its offering at its cut-off, shown as of that observation, and AI context includes only events from periods owned by the run offering.","P04 (BR-007, BR-008, BR-009, BR-010, BR-023; VA-04, VA-05, VA-13)",CURRENT_PHASE_ACCEPTANCE_DEFECT,"Medium. Valid findings could lose their evidence after normal data changes, reviewers saw current rather than as-of facts, and the agent could receive another offering period lifecycle events.","Corrected inside investigation.py: grounding by evidence_ref of the run; citations and evidence read the as-of observation and are restricted unless it belongs to the finding offering; toolbox filters events by owner at event time. No schema, metric or write-path change.",backend/tests/test_p04_authz_scope.py::test_citations_and_evidence_stay_as_of_the_cutoff; docs/evidence/p04/authz-carry-forward/before-uncorrected-merge.txt; docs/evidence/p04/backend-tests.txt (51/51 OK at 9ef06a6),FIX_IN_CURRENT_PHASE,NO,FDE (Arya),CLOSED,"Found and corrected during P04 reconciliation as directed by the P03 acceptance (historical attribution consistent with the cut-off; authorization over AI context and evidence) https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/4#discussioncomment-20620977; corrected and validated at 9ef06a6, CLOSED in P04 acceptance (PASS WITH ACCEPTED LIMITATIONS) upon formal evidence verification https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5#discussioncomment-20622724; accepted main 3ab38ef"
 P04-L8,Project 15 Operations Intelligence,P04,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,9ef06a609aee12cacf41f32c61fecf556d309284,36423f1d9eafcc36808bdb951cb89d50754b1fbd5ab26510e92e986bce4f472e,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5,Operations manager running investigations with a live LLM provider,Live provider validation not run (not authorized). The generic HTTP adapter is verified only against a loopback contract server; the live-http profile is disabled.,Target milestone: separate authorization of a live provider; then validate with an approved endpoint in AI_ENDPOINTS and a deployment-held key.,"P04 (BR-007..BR-010, BR-023)",ACCEPTED_LIMITATION,Investigations run only with the deterministic offline fixture in this environment.,No credentials in code or database; endpoint allowlist and secret references enforced.,docs/p04/P04_PHASE_REPORT.md (Outstanding limitations). Closure evidence: pending (authorized live validation),ACCEPTED_LIMITATION_TRACKED,YES,FDE (Arya),OPEN,"ACCEPTED LIMITATION, OPEN, in P04 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5#discussioncomment-20622724: the live provider profile stays disabled until separately authorized; live qualification to evaluate evidence-grounded reasoning, unsupported conclusions, citation relevance, prompt-injection resistance, authorization boundaries, uncertainty, provider failure and timeout, tokens, latency and cost (future qualification, not a P04 requirement)"
 P04-L9,Project 15 Operations Intelligence,P04,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,9ef06a609aee12cacf41f32c61fecf556d309284,36423f1d9eafcc36808bdb951cb89d50754b1fbd5ab26510e92e986bce4f472e,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5,Finding reviewers assessing reasoning quality,"The offline fixture investigator applies fixed rules; it demonstrates guardrails and the contract, not model reasoning quality.",Target milestone: evaluate a live model against a manual baseline over the identity and developer fixtures during authorized live validation.,"P04 (VA-04, VA-05)",ACCEPTED_LIMITATION,Reasoning quality of a live model is unmeasured.,None.,docs/p04/P04_PHASE_REPORT.md (Outstanding limitations). Closure evidence: pending (live evaluation),ACCEPTED_LIMITATION_TRACKED,YES,FDE (Arya),OPEN,"ACCEPTED LIMITATION, OPEN, in P04 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5#discussioncomment-20622724: retain the distinction between deterministic fixture validation and actual model reasoning quality in all documentation and demonstrations"
+P05-L10,Project 15 Operations Intelligence,P05,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,50c42c259acdf2aab99f1590152de2887cbf5801,978b2c0d222c0f6b8fb82dbb134edfe71c50f01352cd9284b2b506e9d5ed6e47,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6,Manager who deferred a decision,Deferred findings reappear as actionable in the decision inbox after their date; there is no notification channel.,"Target milestone: a notification mechanism, if authorized in a later phase.","P05 (BR-013, BR-014; VA-07)",ACCEPTED_LIMITATION,Low: a manager must open the inbox to see returned deferrals.,None.,docs/p05/P05_PHASE_REPORT.md (Outstanding limitations). Closure evidence: pending,PENDING_REVIEWER_DISPOSITION,YES,FDE (Arya),OPEN,Proposed in the P05 submission; awaiting Product Lead disposition. Not represented as accepted.
+P05-L11,Project 15 Operations Intelligence,P05,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,50c42c259acdf2aab99f1590152de2887cbf5801,978b2c0d222c0f6b8fb82dbb134edfe71c50f01352cd9284b2b506e9d5ed6e47,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6,Managers of a finding delegated to a manager who later loses decisions.make for its offering,"The finding stays delegated: the former delegate is denied and other managers receive 409 DELEGATED_ELSEWHERE, so no one can decide it until the delegate authority is restored. No re-delegation or recall rule is in the approved P05 scope, so none was implemented.","Target milestone: an authorized recall or re-delegation rule (for example, a manager with decisions.make for the offering may recall a delegation whose delegate no longer holds authority).","P05 (BR-013, BR-014; VA-07)",ACCEPTED_LIMITATION,Low to medium: a decision can stall after a grant change; administrators can restore the grant.,Fails safe: no unauthorized decision is possible; liveness only.,backend/app/modules/decisions.py (decide: DELEGATED_ELSEWHERE); backend/tests/test_p05_decisions.py (revoked delegate denied). Closure evidence: pending,PENDING_REVIEWER_DISPOSITION,YES,FDE (Arya),OPEN,Proposed in the P05 submission; awaiting Product Lead disposition. Not represented as accepted.
 </file>
 
 </files>

@@ -10,36 +10,27 @@ You can add a config file for additional settings. Please check https://github.c
 [?25l⠙ Searching for files...
 
 
-[?25l⠹ Collecting files...
+[?25l⠹ Collect file... (95/211) docs/evidence/p03/ui-journey.txt
 
 
-[?25l⠸ Collect file... (98/210) docs/evidence/p04/authz-carry-forward/before-uncorrected-merge.txt
+[?25l⠸ Collect file... (98/211) docs/evidence/p04/authz-carry-forward/before-uncorrected-merge.txt
 
 
-[?25l⠼ Processing file... (200/200) SOURCE_MANIFEST.sha256
+[?25l⠼ Processing file... (201/201) SOURCE_MANIFEST.sha256
 
 
-[?25l⠴ Processing file... (200/200) SOURCE_MANIFEST.sha256
-
-
-[?25l⠦ Running security check... (150/200) web/app/_components/refresh.tsx
-
-
-[?25l⠧ Calculating metrics... (200/200) docs/gap-analysis/GAP_REGISTER.csv
-
-
-[?25l⠇ Calculating metrics... (200/200) docs/gap-analysis/GAP_REGISTER.csv
+[?25l⠴ Running security check... (50/201) docs/evidence/p04/ui-journey.txt
 
 
 [?25l✔ Packing completed successfully!
 [?25h
 📈 Top 5 Files by Token Count:
 ──────────────────────────────
-1.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 4%)
-2.  docs/gap-analysis/GAP_REGISTER.csv (10,813 tokens, 42,748 chars, 3.5%)
+1.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 3.9%)
+2.  docs/gap-analysis/GAP_REGISTER.csv (11,436 tokens, 45,021 chars, 3.6%)
 3.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 3.2%)
-4.  backend/app/modules/portfolio.py (8,610 tokens, 33,757 chars, 2.8%)
-5.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 2.6%)
+4.  backend/app/modules/portfolio.py (8,610 tokens, 33,757 chars, 2.7%)
+5.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 2.5%)
 
 🔎 Security Check:
 ──────────────────
@@ -64,10 +55,10 @@ Please review these files if you expected them to contain text content.
 
 📊 Pack Summary:
 ────────────────
-  Total Files: 200 files
- Total Tokens: 3,08,768 tokens
-  Total Chars: 11,53,899 chars
-       Output: <RUNTIME>\evidence\p05\repomix-p05-50c42c2.xml
+  Total Files: 201 files
+ Total Tokens: 3,16,145 tokens
+  Total Chars: 11,80,933 chars
+       Output: <RUNTIME>\evidence\p05\repomix-p05-6d279f6.xml
      Security: ✔ No suspicious files detected
 
 🎉 All Done!

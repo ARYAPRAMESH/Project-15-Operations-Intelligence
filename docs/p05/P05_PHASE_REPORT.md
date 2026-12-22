@@ -8,8 +8,8 @@
 | Authorization | P05 **AUTHORIZED** in the [P04 acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5#discussioncomment-20622724), following P04 baseline closure (completed: [`P04_BASELINE_CLOSURE.md`](../p04/P04_BASELINE_CLOSURE.md)) |
 | Status | Reconciled against the accepted P04 baseline, implemented and validated offline. **Submitted for review.** |
 | Branch / base | `p05-management-decisions` → base `main` (accepted P04 baseline `eb2e59f`) |
-| **Tested commit** | `50c42c259acdf2aab99f1590152de2887cbf5801` (see `docs/evidence/p05/TESTED_COMMIT`): a merge of the accepted baseline into P05 together with the authorization carry-forward. It supersedes the prepared commit `d16aa0d`. |
-| Repomix | `docs/evidence/p05/repomix-p05-50c42c2.xml` · SHA-256 `978b2c0d222c0f6b8fb82dbb134edfe71c50f01352cd9284b2b506e9d5ed6e47` (200 files, security check clean) |
+| **Tested commit** | `6d279f6fd6557c8987eebf4668b9c571389ca055` (see `docs/evidence/p05/TESTED_COMMIT`): the reconciliation merge of the accepted baseline (`50c42c2`, with the authorization carry-forward) followed by the decision-page evidence context. It supersedes the prepared commit `d16aa0d`. |
+| Repomix | `docs/evidence/p05/repomix-p05-6d279f6.xml` · SHA-256 `7da11474fa9640c1e09dbc045c9ad7f629539d900760cdf77c23083882479711` (201 files, security check clean) |
 | Migration head | `0006_p05` |
 
 
@@ -21,7 +21,7 @@ These are the required contents of a phase completion submission (Product Lead c
 |---|---|---|
 | 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p05-management-decisions` · `50c42c259acdf2aab99f1590152de2887cbf5801` (`docs/evidence/p05/TESTED_COMMIT`) |
+| 3 | Branch and exact tested commit | `p05-management-decisions` · `6d279f6fd6557c8987eebf4668b9c571389ca055` (`docs/evidence/p05/TESTED_COMMIT`) |
 | 4 | Implementation summary | [Implementation summary](#implementation-summary) |
 | 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
 | 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
@@ -58,9 +58,26 @@ As the P04 acceptance directs, capability-specific authorization applies to deci
 | Intervention list, escalations and detail | Scoped by the union of all grants | Scoped by the offerings where the caller holds `interventions.read` or `interventions.manage` |
 | Status changes and reassignment | `interventions.update` or `interventions.manage` held anywhere | `interventions.update` / `interventions.manage` **for the intervention's offering**, and reassignment needs `interventions.manage` for it. The allowed transitions and `can_assign` shown in the detail follow the same rule |
 
-**Confirmed by execution.** The new `tests/test_p05_authz_scope.py` (3 tests) was run on the merged code before the carry-forward, and **all 3 failed** (`docs/evidence/p05/authz-carry-forward/before-uncorrected-merge.txt`). For example, an out-of-scope finding appeared in the inbox, a delegate holding `decisions.make` only for another offering was listed as eligible, and an out-of-scope intervention was listed. All 3 pass on `50c42c2`. The existing P05 tests (F01, I01, S01, F02, stale revision, revise) pass unchanged.
+**Confirmed by execution.** The new `tests/test_p05_authz_scope.py` (3 tests) was run on the merged code before the carry-forward, and **all 3 failed** (`docs/evidence/p05/authz-carry-forward/before-uncorrected-merge.txt`). For example, an out-of-scope finding appeared in the inbox, a delegate holding `decisions.make` only for another offering was listed as eligible, and an out-of-scope intervention was listed. All 3 pass on `50c42c2` and on the tested commit `6d279f6`. The existing P05 tests (F01, I01, S01, F02, stale revision, revise) pass unchanged.
 
 **No change** to API fields, the decision or intervention rules, the schema, metrics or any write path. AI findings still become decisions only through an explicit, accountable human decision on an accepted finding revision.
+
+## Product Lead P04 directions applied
+
+The P04 acceptance ([review](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5#discussioncomment-20622724)) gave directions for P05. Each one is mapped below to where it is handled:
+
+| Direction | Where it is handled |
+|---|---|
+| Verified facts, AI findings and human decisions stay distinct | The decision page shows three separate steps (AI-drafted finding, human finding review, management decision). An **Evidence context** card shows the verified, deterministic metrics, labelled as such, separately from the AI-drafted text |
+| Traceability between decisions and supporting investigation evidence | Each decision binds to `(finding_id, finding_revision)`. The decision page links to the full finding and its evidence and to the investigation run. Each intervention links to its decision and finding revision |
+| Preserve finding revision, policy version and historical context | Decision history names the revision each decision applied to. The Evidence context card shows the investigation's data cut-off and measurement policy version, and the metrics as of that cut-off. A stale approval gets `409 STALE_REVISION` |
+| Capability-specific authorization for decision visibility and management actions | [Authorization carry-forward](#authorization-carry-forward-to-decisions-and-interventions): `decisions.make` and the intervention capabilities apply per offering (P05-AUTHZ) |
+| Human accountability, decision history and audit | Every decision needs a reason and is recorded with its actor. Decision, work and audit commit in one transaction. The intervention trail is append-only (trigger), and terminal states are immutable |
+| AI findings never become approved decisions automatically | Only a human-accepted finding reaches the inbox, and only an explicit manager decision creates work (P05-F01, P05-I01) |
+| AI recommendations are not authorization for external action; read-only toward source systems; no write-back | Approval creates an **internal** intervention only. No P05 code calls an external system |
+| Fixture validation is not live model reasoning quality (P04-L9) | Where a decision rests on an offline-fixture investigation, the decision page says so: "offline fixture: shows the guardrails and evidence contract, not live model reasoning" |
+| `start_offerings` documented and covered; no broader API change | Compatibility confirmed in [`P04_BASELINE_CLOSURE.md`](../p04/P04_BASELINE_CLOSURE.md). P05 adds no API field. The Evidence context reads the existing investigation endpoint |
+| Progressive UI/UX: findings vs decisions, status and ownership, uncertainty, empty and error states, responsiveness | Provenance strip, Evidence context, state badges with owner and delegate, uncertainty shown with the finding. Inbox, interventions and escalations have empty states and a stale-update prompt. Pages are captured at 1440 px and 390 px |
 
 ## Implementation summary
 
@@ -86,7 +103,7 @@ As the P04 acceptance directs, capability-specific authorization applies to deci
   * Interventions: `GET /interventions`, `GET /interventions/escalations`, `GET /interventions/{id}`, `POST /interventions/{id}/transitions`, `POST /interventions/{id}/assignment`.
 * **UI:**
   * **Decision inbox**: KPIs, findings to decide and a timeline of recent decisions.
-  * **Finding decision panel**: a three-step provenance strip that separates the AI-drafted finding, the human finding review (accepted at revision *n*) and the accountable management decision; the reviewed content and its revision, an "Approve and assign" form, other decisions with eligible delegates only, and decision history by revision.
+  * **Finding decision panel**: an **Evidence context** card (data cut-off, policy version, verified deterministic SLA compliance and reassignment rate with insufficient samples shown as n/a, the investigation link, and the offline-fixture disclaimer); a three-step provenance strip that separates the AI-drafted finding, the human finding review (accepted at revision *n*) and the accountable management decision; the reviewed content and its revision, an "Approve and assign" form, other decisions with eligible delegates only, and decision history by revision.
   * **Interventions**: KPIs, a stacked status-distribution bar and status tabs.
   * **Intervention detail**: lifecycle stepper graphic, ownership and dates, append-only history, role-aware status actions, reassignment, a terminal read-only banner, and a **stale-update prompt** that shows that the change was not applied, alongside the refreshed state.
   * **Escalations and blockers** view.
@@ -129,7 +146,7 @@ Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, 
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Branch | `p05-management-decisions` |
 | Predecessor commit | `eb2e59f435ce09bfee1b50ed876000bd4761d562` (accepted P04 main `3ab38ef` plus its closure record) |
-| Current tested commit | `50c42c259acdf2aab99f1590152de2887cbf5801` |
+| Current tested commit | `6d279f6fd6557c8987eebf4668b9c571389ca055` |
 | Business requirements covered | BR-013, BR-014 |
 | Parent validations | VA-07 |
 | Result ledger | [`docs/p05/P05_ACCEPTANCE_LEDGER.csv`](P05_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
@@ -137,13 +154,15 @@ Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, 
 | Open decisions | Disposition of P05-L10 and P05-L11. |
 | UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
 
-**Changed paths.** 22 source and documentation paths changed between the accepted baseline `eb2e59f` and `50c42c2` (evidence excluded):
+**Changed paths.** 24 source and documentation paths changed between the accepted baseline `eb2e59f` and `6d279f6` (evidence excluded):
 
 * `backend/app`: 2
 * `backend/app/modules`: 3
 * `backend/migrations/versions`: 1
 * `backend/tests`: 2
+* `docs/gap-analysis`: 1
 * `docs/p05`: 2
+* `docs/tracker`: 1
 * `scripts/ui`: 1
 * `scripts/ui/specs`: 1
 * `web/app`: 1
@@ -153,11 +172,11 @@ Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, 
 
 ## Actual validation results
 
-These were run against the tested commit `50c42c259acdf2aab99f1590152de2887cbf5801` on a fresh database with synthetic data (`docs/evidence/p05/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`). They are developer-executed.
+These were run against the tested commit `6d279f6fd6557c8987eebf4668b9c571389ca055` on a fresh database with synthetic data (`docs/evidence/p05/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`). They are developer-executed.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 60 tests in 14.343 s | `docs/evidence/p05/backend-tests.txt` |
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 60 tests in 8.326 s | `docs/evidence/p05/backend-tests.txt` |
 | Carry-forward reproduction before correction | 3 of 3 failed on the merged, uncorrected code | `docs/evidence/p05/authz-carry-forward/before-uncorrected-merge.txt` |
 | Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p05/web-typecheck.txt` |
 | Web production build | **PASS** | `docs/evidence/p05/web-build.txt` |
@@ -187,10 +206,10 @@ Each journey step is captured at desktop (1440 px) and narrow (390 px) width, wi
 
 | Item | Value |
 |---|---|
-| File | `docs/evidence/p05/repomix-p05-50c42c2.xml` |
-| SHA-256 | `978b2c0d222c0f6b8fb82dbb134edfe71c50f01352cd9284b2b506e9d5ed6e47` (`repomix-p05-50c42c2.xml.sha256`) |
-| Source | Tested commit `50c42c259acdf2aab99f1590152de2887cbf5801` (clean worktree) |
-| Files packed | 200 |
+| File | `docs/evidence/p05/repomix-p05-6d279f6.xml` |
+| SHA-256 | `7da11474fa9640c1e09dbc045c9ad7f629539d900760cdf77c23083882479711` (`repomix-p05-6d279f6.xml.sha256`) |
+| Source | Tested commit `6d279f6fd6557c8987eebf4668b9c571389ca055` (clean worktree) |
+| Files packed | 201 |
 | Security scan | clean (no suspicious files) |
 | Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
 
@@ -198,7 +217,7 @@ The prepared Repomix `repomix-p05-d16aa0d.xml` (`a59233c2…f185`) stays in hist
 
 ## Requested reviewer disposition
 
-* **Phase acceptance:** please review P05 at tested commit `50c42c259acdf2aab99f1590152de2887cbf5801` and record a formal accept or reject at the phase acceptance gate.
+* **Phase acceptance:** please review P05 at tested commit `6d279f6fd6557c8987eebf4668b9c571389ca055` and record a formal accept or reject at the phase acceptance gate.
 * **Outstanding limitations:** please confirm whether P05-L10 and P05-L11 are acceptable as recorded (non-blocking), or whether a re-delegation/recall rule for P05-L11 should be authorized.
 * **Merge:** the PR for `p05-management-decisions` targets `main` and stays unmerged until P05 is formally accepted.
 
