@@ -70,19 +70,25 @@ def session(ctx=CurrentCtx):
             "roles": [{"role": r, "label": ROLE_LABELS[r]} for r in ctx.roles],
             "grants": ctx.grants,
             "offering_scope": "organization" if ctx.offering_scope is None else "restricted",
-            "capabilities": sorted(ctx.caps)}
+            "capabilities": sorted(ctx.caps),
+            "org_capabilities": sorted(c for c in ctx.caps if ctx.can_org(c))}
 
 
 # ---------------------------------------------------------------- helpers
-def offering_by_key(conn, ctx, key, action="read"):
+def offering_by_key(conn, ctx, key, action="read", cap="registry.read"):
+    """Resolve an offering the caller may read. When `cap` is not the read capability it must ALSO be held for
+    THIS offering: 403 for a visible offering without it, 404 for anything not visible (P01-FIND-001)."""
     row = conn.execute(text("SELECT id, key, name, ownership_version FROM offering WHERE org_id=:o AND key=:k"),
                        {"o": ctx.org_id, "k": key}).mappings().one_or_none()
-    if row is None or not ctx.sees(row["id"]):
+    if row is None or not ctx.can("registry.read", row["id"]):
         if row is None:
             audit_denied(ctx, f"offering.{action}", "offering", key, "not_found_or_foreign")
         else:
             audit_denied(ctx, f"offering.{action}", "offering", key, "out_of_scope")
         raise not_found("offering")
+    if cap != "registry.read" and not ctx.can(cap, row["id"]):
+        audit_denied(ctx, f"offering.{action}", "offering", key, "capability_not_granted_for_offering")
+        raise ApiError(403, "FORBIDDEN", "Your grants do not permit this action for this offering.", capability=cap)
     return row
 
 
@@ -131,7 +137,7 @@ def resolvers_as_of(conn, org_id, offering_id, as_of):
 # ---------------------------------------------------------------- administration
 @router.get("/admin/memberships")
 def memberships(ctx=CurrentCtx):
-    ctx.require("admin.manage")
+    ctx.require_org("admin.manage")
     with engine.connect() as conn:
         members = conn.execute(text("""
             SELECT p.id, p.display_name, p.subject, m.status, m.title, m.version FROM membership m
@@ -155,7 +161,7 @@ def memberships(ctx=CurrentCtx):
 
 @router.post("/admin/memberships", status_code=201)
 def add_membership(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("admin.manage")
+    ctx.require_org("admin.manage")
     subject = (body.get("subject") or "").strip().lower()
     name = (body.get("display_name") or "").strip()
     if not subject or not name or len(subject) > 120 or len(name) > 120:
@@ -199,7 +205,7 @@ def _create_grant(conn, ctx, principal_id, role, scope_key):
 
 @router.post("/admin/grants", status_code=201)
 def create_grant(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("admin.manage")
+    ctx.require_org("admin.manage")
     with engine.begin() as conn:
         gid = _create_grant(conn, ctx, body.get("principal_id"), body.get("role"), body.get("scope_key"))
     return {"id": gid}
@@ -208,7 +214,7 @@ def create_grant(body: dict = Body(...), ctx=CurrentCtx):
 @router.put("/admin/grants/{grant_id}")
 def update_grant(grant_id: str, body: dict = Body(...), ctx=CurrentCtx):
     """Version-bound grant change. action=revoke ends the grant now (takes effect on the next request)."""
-    ctx.require("admin.manage")
+    ctx.require_org("admin.manage")
     expected = body.get("expected_version")
     if not isinstance(expected, int):
         raise ApiError(422, "EXPECTED_VERSION_REQUIRED", "expected_version is required.", field="expected_version")
@@ -252,14 +258,20 @@ def teams(ctx=CurrentCtx):
                  AND v.valid @> now()) AS owned_offerings,
               (SELECT count(*) FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
                  AND r.valid @> now()) AS resolver_links
-            FROM team t WHERE t.org_id = :o ORDER BY t.name
-        """), {"o": ctx.org_id}).mappings().all()
+            FROM team t WHERE t.org_id = :o AND (CAST(:org_wide AS boolean) OR EXISTS (
+                SELECT 1 FROM offering_version v WHERE v.org_id = t.org_id AND v.owner_team_id = t.id
+                  AND v.offering_id = ANY(CAST(:scope_ids AS uuid[]))
+                UNION ALL SELECT 1 FROM resolver_relation r WHERE r.org_id = t.org_id AND r.resolver_team_id = t.id
+                  AND r.offering_id = ANY(CAST(:scope_ids AS uuid[]))))
+            ORDER BY t.name
+        """), {"o": ctx.org_id, "org_wide": ctx.can_org("registry.read"),
+               "scope_ids": list(ctx.scope_for("registry.read") or [])}).mappings().all()
     return {"items": [jsonable(r) for r in rows]}
 
 
 @router.post("/teams", status_code=201)
 def create_team(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
+    ctx.require_org("registry.manage")
     key, name, kind = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip(), body.get("kind")
     if not key.replace("-", "").isalnum() or not name or kind not in ("support", "resolver"):
         raise ApiError(422, "INVALID_TEAM", "key (letters, digits, dashes), name and kind are required.")
@@ -279,7 +291,7 @@ def create_team(body: dict = Body(...), ctx=CurrentCtx):
 def offerings(as_of: str | None = None, ctx=CurrentCtx):
     ctx.require("registry.read")
     at = parse_time(as_of, "as_of") or utcnow()
-    clause, params = ctx.scope_sql("f.id")
+    clause, params = ctx.scope_sql("f.id", cap="registry.read")
     with engine.connect() as conn:
         rows = conn.execute(text(f"""
             SELECT f.id, f.key, f.name, f.ownership_version, t.key AS owner_team, t.name AS owner_team_name,
@@ -298,7 +310,7 @@ def offerings(as_of: str | None = None, ctx=CurrentCtx):
 
 @router.post("/offerings", status_code=201)
 def create_offering(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("registry.manage")
+    ctx.require_org("registry.manage")
     key, name = (body.get("key") or "").strip().lower(), (body.get("name") or "").strip()
     criticality = body.get("criticality", "medium")
     if not key.replace("-", "").isalnum() or not name or criticality not in ("critical", "high", "medium", "low"):
@@ -331,7 +343,8 @@ def offering_detail(key: str, as_of: str | None = None, ctx=CurrentCtx):
         owner = owner_as_of(conn, ctx.org_id, off["id"], at)
         resolvers = resolvers_as_of(conn, ctx.org_id, off["id"], at)
     return {"as_of": iso(at), "offering": jsonable(off), "owner": jsonable(owner) if owner else None,
-            "resolvers": [jsonable(r) for r in resolvers]}
+            "resolvers": [jsonable(r) for r in resolvers],
+            "can_manage": ctx.can("registry.manage", off["id"]), "can_audit": ctx.can("audit.read", off["id"])}
 
 
 @router.get("/offerings/{key}/history")
@@ -369,7 +382,7 @@ def transfer_ownership(key: str, body: dict = Body(...), ctx=CurrentCtx):
     if effective is None:
         raise ApiError(422, "EFFECTIVE_AT_REQUIRED", "effective_at is required.", field="effective_at")
     with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "transfer")
+        off = offering_by_key(conn, ctx, key, "transfer", cap="registry.manage")
         locked = conn.execute(text("SELECT ownership_version FROM offering WHERE id=:id FOR UPDATE"),
                               {"id": off["id"]}).scalar_one()
         if locked != expected:
@@ -423,7 +436,7 @@ def add_resolver(key: str, body: dict = Body(...), ctx=CurrentCtx):
     if end and end <= start:
         raise ApiError(422, "INVALID_RANGE", "effective_to must be after effective_from.")
     with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "resolver")
+        off = offering_by_key(conn, ctx, key, "resolver", cap="registry.manage")
         team = team_by_key(conn, ctx, body.get("resolver_team"))
         rid = str(uuid.uuid4())
         try:
@@ -445,7 +458,7 @@ def end_resolver(key: str, relation_id: str, body: dict = Body(...), ctx=Current
     ctx.require("registry.manage")
     end = parse_time(body.get("effective_to"), "effective_to") or utcnow()
     with engine.begin() as conn:
-        off = offering_by_key(conn, ctx, key, "resolver")
+        off = offering_by_key(conn, ctx, key, "resolver", cap="registry.manage")
         row = conn.execute(text("""SELECT id, version, lower(valid) AS s, upper(valid) AS e FROM resolver_relation
                                    WHERE id=CAST(:id AS uuid) AND org_id=:o AND offering_id=:f FOR UPDATE"""),
                            {"id": relation_id, "o": ctx.org_id, "f": off["id"]}).mappings().one_or_none()
@@ -475,11 +488,16 @@ def audit_events(target_type: str | None = None, action: str | None = None, targ
             SELECT a.id, a.at, a.action, a.target_type, a.target_id, a.result, a.correlation_id, a.policy_version,
                    a.actor_kind, p.display_name AS actor, a.after_ref
             FROM audit_event a LEFT JOIN principal p ON p.id = a.actor_id
-            WHERE a.org_id = :o AND (CAST(:tt AS text) IS NULL OR a.target_type = :tt)
+            WHERE a.org_id = :o AND (CAST(:org_wide AS boolean) OR (a.target_type = 'offering'
+                  AND (a.target_id = ANY(CAST(:scope_ids AS text[])) OR a.target_id IN (
+                       SELECT key FROM offering WHERE org_id = :o AND id = ANY(CAST(:scope_uuid AS uuid[]))))))
+              AND (CAST(:tt AS text) IS NULL OR a.target_type = :tt)
               AND (CAST(:ac AS text) IS NULL OR a.action LIKE :ac || '%')
               AND (CAST(:tid AS text) IS NULL OR a.target_id = :tid)
               AND (CAST(:after AS bigint) IS NULL OR a.id < :after)
             ORDER BY a.id DESC LIMIT :lim
-        """), {"o": ctx.org_id, "tt": target_type, "ac": action, "tid": target_id, "after": after, "lim": lim + 1}).mappings().all()
+        """), {"o": ctx.org_id, "tt": target_type, "ac": action, "tid": target_id, "after": after, "lim": lim + 1,
+               "org_wide": ctx.can_org("audit.read"), "scope_ids": [str(x) for x in (ctx.scope_for("audit.read") or [])],
+               "scope_uuid": list(ctx.scope_for("audit.read") or [])}).mappings().all()
     items = [jsonable(r) for r in rows[:lim]]
     return {"items": items, "next_cursor": encode_cursor(rows[lim - 1]["id"]) if len(rows) > lim else None}

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { api, can, flash, load, session } from "../../_lib/api";
+import { api, canOrg, flash, load, session } from "../../_lib/api";
 import { Badge, Card, Empty, Flash, PageHeader, Unavailable, fmtDate, initials } from "../../_components/ui";
 
 export const metadata = { title: "Administration" };
@@ -35,7 +35,7 @@ async function addTeam(formData: FormData) {
 export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await session();
   const sp = await searchParams;
-  if (!can(s, "admin.manage")) return <><PageHeader title="Administration" /><Unavailable error={{ code: "FORBIDDEN", message: "Your role does not include administration." }} /></>;
+  if (!canOrg(s, "admin.manage")) return <><PageHeader title="Administration" /><Unavailable error={{ code: "FORBIDDEN", message: "Your role does not include administration." }} /></>;
   const tab = sp.tab === "teams" ? "teams" : "members";
   const [members, offerings, teams] = await Promise.all([load("/api/v1/admin/memberships"), load("/api/v1/offerings"), load("/api/v1/teams")]);
   return (

@@ -93,6 +93,10 @@ def not_found(kind="resource"):
 
 @dataclass
 class Ctx:
+    """Authorization context. Every capability keeps the scope of the grant(s) that confer it (P01-FIND-001):
+    `cap_scopes[cap]` is None when some ORGANIZATION-level grant confers `cap`, otherwise the set of offering ids
+    whose offering-scoped grants confer it. A capability held in one offering never authorizes another, and
+    combining grants never widens an individual grant."""
     principal_id: str
     org_id: str
     org_key: str
@@ -100,26 +104,47 @@ class Ctx:
     display_name: str
     subject: str
     roles: list
-    caps: set
-    offering_scope: set | None  # None = every offering in the organization
+    caps: set  # union of capabilities, for navigation and coarse gates only
+    offering_scope: set | None  # union visibility across all grants; None = every offering in the organization
     correlation_id: str
     grants: list = field(default_factory=list)
+    cap_scopes: dict = field(default_factory=dict)
 
-    def can(self, cap):
-        return cap in self.caps
+    def scope_for(self, cap):
+        """None = organization-wide; a set of offering ids otherwise (empty when the capability is not held)."""
+        return self.cap_scopes[cap] if cap in self.cap_scopes else set()
 
-    def require(self, cap):
-        if cap not in self.caps:
+    def can(self, cap, offering_id=None):
+        """Without offering_id: the capability is held in at least one scope. With it: held FOR that offering."""
+        if cap not in self.cap_scopes:
+            return False
+        scope = self.cap_scopes[cap]
+        return offering_id is None or scope is None or str(offering_id) in scope
+
+    def can_org(self, cap):
+        return cap in self.cap_scopes and self.cap_scopes[cap] is None
+
+    def require(self, cap, offering_id=None):
+        if not self.can(cap, offering_id):
             raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability=cap)
 
-    def sees(self, offering_id):
+    def require_org(self, cap):
+        """Organization-level operations need the capability from an organization-scoped grant."""
+        if not self.can_org(cap):
+            raise ApiError(403, "FORBIDDEN", "This action requires organization-level authority.", capability=cap,
+                           scope="organization")
+
+    def sees(self, offering_id, cap=None):
+        if cap is not None:
+            return self.can(cap, offering_id)
         return self.offering_scope is None or str(offering_id) in self.offering_scope
 
-    def scope_sql(self, column="offering_id"):
-        """SQL fragment + params restricting rows to visible offerings."""
-        if self.offering_scope is None:
+    def scope_sql(self, column="offering_id", cap=None):
+        """SQL fragment + params restricting rows to offerings visible (for `cap`, when given)."""
+        scope = self.offering_scope if cap is None else self.scope_for(cap)
+        if scope is None:
             return "TRUE", {}
-        return f"{column} = ANY(CAST(:scope_ids AS uuid[]))", {"scope_ids": list(self.offering_scope)}
+        return f"{column} = ANY(CAST(:scope_ids AS uuid[]))", {"scope_ids": list(scope)}
 
 
 def hash_token(token):
@@ -149,20 +174,26 @@ def load_ctx(conn, token, correlation_id):
         WHERE g.org_id = :o AND g.principal_id = :p AND g.valid_from <= now()
           AND (g.valid_to IS NULL OR g.valid_to > now())
     """), {"o": row["org_id"], "p": row["principal_id"]}).mappings().all()
-    caps, roles, scope = set(), [], set()
+    caps, roles, scope, cap_scopes = set(), [], set(), {}
     org_wide = False
     for g in grants:
-        caps |= ROLE_CAPS.get(g["role"], set())
+        role_caps = ROLE_CAPS.get(g["role"], set())
+        caps |= role_caps
         roles.append(g["role"])
         if g["scope_type"] == "org":
             org_wide = True
+            for cap in role_caps:
+                cap_scopes[cap] = None
         else:
             scope.add(str(g["scope_id"]))
+            for cap in role_caps:
+                if cap_scopes.get(cap, set()) is not None:
+                    cap_scopes.setdefault(cap, set()).add(str(g["scope_id"]))
     return Ctx(str(row["principal_id"]), str(row["org_id"]), row["org_key"], row["org_name"],
                row["display_name"], row["subject"], sorted(set(roles)), caps,
                None if org_wide else scope, correlation_id,
                [{"id": str(g["id"]), "role": g["role"], "scope_type": g["scope_type"],
-                 "scope_key": g["scope_key"], "version": g["version"]} for g in grants])
+                 "scope_key": g["scope_key"], "version": g["version"]} for g in grants], cap_scopes)
 
 
 def current(request: Request, authorization: str | None = Header(default=None)) -> Ctx:
