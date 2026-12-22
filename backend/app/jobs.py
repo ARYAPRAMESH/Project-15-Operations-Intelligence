@@ -65,6 +65,32 @@ def complete(conn, job_id, fence, outcome):
         raise StaleFence(f"job {job_id} fence {fence} is no longer current")
 
 
+class Rejected:
+    """Returned by a handler for a terminal, non-retryable refusal (for example lost authorization). The runner
+    records it in the handler's own transaction under the current fence, together with the handler's writes."""
+
+    def __init__(self, error, outcome=None):
+        self.error, self.outcome = error, outcome or {}
+
+
+def hold(conn, job):
+    """Lock the job row and confirm this worker still owns the current lease (fence). Raises StaleFence otherwise.
+    Handlers call this before writing anything that depends on owning the job."""
+    owned = conn.execute(text("""SELECT 1 FROM job WHERE id = :id AND fence = :f AND state = 'running' FOR UPDATE"""),
+                         {"id": job["id"], "f": job["fence"]}).scalar_one_or_none()
+    if owned is None:
+        raise StaleFence(f"job {job['id']} fence {job['fence']} is no longer current")
+
+
+def reject(conn, job_id, fence, error, outcome):
+    done = conn.execute(text("""UPDATE job SET state = 'failed', error = :e, outcome = CAST(:o AS jsonb),
+                                finished_at = now(), lease_until = NULL
+                                WHERE id = :id AND fence = :f AND state = 'running'"""),
+                        {"id": job_id, "f": fence, "e": error[:500], "o": json.dumps(outcome, default=str)})
+    if done.rowcount != 1:
+        raise StaleFence(f"job {job_id} fence {fence} is no longer current")
+
+
 def fail(job_id, fence, error, attempt, max_attempts):
     with engine.begin() as conn:
         conn.execute(text("""UPDATE job SET state = CASE WHEN :a >= max_attempts THEN 'failed' ELSE 'queued' END,
@@ -80,12 +106,24 @@ def run_one(kinds=None, owner=None):
         job = claim(conn, kinds, owner)
     if job is None:
         return None
+    execute(job)
+    return str(job["id"])
+
+
+def execute(job):
+    """Run a claimed job. The handler's writes and the job's final state commit in one transaction, and only while
+    `job["fence"]` is still current; a stale owner's transaction rolls back completely (ADR-05)."""
     fn = HANDLERS.get(job["kind"])
     try:
         if fn is None:
             raise RuntimeError(f"no handler for {job['kind']}")
         with engine.begin() as conn:
             outcome = fn(conn, job)
+            if isinstance(outcome, Rejected):
+                reject(conn, job["id"], job["fence"], outcome.error, outcome.outcome)
+                log.warning(json.dumps({"event": "job_rejected", "job_id": str(job["id"]), "kind": job["kind"],
+                                        "error": outcome.error}))
+                return
             complete(conn, job["id"], job["fence"], outcome)
         log.info(json.dumps({"event": "job_succeeded", "job_id": str(job["id"]), "kind": job["kind"]}))
     except StaleFence:
@@ -97,7 +135,6 @@ def run_one(kinds=None, owner=None):
              job["attempt"], job["max_attempts"])
         if os.getenv("JOB_DEBUG"):
             traceback.print_exc()
-    return str(job["id"])
 
 
 def drain(kinds=None, limit=50):

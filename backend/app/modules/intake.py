@@ -22,6 +22,11 @@ from app.db import engine
 router = APIRouter(prefix="/api/v1")
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 20000
+MAX_SCANNED_ROWS = 2 * MAX_ROWS + 1  # data plus blank rows read before refusing
+MAX_COLUMNS = 64
+MAX_XLSX_EXPANDED_BYTES = 50 * 1024 * 1024  # total uncompressed size of all workbook parts
+MAX_XLSX_RATIO = 200  # per-member compression ratio
+MAX_XLSX_MEMBERS = 500
 
 RECORD_FIELDS = {
     "source_id": True, "offering": True, "opened_at": True, "source_updated_at": True, "status": True,
@@ -45,35 +50,85 @@ DEFAULT_PRIORITY_MAP = {"1": "P1", "p1": "P1", "critical": "P1", "1 - critical":
 
 
 # ------------------------------------------------------------------ parsing & mapping
+def _cell(v):
+    return "" if v is None else (v.isoformat() if isinstance(v, datetime) else str(v))
+
+
+def _check_xlsx_container(data: bytes):
+    """Bound decompression before any XML is parsed (P02-FIND-001): the 5 MB upload limit applies to the compressed
+    file, so the declared expanded size and compression ratio of every member are checked first."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            infos = z.infolist()
+            names = {i.filename for i in infos}
+    except (zipfile.BadZipFile, ValueError, OSError):
+        raise ApiError(422, "MALFORMED_SPREADSHEET", "The spreadsheet could not be read as XLSX.")
+    if "xl/workbook.xml" not in names or len(infos) > MAX_XLSX_MEMBERS:
+        raise ApiError(422, "MALFORMED_SPREADSHEET", "The spreadsheet could not be read as XLSX.")
+    expanded = sum(i.file_size for i in infos)
+    ratio = max((i.file_size / max(i.compress_size, 1) for i in infos), default=0)
+    if expanded > MAX_XLSX_EXPANDED_BYTES or ratio > MAX_XLSX_RATIO:
+        raise ApiError(413, "SPREADSHEET_TOO_LARGE",
+                       f"The spreadsheet expands beyond the {MAX_XLSX_EXPANDED_BYTES // (1024 * 1024)} MB processing limit.")
+
+
+def _too_many_rows():
+    return ApiError(413, "TOO_MANY_ROWS", f"Uploads are limited to {MAX_ROWS} rows.")
+
+
 def parse_upload(data: bytes, filename: str):
+    """Parse a CSV or XLSX upload into (header, rows). Limits are enforced while reading (P02-FIND-001): parsing
+    stops at the first row beyond MAX_ROWS (or MAX_SCANNED_ROWS including blank rows) and at MAX_COLUMNS, and any
+    malformed content gives a controlled 422. Nothing is written to the database here."""
     name = (filename or "").lower()
     if name.endswith(".xlsx"):
+        _check_xlsx_container(data)
         from openpyxl import load_workbook  # data_only: cached values only, formulas never evaluated
+        wb = None
         try:
             wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        except Exception:
+            rows_iter = wb.worksheets[0].iter_rows(values_only=True, max_col=MAX_COLUMNS)
+            first = next(rows_iter, None)
+            if first is None:
+                raise ApiError(422, "EMPTY_FILE", "The file has no header row.")
+            header = [str(h).strip() if h is not None else "" for h in first]
+            out, scanned = [], 0
+            for r in rows_iter:
+                scanned += 1
+                if scanned > MAX_SCANNED_ROWS:
+                    raise _too_many_rows()
+                if r is None or all(v is None or str(v).strip() == "" for v in r):
+                    continue
+                if len(out) >= MAX_ROWS:
+                    raise _too_many_rows()
+                out.append({header[i]: _cell(v) for i, v in enumerate(r) if i < len(header) and header[i]})
+            return header, out
+        except ApiError:
+            raise
+        except Exception:  # corrupt XML, broken archive member, unexpected structure
             raise ApiError(422, "MALFORMED_SPREADSHEET", "The spreadsheet could not be read as XLSX.")
-        rows = list(wb.worksheets[0].iter_rows(values_only=True))
-        if not rows:
-            raise ApiError(422, "EMPTY_FILE", "The file has no header row.")
-        header = [str(h).strip() if h is not None else "" for h in rows[0]]
-        out = []
-        for r in rows[1:]:
-            if r is None or all(v is None or str(v).strip() == "" for v in r):
-                continue
-            out.append({header[i]: ("" if v is None else (v.isoformat() if isinstance(v, datetime) else str(v)))
-                        for i, v in enumerate(r) if i < len(header) and header[i]})
-        return header, out
+        finally:
+            if wb is not None:
+                wb.close()
     if name.endswith(".csv") or name.endswith(".txt"):
         try:
             content = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise ApiError(422, "ENCODING", "CSV files must be UTF-8 encoded.")
-        reader = csv.DictReader(io.StringIO(content))
-        if not reader.fieldnames:
-            raise ApiError(422, "EMPTY_FILE", "The file has no header row.")
-        return [h.strip() for h in reader.fieldnames], [{(k or "").strip(): (v or "") for k, v in row.items()}
-                                                        for row in reader]
+        try:
+            reader = csv.DictReader(io.StringIO(content))
+            if not reader.fieldnames:
+                raise ApiError(422, "EMPTY_FILE", "The file has no header row.")
+            header = [h.strip() for h in reader.fieldnames][:MAX_COLUMNS]
+            out = []
+            for row in reader:
+                if len(out) >= MAX_ROWS:
+                    raise _too_many_rows()
+                out.append({(k or "").strip(): (v or "") for k, v in row.items()})
+            return header, out
+        except csv.Error:
+            raise ApiError(422, "MALFORMED_CSV", "The CSV file could not be parsed.")
     raise ApiError(422, "UNSUPPORTED_FILE", "Upload a .csv or .xlsx file.")
 
 
@@ -390,9 +445,7 @@ def upload(profile_id: str = Form(...), cutoff: str = Form(...), coverage_from: 
     cut = parse_time(cutoff, "cutoff")
     if cut is None or cut > utcnow():
         raise ApiError(422, "INVALID_CUTOFF", "cutoff is required and cannot be in the future.", field="cutoff")
-    _, rows = parse_upload(data, file.filename)
-    if len(rows) > MAX_ROWS:
-        raise ApiError(413, "TOO_MANY_ROWS", f"Uploads are limited to {MAX_ROWS} rows.")
+    _, rows = parse_upload(data, file.filename)  # bounded while parsing; raises before any database write
     with engine.begin() as conn:
         profile = _profile(conn, ctx, profile_id)
         digest = hashlib.sha256(data + str(profile["version_id"]).encode()).hexdigest()
@@ -564,26 +617,22 @@ def apply_batch(conn, batch_id):
     return counts
 
 
-class CommitNotAuthorized(Exception):
-    """The requester no longer holds organization-level intake.manage; the batch stays uncommitted."""
-
-
 @jobs.handler("intake_commit")
 def handle_commit(conn, job):
-    # Authorization is re-evaluated at execution time, not only at enqueue time: a grant revoked while the job
-    # waited must not let the worker apply the batch (P01-FIND-001 carried into background work).
+    # Authorization is re-evaluated when the job runs, not only when it was queued (P01-FIND-001 carried into
+    # background work). Every write below happens in the job's own transaction after `jobs.hold` has confirmed this
+    # worker still owns the current lease; the final job update is fenced too, so a stale worker that lost the
+    # lease changes nothing (P02-FIND-002).
+    jobs.hold(conn, job)
+    batch_id = str(job["input_ref"]["batch_id"])
     if not principal_holds_org_capability(conn, job["org_id"], job.get("created_by"), "intake.manage"):
-        with engine.begin() as own:  # own transaction: survives the job failure raised below
-            own.execute(text("""INSERT INTO audit_event(org_id, actor_id, actor_kind, action, target_type, target_id,
-                                result) VALUES (:o, :a, 'job', 'intake.batch.commit', 'import_batch', :id, 'denied')"""),
-                        {"o": job["org_id"], "a": job.get("created_by"), "id": str(job["input_ref"]["batch_id"])})
-            # Return the batch to 'staged' (only if this job still owns it) so an authorized steward can commit it,
-            # and stop retries: the denial is not transient.
-            own.execute(text("""UPDATE import_batch SET state = 'staged', request_key = NULL, job_id = NULL
-                                WHERE id = :b AND job_id = :j AND state = 'committing'"""),
-                        {"b": str(job["input_ref"]["batch_id"]), "j": str(job["id"])})
-            own.execute(text("UPDATE job SET max_attempts = attempt WHERE id = :j"), {"j": str(job["id"])})
-        raise CommitNotAuthorized("requester lacks organization-level intake.manage")
+        conn.execute(text("""INSERT INTO audit_event(org_id, actor_id, actor_kind, action, target_type, target_id,
+                             result) VALUES (:o, :a, 'job', 'intake.batch.commit', 'import_batch', :id, 'denied')"""),
+                     {"o": job["org_id"], "a": job.get("created_by"), "id": batch_id})
+        # Return the batch to 'staged' only while this job still owns it, so an authorized steward can commit it.
+        conn.execute(text("""UPDATE import_batch SET state = 'staged', request_key = NULL, job_id = NULL
+                             WHERE id = :b AND job_id = :j AND state = 'committing'"""), {"b": batch_id, "j": str(job["id"])})
+        return jobs.Rejected("CommitNotAuthorized", {"batch_id": batch_id, "reason": "requester lacks organization-level intake.manage"})
     return apply_batch(conn, job["input_ref"]["batch_id"])
 
 
@@ -681,30 +730,66 @@ def cases(offering: str | None = None, state: str | None = None, status: str | N
     return _list_records(ctx, "case", offering, state, status, priority, q, resolver, cursor, limit)
 
 
+CURRENT_FIELDS = ("offering_id", "offering_key", "offering", "provider_version", "status", "status_raw", "state_class",
+                  "priority", "opened_at", "closed_at", "resolver_team_id", "resolver", "resolver_raw", "title",
+                  "category", "current_observation_id", "updated_at")
+
+
 @router.get("/work-items/{record_id}/history")
 def work_item_history(record_id: str, ctx=CurrentCtx):
+    """Record history under the approved scope rule: restricted viewers see their own offering scope, including the
+    periods when their offering owned the record (historical owner). Each observation is visible by the offering it
+    records; each lifecycle event by the offering that owned the record at that time; the current projection only
+    when the current offering is in scope. Organization-level readers see everything."""
     ctx.require("records.read")
     try:
         uuid.UUID(record_id)
     except ValueError:
         raise not_found("work item")
+    org_wide = ctx.can_org("records.read")
     with engine.connect() as conn:
         r = conn.execute(text("""
             SELECT r.*, f.key AS offering_key, f.name AS offering, t.name AS resolver, c.name AS connection_name
             FROM source_record r LEFT JOIN offering f ON f.id = r.offering_id LEFT JOIN team t ON t.id = r.resolver_team_id
             JOIN source_connection c ON c.id = r.connection_id WHERE r.id = :id AND r.org_id = :o
         """), {"id": record_id, "o": ctx.org_id}).mappings().one_or_none()
-        if r is None or not ctx.sees(r["offering_id"], cap="records.read"):
+        if r is None:
             raise not_found("work item")
         observations = conn.execute(text("""
             SELECT o.id, o.provider_version, o.ingested_at, o.disposition, o.payload, o.batch_id, b.filename, b.source_kind,
-                   o.id = :cur AS is_current
+                   o.id = :cur AS is_current, f.id AS obs_offering_id
             FROM record_observation o LEFT JOIN import_batch b ON b.id = o.batch_id
+            LEFT JOIN offering f ON f.org_id = o.org_id AND f.key = o.payload->>'offering_key'
             WHERE o.record_id = :r ORDER BY o.provider_version DESC, o.ingested_at DESC"""),
                                     {"r": r["id"], "cur": r["current_observation_id"]}).mappings().all()
         events = conn.execute(text("""SELECT event_key, event_at, event_type, from_value, to_value, ingested_at
             FROM record_event WHERE org_id = :o AND namespace = :ns AND record_type = :rt AND source_id = :sid
             ORDER BY event_at"""), {"o": ctx.org_id, "ns": r["namespace"], "rt": r["record_type"],
                                     "sid": r["source_id"]}).mappings().all()
-    return {"record": jsonable(r), "observations": [jsonable(o) for o in observations],
-            "events": [jsonable(e) for e in events]}
+
+    def visible(offering_id):
+        return org_wide or (offering_id is not None and ctx.can("records.read", offering_id))
+
+    current_visible = visible(r["offering_id"])
+    seen_obs = [o for o in observations if visible(o["obs_offering_id"])]
+    if not current_visible and not seen_obs:
+        raise not_found("work item")
+    # Ownership timeline from accepted and historical observations (held conflicts never change ownership).
+    timeline = sorted(((o["provider_version"], o["obs_offering_id"]) for o in observations
+                       if o["disposition"] != "conflict_held"), key=lambda t: t[0])
+
+    def owner_at(at):
+        owner = timeline[0][1] if timeline else r["offering_id"]
+        for version, offering_id in timeline:
+            if version <= at:
+                owner = offering_id
+        return owner
+
+    seen_events = [e for e in events if visible(owner_at(e["event_at"]))]
+    record = jsonable(r)
+    if not current_visible:
+        record = {k: (None if k in CURRENT_FIELDS else v) for k, v in record.items()}
+    return {"record": record, "current_visible": current_visible,
+            "observations": [jsonable({k: v for k, v in o.items() if k != "obs_offering_id"}) for o in seen_obs],
+            "events": [jsonable(e) for e in seen_events],
+            "scope": "organization" if org_wide else "offering"}
