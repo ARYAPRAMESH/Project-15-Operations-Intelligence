@@ -116,6 +116,21 @@ class P02Corrections(unittest.TestCase):
             self.assertEqual(self.upload(csv_data, "many.csv").json()["error"]["code"], "TOO_MANY_ROWS")
         self.assertEqual(counts(), before)
 
+    def test_find001_columns_capped_consistently(self):
+        """Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike."""
+        wide = [f"c{i}" for i in range(intake.MAX_COLUMNS + 6)]
+        csv_data = (",".join(wide) + "\n" + ",".join("v" for _ in wide) + "\n").encode()
+        header, rows = intake.parse_upload(csv_data, "wide.csv")
+        self.assertEqual((len(header), set(rows[0])), (intake.MAX_COLUMNS, set(wide[:intake.MAX_COLUMNS])))
+        from openpyxl import Workbook
+        wb = Workbook()
+        wb.active.append(wide)
+        wb.active.append(["v"] * len(wide))
+        out = io.BytesIO()
+        wb.save(out)
+        header, rows = intake.parse_upload(out.getvalue(), "wide.xlsx")
+        self.assertEqual((len(header), set(rows[0])), (intake.MAX_COLUMNS, set(wide[:intake.MAX_COLUMNS])))
+
     def test_find001_expansion_bounded_before_parsing(self):
         """A small compressed file that expands beyond the limit is refused without opening the workbook."""
         bomb = zip_bytes({"[Content_Types].xml": "<Types/>", "xl/workbook.xml": "<workbook/>",

@@ -22,10 +22,9 @@ from app.db import engine
 router = APIRouter(prefix="/api/v1")
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 20000
-MAX_SCANNED_ROWS = 2 * MAX_ROWS + 1  # data plus blank rows read before refusing
 MAX_COLUMNS = 64
 MAX_XLSX_EXPANDED_BYTES = 50 * 1024 * 1024  # total uncompressed size of all workbook parts
-MAX_XLSX_RATIO = 200  # per-member compression ratio
+MAX_XLSX_RATIO = 200  # per-member compression ratio (valid workbooks measured at about 16)
 MAX_XLSX_MEMBERS = 500
 
 RECORD_FIELDS = {
@@ -79,7 +78,8 @@ def _too_many_rows():
 
 def parse_upload(data: bytes, filename: str):
     """Parse a CSV or XLSX upload into (header, rows). Limits are enforced while reading (P02-FIND-001): parsing
-    stops at the first row beyond MAX_ROWS (or MAX_SCANNED_ROWS including blank rows) and at MAX_COLUMNS, and any
+    stops at the first row beyond MAX_ROWS (or 2 * MAX_ROWS rows read including blank rows), only the first
+    MAX_COLUMNS columns are read or kept, and any
     malformed content gives a controlled 422. Nothing is written to the database here."""
     name = (filename or "").lower()
     if name.endswith(".xlsx"):
@@ -96,7 +96,7 @@ def parse_upload(data: bytes, filename: str):
             out, scanned = [], 0
             for r in rows_iter:
                 scanned += 1
-                if scanned > MAX_SCANNED_ROWS:
+                if scanned > 2 * MAX_ROWS:
                     raise _too_many_rows()
                 if r is None or all(v is None or str(v).strip() == "" for v in r):
                     continue
@@ -120,12 +120,13 @@ def parse_upload(data: bytes, filename: str):
             reader = csv.DictReader(io.StringIO(content))
             if not reader.fieldnames:
                 raise ApiError(422, "EMPTY_FILE", "The file has no header row.")
-            header = [h.strip() for h in reader.fieldnames][:MAX_COLUMNS]
+            names = reader.fieldnames[:MAX_COLUMNS]
+            header = [h.strip() for h in names]
             out = []
             for row in reader:
                 if len(out) >= MAX_ROWS:
                     raise _too_many_rows()
-                out.append({(k or "").strip(): (v or "") for k, v in row.items()})
+                out.append({h.strip(): (row.get(h) or "") for h in names})
             return header, out
         except csv.Error:
             raise ApiError(422, "MALFORMED_CSV", "The CSV file could not be parsed.")
