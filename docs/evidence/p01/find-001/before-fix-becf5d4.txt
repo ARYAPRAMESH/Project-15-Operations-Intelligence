@@ -1,0 +1,61 @@
+test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another) ... {"event": "http_request", "correlation_id": "18e83327-d9ef-49e8-852d-76dfd7b6e298", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 33}
+FAIL
+test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only. ... {"event": "http_request", "correlation_id": "354124c9-3530-4d1d-a1db-40c75b210c06", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 24}
+FAIL
+test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
+An administrator role scoped to one offering cannot perform organization-level administration. ... {"event": "http_request", "correlation_id": "d9ec3240-c5f3-43f1-a7f1-5415a3ff7f6a", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+FAIL
+test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable. ... {"event": "http_request", "correlation_id": "fffa5224-5fad-4480-9d62-fc019bd63db5", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 28}
+FAIL
+test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant) ... {"event": "http_request", "correlation_id": "f1d8cf32-2351-4f20-a14c-a6f9f4c258db", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 22}
+FAIL
+
+======================================================================
+FAIL: test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 85, in test_capability_in_one_offering_does_not_authorize_another
+    self.assertLessEqual(targets, {"offering"})
+AssertionError: {'principal', 'offering', 'role_grant'} not less than or equal to {'offering'}
+
+======================================================================
+FAIL: test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 68, in test_multiple_roles_across_offering_scopes
+    self.assertEqual(denied.status_code, 403, denied.text)
+AssertionError: 200 != 403 : {"offering":"authz-b-9da93e","ownership_version":2,"version_id":"58d4eaae-df0b-43f2-b7ba-9dbf4ab69682","effective_at":"2028-01-28T04:51:00Z","correlation_id":"d0514b9b-7286-429d-a8cc-5ca1e07d0d2e"}
+
+======================================================================
+FAIL: test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
+An administrator role scoped to one offering cannot perform organization-level administration.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 109, in test_org_level_operations_require_org_level_authority
+    self.assertEqual(get("/api/v1/admin/memberships", who).status_code, 403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 96, in test_org_read_plus_offering_grant_does_not_widen_write
+    self.assertEqual(self.transfer(who, self.b, 4).status_code, 403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 135, in test_revocation_removes_only_that_grant
+    self.assertEqual(self.transfer(who, self.a, 6).status_code, 403)
+AssertionError: 200 != 403
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.715s
+
+FAILED (failures=5)
