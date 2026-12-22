@@ -1,0 +1,17 @@
+test_team_directory_aggregates_follow_read_scope (tests.test_p01_authz_binding.P01AuthorizationBinding.test_team_directory_aggregates_follow_read_scope)
+P01-FIND-002: restricted counts cover only readable offerings; changing an unauthorized offering does not ... {"event": "http_request", "correlation_id": "e054f7ca-81a8-40ca-ba26-0d36b7aba917", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 23}
+FAIL
+
+======================================================================
+FAIL: test_team_directory_aggregates_follow_read_scope (tests.test_p01_authz_binding.P01AuthorizationBinding.test_team_directory_aggregates_follow_read_scope)
+P01-FIND-002: restricted counts cover only readable offerings; changing an unauthorized offering does not
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p01_authz_binding.py", line 140, in test_team_directory_aggregates_follow_read_scope
+    self.assertEqual(before["service-desk"][0], 1)
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 1 test in 0.437s
+
+FAILED (failures=1)

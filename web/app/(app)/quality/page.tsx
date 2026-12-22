@@ -16,6 +16,7 @@ export default async function Quality() {
     { label: "No resolver supplied", n: q.missing_resolver, why: "Treated as unassigned" },
     { label: "Closure time inferred", n: q.closed_at_inferred, why: "Closed without closed_at; update time used and flagged" },
   ];
+  const orgWide = res.data.scope === "organization";
   const balanced = batches.filter((b: any) => b.reconciled).length;
   return (
     <>
@@ -25,9 +26,9 @@ export default async function Quality() {
       </PageHeader>
       <div className="grid g4 section">
         <Kpi label="Accepted records" value={fmtNum(q.records)} icon="layers" foot={`As of ${fmtDate(res.data.as_of, true)}`} />
-        <Kpi label="Batches reconciled" value={`${balanced}/${batches.length}`} icon="target" tone="teal" foot="Every row has one outcome" />
+        <Kpi label="Batches reconciled" value={orgWide ? `${balanced}/${batches.length}` : "—"} icon="target" tone="teal" foot={orgWide ? "Every row has one outcome" : "Organization-level quality access only"} />
         <Kpi label="Held conflicts" value={fmtNum(conflicts.length)} icon="flag" tone="amber" foot="Equal-version contradictions" />
-        <Kpi label="Orphan events" value={fmtNum(q.orphan_events)} icon="activity" tone="violet" foot="Events with no matching record yet" />
+        <Kpi label="Orphan events" value={orgWide ? fmtNum(q.orphan_events) : "—"} icon="activity" tone="violet" foot={orgWide ? "Events with no matching record yet" : "Organization-level quality access only"} />
       </div>
       <div className="grid g2 section">
         <Card title="Completeness" sub="Share of accepted records affected">
@@ -40,7 +41,7 @@ export default async function Quality() {
           ))}</ul>
         </Card>
         <Card title="Event coverage" sub="Periods for which the assignment/status event feed is complete">
-          {event_coverage.length === 0 ? <Empty title="No event coverage" icon="activity">Transfer and reassignment metrics will be unavailable.</Empty> : (
+          {!orgWide ? <Empty title="Organization-level view" icon="activity">Event-feed coverage spans every offering and is shown to organization-level quality readers only.</Empty> : event_coverage.length === 0 ? <Empty title="No event coverage" icon="activity">Transfer and reassignment metrics will be unavailable.</Empty> : (
             <ul className="list">{event_coverage.map((c: any, i: number) => (
               <li key={i}><span><b>{fmtDate(c.covered_from)} → {fmtDate(c.covered_to)}</b><span className="cell-sub">{c.namespace}</span></span>
                 <Badge tone="ok">{Math.round((new Date(c.covered_to).getTime() - new Date(c.covered_from).getTime()) / 864e5)} days</Badge></li>
@@ -64,7 +65,7 @@ export default async function Quality() {
           </table></div>
         )}
       </Card>
-      <Card flush title="Batch reconciliation" sub="Input rows = accepted + replayed + historical + held + rejected" className="section">
+      {orgWide && <Card flush title="Batch reconciliation" sub="Input rows = accepted + replayed + historical + held + rejected" className="section">
         <div className="table-wrap"><table className="data">
           <thead><tr><th>Batch</th><th>Type</th><th className="num">Rows</th><th className="num">Accepted</th><th className="num">Replayed</th><th className="num">History</th><th className="num">Held</th><th className="num">Rejected</th><th>Check</th></tr></thead>
           <tbody>{batches.map((b: any) => { const c = b.counts ?? {}; return (
@@ -75,7 +76,7 @@ export default async function Quality() {
               <td>{b.state !== "committed" ? <Badge tone="info">{b.state}</Badge> : b.reconciled ? <Badge tone="ok">balanced</Badge> : <Badge tone="bad">mismatch</Badge>}</td>
             </tr>); })}</tbody>
         </table></div>
-      </Card>
+      </Card>}
     </>
   );
 }

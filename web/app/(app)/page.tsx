@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { can, load, session } from "../_lib/api";
+import { can, canOrg, load, session } from "../_lib/api";
 import { Badge, Card, Icon, Kpi, PageHeader, Unavailable, fmtDate } from "../_components/ui";
 
 export const metadata = { title: "Home" };
@@ -33,8 +33,8 @@ export default async function Home() {
           <div className="grid g2">
             {can(s, "registry.read") && <Shortcut href="/services" icon="layers" title="Service portfolio" text="Offerings, effective ownership, resolver teams and history as of any date." />}
             {can(s, "records.read") && <Shortcut href="/incidents" icon="alert" title="Incidents and cases" text="Explore accepted synthetic work items with full observation history." />}
-            {can(s, "intake.manage") && <Shortcut href="/intake" icon="upload" title="Data intake" text="Stage, preview and commit CSV/XLSX extracts through versioned profiles." />}
-            {can(s, "admin.manage") && <Shortcut href="/admin" icon="users" title="Administration" text="Members, role grants and teams. Grant changes take effect on the next request." />}
+            {canOrg(s, "intake.manage") && <Shortcut href="/intake" icon="upload" title="Data intake" text="Stage, preview and commit CSV/XLSX extracts through versioned profiles." />}
+            {canOrg(s, "admin.manage") && <Shortcut href="/admin" icon="users" title="Administration" text="Members, role grants and teams. Grant changes take effect on the next request." />}
             {can(s, "audit.read") && <Shortcut href="/audit" icon="shield" title="Audit trail" text="Append-only record of every change and denied access with correlation IDs." />}
             {(can(s, "system.read") || can(s, "admin.manage")) && <Shortcut href="/system" icon="server" title="System status" text="Runtime health, worker heartbeat and schema revision." />}
           </div>

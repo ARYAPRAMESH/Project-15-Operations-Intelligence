@@ -53,7 +53,7 @@ def claim(conn, kinds=None, owner=None, lease_seconds=None):
     return conn.execute(text("""
         UPDATE job SET state = 'running', lease_owner = :owner, fence = fence + 1, attempt = attempt + 1,
                lease_until = now() + make_interval(secs => :lease)
-        WHERE id = :id RETURNING id, org_id, kind, input_ref, fence, attempt, max_attempts
+        WHERE id = :id RETURNING id, org_id, kind, input_ref, fence, attempt, max_attempts, created_by
     """), {"id": row, "owner": owner or WORKER_ID, "lease": lease_seconds or LEASE_SECONDS}).mappings().one()
 
 

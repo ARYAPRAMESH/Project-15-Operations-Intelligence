@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from app import jobs
 from app.core import (ApiError, CurrentCtx, audit, clamp_limit, decode_cursor, encode_cursor, iso, jsonable,
-                      not_found, parse_time, utcnow)
+                      not_found, parse_time, principal_holds_org_capability, utcnow)
 from app.db import engine
 
 router = APIRouter(prefix="/api/v1")
@@ -271,7 +271,7 @@ def _validate_mapping(record_type, mapping):
 
 @router.get("/intake/profiles")
 def profiles(ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     with engine.connect() as conn:
         rows = conn.execute(text("""
             SELECT p.id, p.name, p.record_type, p.current_version, c.namespace, v.mapping, v.status_map,
@@ -288,7 +288,7 @@ def profiles(ctx=CurrentCtx):
 
 @router.get("/intake/profiles/{profile_id}")
 def profile_detail(profile_id: str, ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     with engine.connect() as conn:
         p = _profile(conn, ctx, profile_id)
         versions = conn.execute(text("""SELECT v.version, v.mapping, v.status_map, v.created_at, pr.display_name AS created_by
@@ -300,7 +300,7 @@ def profile_detail(profile_id: str, ctx=CurrentCtx):
 
 @router.post("/intake/profiles", status_code=201)
 def create_profile(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     name, rtype, mapping = (body.get("name") or "").strip(), body.get("record_type"), body.get("mapping")
     if not name or rtype not in ("incident", "case", "work_item", "event"):
         raise ApiError(422, "INVALID_PROFILE", "name and record_type (incident, case, work_item, event) are required.")
@@ -327,7 +327,7 @@ def create_profile(body: dict = Body(...), ctx=CurrentCtx):
 
 @router.post("/intake/profiles/{profile_id}/versions", status_code=201)
 def new_profile_version(profile_id: str, body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     with engine.begin() as conn:
         p = _profile(conn, ctx, profile_id)
         if body.get("expected_version") != p["current_version"]:
@@ -383,7 +383,7 @@ def stage_rows(conn, ctx, profile, rows, filename, cutoff, digest, source_kind="
 @router.post("/intake/batches", status_code=201)
 def upload(profile_id: str = Form(...), cutoff: str = Form(...), coverage_from: str | None = Form(default=None),
            file: UploadFile = File(...), ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise ApiError(413, "FILE_TOO_LARGE", f"Files are limited to {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
@@ -449,7 +449,7 @@ def _predict(conn, org_id, batch):
 
 @router.get("/intake/batches")
 def batches(limit: str | None = None, ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     with engine.connect() as conn:
         rows = conn.execute(text("""
             SELECT b.id, b.filename, b.record_type, b.source_kind, b.state, b.row_count, b.counts, b.cutoff,
@@ -464,7 +464,7 @@ def batches(limit: str | None = None, ctx=CurrentCtx):
 
 @router.get("/intake/batches/{batch_id}")
 def batch_detail(batch_id: str, ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     with engine.connect() as conn:
         b = _batch(conn, ctx, batch_id)
         stats = conn.execute(text("""SELECT count(*) FILTER (WHERE status='valid') AS valid,
@@ -489,7 +489,7 @@ def batch_preview(batch_id: str, ctx=CurrentCtx):
 @router.get("/intake/batches/{batch_id}/rows")
 def batch_rows(batch_id: str, status: str | None = None, cursor: str | None = None, limit: str | None = None,
                ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     lim = clamp_limit(limit, 50, 200)
     after = decode_cursor(cursor) or 0
     with engine.connect() as conn:
@@ -505,7 +505,7 @@ def batch_rows(batch_id: str, status: str | None = None, cursor: str | None = No
 @router.post("/intake/batches/{batch_id}/commit", status_code=202)
 def commit(batch_id: str, body: dict = Body(...), idempotency_key: str | None = Header(default=None),
            ctx=CurrentCtx):
-    ctx.require("intake.manage")
+    ctx.require_org("intake.manage")
     if not idempotency_key or len(idempotency_key) > 120:
         raise ApiError(422, "IDEMPOTENCY_KEY_REQUIRED", "An Idempotency-Key header is required.")
     with engine.begin() as conn:
@@ -564,8 +564,26 @@ def apply_batch(conn, batch_id):
     return counts
 
 
+class CommitNotAuthorized(Exception):
+    """The requester no longer holds organization-level intake.manage; the batch stays uncommitted."""
+
+
 @jobs.handler("intake_commit")
 def handle_commit(conn, job):
+    # Authorization is re-evaluated at execution time, not only at enqueue time: a grant revoked while the job
+    # waited must not let the worker apply the batch (P01-FIND-001 carried into background work).
+    if not principal_holds_org_capability(conn, job["org_id"], job.get("created_by"), "intake.manage"):
+        with engine.begin() as own:  # own transaction: survives the job failure raised below
+            own.execute(text("""INSERT INTO audit_event(org_id, actor_id, actor_kind, action, target_type, target_id,
+                                result) VALUES (:o, :a, 'job', 'intake.batch.commit', 'import_batch', :id, 'denied')"""),
+                        {"o": job["org_id"], "a": job.get("created_by"), "id": str(job["input_ref"]["batch_id"])})
+            # Return the batch to 'staged' (only if this job still owns it) so an authorized steward can commit it,
+            # and stop retries: the denial is not transient.
+            own.execute(text("""UPDATE import_batch SET state = 'staged', request_key = NULL, job_id = NULL
+                                WHERE id = :b AND job_id = :j AND state = 'committing'"""),
+                        {"b": str(job["input_ref"]["batch_id"]), "j": str(job["id"])})
+            own.execute(text("UPDATE job SET max_attempts = attempt WHERE id = :j"), {"j": str(job["id"])})
+        raise CommitNotAuthorized("requester lacks organization-level intake.manage")
     return apply_batch(conn, job["input_ref"]["batch_id"])
 
 
@@ -573,14 +591,15 @@ def handle_commit(conn, job):
 @router.get("/intake/reconciliation")
 def reconciliation(ctx=CurrentCtx):
     ctx.require("quality.read")
+    org_wide = ctx.can_org("quality.read")
     with engine.connect() as conn:
-        batches = conn.execute(text("""
+        batches = [] if not org_wide else conn.execute(text("""
             SELECT b.id, b.filename, b.record_type, b.source_kind, b.state, b.row_count, b.counts, b.cutoff,
                    b.committed_at, p.name AS profile_name
             FROM import_batch b JOIN import_profile_version v ON v.id = b.profile_version_id
             JOIN import_profile p ON p.id = v.profile_id
             WHERE b.org_id = :o ORDER BY b.created_at DESC LIMIT 50"""), {"o": ctx.org_id}).mappings().all()
-        clause, params = ctx.scope_sql("r.offering_id")
+        clause, params = ctx.scope_sql("r.offering_id", cap="quality.read")
         conflicts = conn.execute(text(f"""
             SELECT o.id, r.id AS record_id, r.source_id, r.record_type, f.name AS offering, o.provider_version,
                    o.payload->>'status' AS held_status, r.status AS accepted_status, o.ingested_at, o.batch_id
@@ -596,10 +615,10 @@ def reconciliation(ctx=CurrentCtx):
                                     WHERE o.id = r.current_observation_id)) AS closed_at_inferred,
                    count(*) AS records
             FROM source_record r WHERE r.org_id = :o AND {clause}"""), {"o": ctx.org_id, **params}).mappings().one()
-        orphans = conn.execute(text("""SELECT count(*) FROM record_event e WHERE e.org_id = :o AND NOT EXISTS (
+        orphans = None if not org_wide else conn.execute(text("""SELECT count(*) FROM record_event e WHERE e.org_id = :o AND NOT EXISTS (
             SELECT 1 FROM source_record r WHERE r.org_id = e.org_id AND r.namespace = e.namespace
               AND r.record_type = e.record_type AND r.source_id = e.source_id)"""), {"o": ctx.org_id}).scalar_one()
-        coverage = conn.execute(text("""SELECT c.namespace, lower(v.covered) AS covered_from, upper(v.covered) AS covered_to
+        coverage = [] if not org_wide else conn.execute(text("""SELECT c.namespace, lower(v.covered) AS covered_from, upper(v.covered) AS covered_to
             FROM event_coverage v JOIN source_connection c ON c.id = v.connection_id WHERE v.org_id = :o
             ORDER BY lower(v.covered)"""), {"o": ctx.org_id}).mappings().all()
     items = []
@@ -608,7 +627,7 @@ def reconciliation(ctx=CurrentCtx):
         item = jsonable(b)
         item["reconciled"] = b["state"] != "committed" or sum(counts.values()) == b["row_count"]
         items.append(item)
-    return {"as_of": iso(utcnow()), "batches": items, "conflicts": [jsonable(c) for c in conflicts],
+    return {"as_of": iso(utcnow()), "scope": "organization" if org_wide else "offering", "batches": items, "conflicts": [jsonable(c) for c in conflicts],
             "quality": dict(quality) | {"orphan_events": orphans}, "event_coverage": [jsonable(c) for c in coverage]}
 
 
@@ -617,7 +636,7 @@ def _list_records(ctx, record_type, offering, state, status, priority, q, resolv
     ctx.require("records.read")
     lim = clamp_limit(limit, 50, 200)
     after = decode_cursor(cursor)
-    clause, params = ctx.scope_sql("r.offering_id")
+    clause, params = ctx.scope_sql("r.offering_id", cap="records.read")
     filters = """r.org_id = :o AND r.record_type = :rt AND {scope}
         AND (CAST(:off AS text) IS NULL OR f.key = :off) AND (CAST(:state AS text) IS NULL OR r.state_class = :state)
         AND (CAST(:status AS text) IS NULL OR r.status = :status) AND (CAST(:pri AS text) IS NULL OR r.priority = :pri)
@@ -675,7 +694,7 @@ def work_item_history(record_id: str, ctx=CurrentCtx):
             FROM source_record r LEFT JOIN offering f ON f.id = r.offering_id LEFT JOIN team t ON t.id = r.resolver_team_id
             JOIN source_connection c ON c.id = r.connection_id WHERE r.id = :id AND r.org_id = :o
         """), {"id": record_id, "o": ctx.org_id}).mappings().one_or_none()
-        if r is None or not ctx.sees(r["offering_id"]):
+        if r is None or not ctx.sees(r["offering_id"], cap="records.read"):
             raise not_found("work item")
         observations = conn.execute(text("""
             SELECT o.id, o.provider_version, o.ingested_at, o.disposition, o.payload, o.batch_id, b.filename, b.source_kind,
