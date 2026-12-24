@@ -58,7 +58,7 @@ export default async function Investigations({ searchParams }: { searchParams: P
           {d.can_start && offerings.ok && (
             <Card title="Start an investigation" sub="Pinned to one offering, the current data cut-off and policy">
               <form action={startRun} className="form">
-                <label className="field">Offering<select name="offering" required>{offerings.data.items.map((o: any) => <option key={o.key} value={o.key}>{o.name}</option>)}</select></label>
+                <label className="field">Offering<select name="offering" required>{offerings.data.items.filter((o: any) => (d.start_offerings ?? []).includes(o.key)).map((o: any) => <option key={o.key} value={o.key}>{o.name}</option>)}</select></label>
                 <label className="field">Question<textarea name="question" rows={3} maxLength={500} placeholder="Why has SLA compliance deteriorated, and are handoffs involved?" /></label>
                 <button className="btn btn-primary" type="submit">Start investigation</button>
                 <span className="small muted">Uses the organization's default agent profile. Profiles and credentials are configured by the deployment, not here.</span>
@@ -70,7 +70,7 @@ export default async function Investigations({ searchParams }: { searchParams: P
               <ul className="list">{suggestions.map((s: any) => (
                 <li key={`${s.offering.key}-${s.kind}`} style={{ alignItems: "flex-start" }}>
                   <span style={{ display: "flex", gap: ".5rem" }}><Icon name={SIGNAL_ICON[s.kind]} size={16} /><span><b>{s.offering.name}</b> · {s.label}<span className="cell-sub">{signalText(s)}</span></span></span>
-                  {d.can_start && <form action={startRun}><input type="hidden" name="offering" value={s.offering.key} /><input type="hidden" name="signal_kind" value={s.kind} />
+                  {(d.start_offerings ?? []).includes(s.offering.key) && <form action={startRun}><input type="hidden" name="offering" value={s.offering.key} /><input type="hidden" name="signal_kind" value={s.kind} />
                     <input type="hidden" name="question" value={`Investigate the ${s.label.toLowerCase()} signal for ${s.offering.name}.`} />
                     <button className="btn btn-sm" type="submit">Investigate</button></form>}
                 </li>

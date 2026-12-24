@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { api, can, flash, load, qs, session } from "../../../_lib/api";
+import { api, flash, load, qs, session } from "../../../_lib/api";
 import { PALETTE } from "../../../_components/charts";
 import { Badge, Card, Flash, PageHeader, Unavailable, fmtDate } from "../../../_components/ui";
 
@@ -45,8 +45,8 @@ export default async function Offering({ params, searchParams }: { params: Promi
   ]);
   if (!detail.ok) return <><PageHeader eyebrow="Service portfolio" title="Offering" /><Unavailable error={detail.error} /></>;
   const d = detail.data, h = history.ok ? history.data : { ownership: [], resolver_relations: [] };
-  const manage = can(s, "registry.manage");
-  const auditRes = can(s, "audit.read") ? await load(`/api/v1/audit/events?target_type=offering&target_id=${d.offering.id}&limit=25`) : null;
+  const manage = Boolean(d.can_manage);
+  const auditRes = d.can_audit ? await load(`/api/v1/audit/events?target_type=offering&target_id=${d.offering.id}&limit=25`) : null;
   const offeringEvents = auditRes?.ok ? auditRes.data.items : [];
   return (
     <>

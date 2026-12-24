@@ -36,17 +36,17 @@ def _finding(conn, ctx, finding_id):
         raise not_found("finding")
     f = conn.execute(text("""SELECT f.*, o.key AS offering_key, o.name AS offering FROM finding f JOIN offering o ON o.id = f.offering_id
         WHERE f.id = :id AND f.org_id = :o FOR UPDATE OF f"""), {"id": finding_id, "o": ctx.org_id}).mappings().one_or_none()
-    if f is None or not ctx.sees(f["offering_id"]):
+    if f is None or not ctx.can("decisions.make", f["offering_id"]):  # decision authority FOR this finding's offering
         raise not_found("finding")
     return f
 
 
 def _recipient(conn, ctx, subject, offering_id, capability):
-    """An active member of THIS organization whose current grants include the capability and see the offering."""
+    """An active member of THIS organization whose current grants confer the capability FOR the offering."""
     pid = conn.execute(text("""SELECT p.id FROM principal p JOIN membership m ON m.principal_id = p.id
         WHERE p.subject = :s AND m.org_id = :o AND m.status = 'active'"""), {"s": subject, "o": ctx.org_id}).scalar_one_or_none()
     target = principal_ctx(conn, ctx.org_id, pid) if pid else None
-    if target is None or not target.can(capability) or not target.sees(offering_id):
+    if target is None or not target.can(capability, offering_id):
         raise ApiError(422, "INVALID_RECIPIENT", "The recipient must be an active member with authority for this offering.", field="recipient")
     return target
 
@@ -145,7 +145,7 @@ def post_decision(finding_id: str, body: dict = Body(...), idempotency_key: str 
 @router.get("/decisions/inbox")
 def inbox(ctx=CurrentCtx):
     ctx.require("decisions.make")
-    clause, params = ctx.scope_sql("f.offering_id")
+    clause, params = ctx.scope_sql("f.offering_id", cap="decisions.make")
     with engine.connect() as conn:
         rows = conn.execute(text(f"""
             SELECT f.id, f.title, f.status, f.current_revision, f.decision_state, f.deferred_until, f.updated_at, o.key AS offering_key,
@@ -175,7 +175,7 @@ def decision_context(finding_id: str, ctx=CurrentCtx):
         f = conn.execute(text("""SELECT f.*, o.key AS offering_key, o.name AS offering, dp.display_name AS delegated_to_name
             FROM finding f JOIN offering o ON o.id = f.offering_id LEFT JOIN principal dp ON dp.id = f.delegated_to
             WHERE f.id = :id AND f.org_id = :o"""), {"id": finding_id if _is_uuid(finding_id) else None, "o": ctx.org_id}).mappings().one_or_none()
-        if f is None or not ctx.sees(f["offering_id"]):
+        if f is None or not ctx.can("decisions.make", f["offering_id"]):
             raise not_found("finding")
         content = conn.execute(text("SELECT content FROM finding_revision WHERE finding_id = :f AND revision = :v"),
                                {"f": f["id"], "v": f["current_revision"]}).scalar_one()
@@ -191,10 +191,10 @@ def decision_context(finding_id: str, ctx=CurrentCtx):
         for p in people:
             pid = conn.execute(text("SELECT id FROM principal WHERE subject = :s"), {"s": p["subject"]}).scalar_one()
             c = principal_ctx(conn, ctx.org_id, pid)
-            if c and c.sees(f["offering_id"]):
-                if c.can("decisions.make") and c.principal_id != ctx.principal_id:
+            if c:  # same rule as _recipient: the capability must be held FOR this offering
+                if c.can("decisions.make", f["offering_id"]) and c.principal_id != ctx.principal_id:
                     eligible_delegates.append(dict(p))
-                if c.can("interventions.read"):
+                if c.can("interventions.read", f["offering_id"]):
                     eligible_owners.append(dict(p))
     out = jsonable(f)
     out.pop("delegated_to", None)
@@ -223,20 +223,31 @@ def _intervention(conn, ctx, iid, lock=False):
         LEFT JOIN principal p ON p.id = i.owner_principal_id JOIN finding f ON f.id = i.finding_id JOIN decision d ON d.id = i.decision_id
         JOIN principal dp ON dp.id = d.actor_id WHERE i.id = :id AND i.org_id = :o {"FOR UPDATE OF i" if lock else ""}"""),
                        {"id": iid, "o": ctx.org_id}).mappings().one_or_none()
-    if row is None or not ctx.sees(row["offering_id"]):
+    if row is None or not any(ctx.can(c, row["offering_id"]) for c in READ_CAPS):
         raise not_found("intervention")
     return row
 
 
+READ_CAPS = ("interventions.read", "interventions.manage")
+
+
 def _read(ctx):
-    if not (ctx.can("interventions.read") or ctx.can("interventions.manage")):
+    if not any(ctx.can(c) for c in READ_CAPS):
         raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability="interventions.read")
+
+
+def _read_sql(ctx, column):
+    """Interventions are listed where the caller holds interventions.read or interventions.manage FOR the offering."""
+    scopes = [ctx.scope_for(c) for c in READ_CAPS]
+    if any(sc is None for sc in scopes):
+        return "TRUE", {}
+    return f"{column} = ANY(CAST(:scope_ids AS uuid[]))", {"scope_ids": sorted(set().union(*scopes))}
 
 
 @router.get("/interventions")
 def interventions(status: str | None = None, offering: str | None = None, ctx=CurrentCtx):
     _read(ctx)
-    clause, params = ctx.scope_sql("i.offering_id")
+    clause, params = _read_sql(ctx, "i.offering_id")
     with engine.connect() as conn:
         rows = conn.execute(text(f"""SELECT i.id, i.title, i.status, i.due_at, i.review_at, i.version, i.updated_at, i.blocker,
                    o.key AS offering_key, o.name AS offering, t.name AS owner_team, p.display_name AS owner_name,
@@ -269,11 +280,11 @@ def intervention_detail(iid: str, ctx=CurrentCtx):
                              {"i": i["id"]}).mappings().all()
         teams = conn.execute(text("SELECT key, name FROM team WHERE org_id = :o ORDER BY name"), {"o": ctx.org_id}).mappings().all()
     order = ["in_progress", "completed", "blocked", "escalated", "cancelled"]
-    allowed = sorted(TRANSITIONS[i["status"]] if ctx.can("interventions.manage") else
-                     (TRANSITIONS[i["status"]] & LEAD_ALLOWED if ctx.can("interventions.update") else set()), key=order.index)
+    manage, update = ctx.can("interventions.manage", i["offering_id"]), ctx.can("interventions.update", i["offering_id"])
+    allowed = sorted(TRANSITIONS[i["status"]] if manage else (TRANSITIONS[i["status"]] & LEAD_ALLOWED if update else set()), key=order.index)
     out = jsonable(i)
     return {"intervention": out, "transitions": [jsonable(t) for t in trail], "allowed": allowed, "terminal": i["status"] in TERMINAL,
-            "can_assign": ctx.can("interventions.manage") and i["status"] not in TERMINAL, "teams": [dict(t) for t in teams]}
+            "can_assign": manage and i["status"] not in TERMINAL, "teams": [dict(t) for t in teams]}
 
 
 @router.post("/interventions/{iid}/transitions")
@@ -285,6 +296,9 @@ def transition(iid: str, body: dict = Body(...), ctx=CurrentCtx):
         raise ApiError(422, "REASON_REQUIRED", "Every status change needs a reason.", field="reason")
     with engine.begin() as conn:
         i = _intervention(conn, ctx, iid, lock=True)
+        manage = ctx.can("interventions.manage", i["offering_id"])
+        if not (manage or ctx.can("interventions.update", i["offering_id"])):  # change authority FOR this offering
+            raise not_found("intervention")
         if i["status"] in TERMINAL:
             raise ApiError(409, "TERMINAL_STATE", f"This intervention is {i['status']}; terminal states cannot change.", current_status=i["status"])
         if body.get("expected_version") != i["version"]:
@@ -292,7 +306,7 @@ def transition(iid: str, body: dict = Body(...), ctx=CurrentCtx):
                            current_version=i["version"], current_status=i["status"])
         if to not in TRANSITIONS[i["status"]]:
             raise ApiError(409, "INVALID_TRANSITION", f"Cannot move from {i['status']} to {to}.", allowed=sorted(TRANSITIONS[i["status"]]))
-        if not ctx.can("interventions.manage") and to not in LEAD_ALLOWED:
+        if not manage and to not in LEAD_ALLOWED:
             raise ApiError(403, "FORBIDDEN", "Only managers can escalate or cancel interventions.", capability="interventions.manage")
         blocker = reason[:300] if to == "blocked" else (None if to == "in_progress" else i["blocker"])
         conn.execute(text("UPDATE intervention SET status = :s, version = version + 1, blocker = :b, updated_at = now() WHERE id = :id"),
@@ -313,6 +327,8 @@ def assign(iid: str, body: dict = Body(...), ctx=CurrentCtx):
         raise ApiError(422, "REASON_REQUIRED", "Give a reason for the reassignment.", field="reason")
     with engine.begin() as conn:
         i = _intervention(conn, ctx, iid, lock=True)
+        if not ctx.can("interventions.manage", i["offering_id"]):  # assignment authority FOR this offering
+            raise not_found("intervention")
         if i["status"] in TERMINAL:
             raise ApiError(409, "TERMINAL_STATE", f"This intervention is {i['status']}; terminal states cannot change.")
         if body.get("expected_version") != i["version"]:

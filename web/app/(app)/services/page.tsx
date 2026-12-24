@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { api, can, flash, load, qs, session } from "../../_lib/api";
+import { api, canOrg, flash, load, qs, session } from "../../_lib/api";
 import { Badge, Card, Empty, Flash, PageHeader, Unavailable, fmtDate } from "../../_components/ui";
 
 export const metadata = { title: "Service portfolio" };
@@ -27,7 +27,7 @@ export default async function Services({ searchParams }: { searchParams: Promise
       </PageHeader>
       <Flash searchParams={Promise.resolve(sp)} />
       {!offerings.ok ? <Unavailable error={offerings.error} /> : (
-        <div className={can(s, "registry.manage") ? "grid g-main" : ""}>
+        <div className={canOrg(s, "registry.manage") ? "grid g-main" : ""}>
           <Card title={`${offerings.data.items.length} offerings`} sub={`Effective as of ${fmtDate(offerings.data.as_of, true)}`} flush>
             {offerings.data.items.length === 0 ? <Empty title="No offerings in your scope" icon="layers">Ask an administrator for an offering grant.</Empty> : (
               <div className="table-wrap"><table className="data">
@@ -44,7 +44,7 @@ export default async function Services({ searchParams }: { searchParams: Promise
               </table></div>
             )}
           </Card>
-          {can(s, "registry.manage") && teams.ok && (
+          {canOrg(s, "registry.manage") && teams.ok && (
             <Card title="Register an offering" sub="Creates the offering with its first ownership version">
               <form action={createOffering} className="form">
                 <label className="field">Name<input name="name" required maxLength={120} placeholder="e.g. Payroll Service" /></label>
