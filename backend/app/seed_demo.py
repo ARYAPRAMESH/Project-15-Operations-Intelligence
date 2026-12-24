@@ -24,6 +24,8 @@ PERSONAS = [
     ("demo", "steward@demo", "Sam Rivera", "Service Data Steward", "data_steward", None),
     ("demo", "manager@demo", "Morgan Lee", "Head of Service Operations", "operations_manager", None),
     ("demo", "lead.identity@demo", "Priya Shah", "Identity Offering Lead", "offering_lead", "identity"),
+    ("demo", "lead.developer@demo", "Noah Fischer", "Developer Platforms Lead", "offering_lead", "developer"),
+    ("demo", "manager2@demo", "Taylor Brooks", "Service Operations Manager", "operations_manager", None),
     ("demo", "leader@demo", "Jordan Blake", "VP Technology Services", "leadership", None),
     ("demo", "auditor@demo", "Avery Chen", "Internal Auditor", "auditor", None),
     ("other", "admin@other", "Casey Novak", "Sandbox Administrator", "org_admin", None),
@@ -48,7 +50,8 @@ OFFERINGS = [
     ("demo", "endpoint", "End-user Devices", "workplace", "medium", ["field", "local"]),
     ("other", "identity", "Identity Access", "other-resolver", "high", ["other-resolver"]),
 ]
-TEAM_MEMBERS = [("demo", "identity", "lead.identity@demo"), ("demo", "service-desk", "manager@demo")]
+TEAM_MEMBERS = [("demo", "identity", "lead.identity@demo"), ("demo", "service-desk", "manager@demo"),
+                ("demo", "developer", "lead.developer@demo")]
 
 
 def org_id(org):
@@ -234,7 +237,50 @@ def seed_agents(conn):
         create_run(conn, str(org_id("demo")), str(principal_id("manager@demo")), str(offering_id("demo", key)), question, "sla_deterioration")
 
 
-STEPS = [seed_identity, seed_operational, seed_policy, seed_agents]
+def seed_decisions(conn):
+    """P05: drain the demonstration investigations, accept them and record management decisions.
+
+    Uses its own transactions (the API functions commit independently); replays are no-ops.
+    """
+    if conn.execute(text("SELECT count(*) FROM decision")).scalar_one():
+        return
+    from datetime import timedelta
+    from app import jobs
+    from app.core import principal_ctx, utcnow
+    from app.modules.decisions import decide, transition
+    from app.modules.investigation import apply_review, create_run
+    o, me = str(org_id("demo")), str(principal_id("manager@demo"))
+    with engine.begin() as c:
+        create_run(c, o, me, str(offering_id("demo", "collaboration")),
+                   "Are handoffs between Digital Workplace and Local Site Support delaying resolution?", "reassignment_rate")
+        create_run(c, o, me, str(offering_id("demo", "network")), "Is rising demand on Network Connectivity putting SLA performance at risk?", "demand_spike")
+    jobs.drain(["investigation"])
+    with engine.begin() as c:
+        ctx = principal_ctx(c, o, me)
+        findings = {r.key: str(r.id) for r in c.execute(text(
+            "SELECT o.key, f.id FROM finding f JOIN offering o ON o.id = f.offering_id WHERE f.org_id = :o"), {"o": o})}
+    now = utcnow()
+    for key in ("developer", "erp", "collaboration", "network"):
+        if key not in findings:
+            continue
+        with engine.begin() as c:
+            apply_review(c, ctx, findings[key], {"decision": "accept", "reason": "Citations checked against the source records.", "expected_revision": 1})
+    plans = {"erp": ("Route ERP invoice incidents directly to Finance Applications", "erp", "in_progress", "Routing rule drafted with the service desk."),
+             "collaboration": ("Joint triage rota for Digital Workplace and Local Site Support", "workplace", "blocked", "Waiting for Local Site Support roster confirmation.")}
+    for key, (title, team, status, why) in plans.items():
+        if key not in findings:
+            continue
+        with engine.begin() as c:
+            res = decide(c, ctx, findings[key], {"kind": "approve", "reason": "Evidence supports a targeted routing change.", "expected_revision": 2,
+                                                  "intervention": {"title": title, "owner_team": team, "due_at": (now + timedelta(days=14)).isoformat(),
+                                                                   "review_at": (now + timedelta(days=42)).isoformat(),
+                                                                   "owner": None}}, f"seed-approve-{key}")
+        transition(res["intervention_id"], {"to": "in_progress", "reason": "Work started by the owner team.", "expected_version": 1}, ctx)
+        if status == "blocked":
+            transition(res["intervention_id"], {"to": "blocked", "reason": why, "expected_version": 2}, ctx)
+
+
+STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions]
 
 
 def seed():

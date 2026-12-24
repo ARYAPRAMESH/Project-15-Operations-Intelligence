@@ -1,0 +1,42 @@
+test_delegates_and_owners_need_the_capability_for_the_offering (tests.test_p05_authz_scope.P05AuthorizationScope.test_delegates_and_owners_need_the_capability_for_the_offering)
+Recipients hold the capability only on identity, plus org-wide leadership that makes developer visible. ... {"event": "http_request", "correlation_id": "c0ea4be7-7f25-4b23-a829-7f7ea6904ee3", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 13}
+FAIL
+test_inbox_context_and_decision_follow_decisions_make_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_inbox_context_and_decision_follow_decisions_make_scope)
+Org-wide leadership (no decision capability) + operations manager on identity, versus on developer. ... {"event": "http_request", "correlation_id": "20b159c9-04ad-4303-9ea6-3a38352e76b9", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 4}
+FAIL
+test_interventions_follow_capability_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_interventions_follow_capability_scope)
+Org-wide leadership + offering lead on identity, and + operations manager on identity. ... {"event": "http_request", "correlation_id": "3a45f9a7-4b56-4495-b1b0-a883b157afc4", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 4}
+FAIL
+
+======================================================================
+FAIL: test_delegates_and_owners_need_the_capability_for_the_offering (tests.test_p05_authz_scope.P05AuthorizationScope.test_delegates_and_owners_need_the_capability_for_the_offering)
+Recipients hold the capability only on identity, plus org-wide leadership that makes developer visible.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p05_authz_scope.py", line 78, in test_delegates_and_owners_need_the_capability_for_the_offering
+    self.assertNotIn(delegate, [p["subject"] for p in ctx["delegates"]])
+AssertionError: 'p05-authz-d3f0160b@demo' unexpectedly found in ['p05-authz-d3f0160b@demo', 'manager2@demo']
+
+======================================================================
+FAIL: test_inbox_context_and_decision_follow_decisions_make_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_inbox_context_and_decision_follow_decisions_make_scope)
+Org-wide leadership (no decision capability) + operations manager on identity, versus on developer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p05_authz_scope.py", line 65, in test_inbox_context_and_decision_follow_decisions_make_scope
+    self.assertNotIn(developer, [i["id"] for i in get("/api/v1/decisions/inbox", who).json()["items"]])
+AssertionError: '371f1e9d-30d6-4028-84b2-e67784b596e9' unexpectedly found in ['5a6def7c-e004-4bc9-9511-3273fe3b023f', '6f2c7b35-3aa3-4d77-809a-fad7df132dab', 'c493461d-a89d-474a-9260-bb735c95114a', '371f1e9d-30d6-4028-84b2-e67784b596e9']
+
+======================================================================
+FAIL: test_interventions_follow_capability_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_interventions_follow_capability_scope)
+Org-wide leadership + offering lead on identity, and + operations manager on identity.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p05_authz_scope.py", line 96, in test_interventions_follow_capability_scope
+    self.assertNotIn(iid, [i["id"] for i in get("/api/v1/interventions", who).json()["items"]])
+AssertionError: '17066111-5d30-480d-8d73-f687d54376db' unexpectedly found in ['140f70c4-31bb-4f9f-b559-bacc6a9ad8a0', 'a8c55661-1e44-4bbd-ab46-225af94c31a5', '17066111-5d30-480d-8d73-f687d54376db']
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.603s
+
+FAILED (failures=3)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000024F27922420> was deleted while still open. Please use 'with' or '.close()' to close the connection properly

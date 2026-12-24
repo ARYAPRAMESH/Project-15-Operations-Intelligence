@@ -1,0 +1,346 @@
+[
+  {
+    "name": "p05-inbox",
+    "persona": "manager@demo",
+    "path": "/decisions",
+    "checks": [
+      {
+        "expect": "Decision inbox",
+        "ok": true
+      },
+      {
+        "expect": "Awaiting decision",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "expect": "Recent decisions",
+        "ok": true
+      },
+      {
+        "expect": "Approved",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/decisions"
+  },
+  {
+    "name": "p05-approve",
+    "persona": "manager@demo",
+    "path": "/decisions",
+    "checks": [
+      {
+        "expect": "Lifecycle",
+        "ok": true
+      },
+      {
+        "expect": "Planned",
+        "ok": true
+      },
+      {
+        "expect": "Developer Platform Engineering",
+        "ok": true
+      },
+      {
+        "expect": "Noah Fischer",
+        "ok": true
+      },
+      {
+        "expect": "Outcome review",
+        "ok": true
+      },
+      {
+        "expect": "Change status",
+        "ok": true
+      },
+      {
+        "expect": "Reassign",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/2199603b-7a32-4f81-8b3b-34c1612fea31?ok=Approved%20%E2%80%94%20intervention%20created."
+  },
+  {
+    "name": "p05-start-work-as-lead",
+    "persona": "lead.developer@demo",
+    "path": "/interventions?status=planned",
+    "checks": [
+      {
+        "expect": "In progress",
+        "ok": true
+      },
+      {
+        "expect": "Routing rule work started",
+        "ok": true
+      },
+      {
+        "expect": "Mark completed",
+        "ok": true
+      },
+      {
+        "forbid": "Cancel intervention",
+        "ok": true
+      },
+      {
+        "forbid": "Save assignment",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/2199603b-7a32-4f81-8b3b-34c1612fea31?ok=Status%20changed%20to%20In%20progress."
+  },
+  {
+    "name": "p05-stale-concurrent",
+    "persona": "manager@demo",
+    "path": "/interventions?status=in_progress",
+    "checks": [
+      {
+        "expect": "Your change was",
+        "ok": true
+      },
+      {
+        "expect": "not",
+        "ok": true
+      },
+      {
+        "expect": "applied",
+        "ok": true
+      },
+      {
+        "expect": "Blocked",
+        "ok": true
+      },
+      {
+        "expect": "Change approval board has not met yet",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/2199603b-7a32-4f81-8b3b-34c1612fea31?error=STALE_VERSION&msg=This%20intervention%20changed%20since%20you%20loaded%20it.%20Reload%20to%20see%20the%20current%20state.&cid=4d47be40-5828-483f-8dd3-906076e8627e"
+  },
+  {
+    "name": "p05-escalate",
+    "persona": "manager@demo",
+    "path": "/interventions/escalations",
+    "checks": [
+      {
+        "expect": "Escalated",
+        "ok": true
+      },
+      {
+        "expect": "Needs a director decision",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/95381807-4310-46e1-a369-2955745588c5?ok=Status%20changed%20to%20Escalated."
+  },
+  {
+    "name": "p05-cancel-terminal",
+    "persona": "manager@demo",
+    "path": "/interventions?status=escalated",
+    "checks": [
+      {
+        "expect": "Cancelled",
+        "ok": true
+      },
+      {
+        "expect": "which is terminal",
+        "ok": true
+      },
+      {
+        "expect": "read-only",
+        "ok": true
+      },
+      {
+        "expect": "Superseded by the platform migration",
+        "ok": true
+      },
+      {
+        "forbid": "Update status",
+        "ok": true
+      },
+      {
+        "forbid": "Save assignment",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions/95381807-4310-46e1-a369-2955745588c5?ok=Status%20changed%20to%20Cancelled."
+  },
+  {
+    "name": "p05-delegate",
+    "persona": "manager@demo",
+    "path": "/decisions",
+    "checks": [
+      {
+        "expect": "Delegated to",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "expect": "Only they can decide now",
+        "ok": true
+      },
+      {
+        "forbid": "Approve and assign",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/decisions/de341e95-dc24-47e5-882b-0349906fe766?ok=Decision%20recorded%3A%20Delegated."
+  },
+  {
+    "name": "p05-interventions",
+    "persona": "manager@demo",
+    "path": "/interventions",
+    "checks": [
+      {
+        "expect": "Status distribution",
+        "ok": true
+      },
+      {
+        "expect": "Blocked",
+        "ok": true
+      },
+      {
+        "expect": "Cancelled",
+        "ok": true
+      },
+      {
+        "expect": "In progress",
+        "ok": true
+      },
+      {
+        "expect": "Overdue",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions"
+  },
+  {
+    "name": "p05-auditor",
+    "persona": "auditor@demo",
+    "path": "/interventions",
+    "checks": [
+      {
+        "expect": "Interventions",
+        "ok": true
+      },
+      {
+        "expect": "Status distribution",
+        "ok": true
+      },
+      {
+        "forbid": "Decision inbox",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions"
+  },
+  {
+    "name": "p05-other-org",
+    "persona": "manager@other",
+    "path": "/interventions",
+    "checks": [
+      {
+        "expect": "Interventions",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/interventions"
+  }
+]

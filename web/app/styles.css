@@ -236,3 +236,9 @@ details.disclose summary { cursor: pointer; font-weight: 600; color: var(--brand
 /* radio / checkbox choices inside forms */
 .form input[type="radio"], .form input[type="checkbox"] { width: auto; min-height: 0; padding: 0; margin: 0; box-shadow: none; accent-color: var(--brand); }
 .choice { display: flex; gap: .55rem; align-items: center; font-weight: 500; padding: .2rem 0; }
+
+/* P05: finding-to-decision provenance (who did what: agent, reviewer, manager) */
+.provenance { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.provenance li { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.provenance li.current { border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
+@media (max-width: 720px) { .provenance { grid-template-columns: 1fr; } }

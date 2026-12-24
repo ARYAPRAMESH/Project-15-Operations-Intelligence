@@ -527,39 +527,45 @@ DECISIONS = {"accept": "accepted", "dismiss": "dismissed", "request_evidence": "
 @router.post("/findings/{finding_id}/review")
 def review(finding_id: str, body: dict = Body(...), ctx=CurrentCtx):
     ctx.require("findings.review")
+    with engine.begin() as conn:
+        return apply_review(conn, ctx, finding_id, body)
+
+
+def apply_review(conn, ctx, finding_id, body):
     decision, reason = body.get("decision"), (body.get("reason") or "").strip()
     if decision not in DECISIONS:
         raise ApiError(422, "INVALID_DECISION", "decision must be accept, correct, request_evidence or dismiss.")
     if len(reason) < 5:
         raise ApiError(422, "REASON_REQUIRED", "Give a reason of at least a few words.", field="reason")
-    with engine.begin() as conn:
-        f = _finding(conn, ctx, finding_id, lock=True)
-        ctx.require("findings.review", f["offering_id"])  # review authority for THIS finding's offering
-        if f["status"] in ("accepted", "dismissed"):
-            raise ApiError(409, "FINDING_CLOSED", f"This finding was already {f['status']}.")
-        if body.get("expected_revision") != f["current_revision"]:
-            raise ApiError(409, "STALE_REVISION", "The finding changed since you loaded it. Reload and compare.",
-                           current_revision=f["current_revision"])
-        content = conn.execute(text("SELECT content FROM finding_revision WHERE finding_id = :f AND revision = :v"),
-                               {"f": f["id"], "v": f["current_revision"]}).scalar_one()
-        corrections = body.get("corrections") or {}
-        if decision == "correct" or corrections:
-            for key in ("title", "summary", "recommendation", "uncertainty"):
-                if isinstance(corrections.get(key), str) and corrections[key].strip():
-                    content[key] = corrections[key].strip()[:1200]
-            for idx, status in (corrections.get("hypothesis_status") or {}).items():
-                if status in ("supported", "not_supported", "proposed") and str(idx).isdigit() and int(idx) < len(content["hypotheses"]):
-                    content["hypotheses"][int(idx)]["status"] = status
-        new_rev = f["current_revision"] + 1
-        conn.execute(text("""INSERT INTO finding_revision(finding_id, revision, org_id, source, content, decision, reason, created_by)
-                             VALUES (:f, :v, :o, 'reviewer', CAST(:c AS jsonb), :d, :r, :by)"""),
-                     {"f": f["id"], "v": new_rev, "o": ctx.org_id, "c": json.dumps(content), "d": decision, "r": reason[:600],
-                      "by": ctx.principal_id})
-        status = DECISIONS[decision] or ("draft" if f["status"] == "draft" else f["status"])
-        conn.execute(text("UPDATE finding SET status = :s, current_revision = :v, title = :t, updated_at = now() WHERE id = :id"),
-                     {"s": status, "v": new_rev, "t": content["title"][:160], "id": f["id"]})
-        audit(conn, ctx, f"finding.review.{decision}", "finding", f["id"], before={"revision": f["current_revision"], "status": f["status"]},
-              after={"revision": new_rev, "status": status})
+    f = _finding(conn, ctx, finding_id, lock=True)
+    ctx.require("findings.review", f["offering_id"])  # review authority for THIS finding's offering
+    if f["status"] in ("accepted", "dismissed"):
+        raise ApiError(409, "FINDING_CLOSED", f"This finding was already {f['status']}.")
+    if body.get("expected_revision") != f["current_revision"]:
+        raise ApiError(409, "STALE_REVISION", "The finding changed since you loaded it. Reload and compare.",
+                       current_revision=f["current_revision"])
+    content = conn.execute(text("SELECT content FROM finding_revision WHERE finding_id = :f AND revision = :v"),
+                           {"f": f["id"], "v": f["current_revision"]}).scalar_one()
+    corrections = body.get("corrections") or {}
+    if decision == "correct" or corrections:
+        for key in ("title", "summary", "recommendation", "uncertainty"):
+            if isinstance(corrections.get(key), str) and corrections[key].strip():
+                content[key] = corrections[key].strip()[:1200]
+        for idx, status in (corrections.get("hypothesis_status") or {}).items():
+            if status in ("supported", "not_supported", "proposed") and str(idx).isdigit() and int(idx) < len(content["hypotheses"]):
+                content["hypotheses"][int(idx)]["status"] = status
+    new_rev = f["current_revision"] + 1
+    conn.execute(text("""INSERT INTO finding_revision(finding_id, revision, org_id, source, content, decision, reason, created_by)
+                         VALUES (:f, :v, :o, 'reviewer', CAST(:c AS jsonb), :d, :r, :by)"""),
+                 {"f": f["id"], "v": new_rev, "o": ctx.org_id, "c": json.dumps(content), "d": decision, "r": reason[:600],
+                  "by": ctx.principal_id})
+    status = DECISIONS[decision] or ("draft" if f["status"] == "draft" else f["status"])
+    # (Re-)acceptance puts the finding into the management decision inbox (P05).
+    conn.execute(text("""UPDATE finding SET status = :s, current_revision = :v, title = :t, updated_at = now(),
+                         decision_state = CASE WHEN :s = 'accepted' THEN 'awaiting' ELSE decision_state END WHERE id = :id"""),
+                 {"s": status, "v": new_rev, "t": content["title"][:160], "id": f["id"]})
+    audit(conn, ctx, f"finding.review.{decision}", "finding", f["id"], before={"revision": f["current_revision"], "status": f["status"]},
+          after={"revision": new_rev, "status": status})
     return {"id": str(f["id"]), "status": status, "revision": new_rev}
 
 
