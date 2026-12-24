@@ -204,7 +204,9 @@ SYNTHETIC_POLICY = {
               "outcome_before_days": 28, "outcome_after_days": 28, "outcome_min_sample": 10,
               "outcome_eligible_priorities": ["P1", "P2", "P3", "P4"], "outcome_require_event_coverage": True,
               "outcome_min_coverage_share": 0.8, "outcome_max_mix_shift": 0.2, "outcome_min_effect": 0.05,
-              "recurrence_window_days": 90, "recurrence_min_members": 5},
+              "recurrence_window_days": 90, "recurrence_min_members": 5,
+              # P07 small-group disclosure: aggregates below this size are suppressed for aggregate-only viewers
+              "workforce_min_group": 3},
 }
 
 
@@ -340,7 +342,27 @@ def seed_improvements(conn):
                                         "hypothesis": "Routing invoice incidents directly to Finance Applications shortens time to resolve."})
 
 
-STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements]
+def seed_workforce(conn):
+    """P07: supplied coverage fixture + supplementary synthetic roster/skills; two support requests."""
+    from app.core import principal_ctx
+    from app.modules.workforce import create_request, load_fixtures, request_transition
+    for org in ORGS:
+        with engine.begin() as c:  # committed before the request API (own transactions) reads it
+            load_fixtures(c, str(org_id(org)), org)
+    if conn.execute(text("SELECT count(*) FROM support_request")).scalar_one():
+        return
+    o = str(org_id("demo"))
+    with engine.begin() as c:
+        lead, mgr = principal_ctx(c, o, str(principal_id("lead.developer@demo"))), principal_ctx(c, o, str(principal_id("manager@demo")))
+    rid = create_request({"offering": "developer", "kind": "cross_training", "skill": "platform-specialist", "staff_ref": "S-DV-2",
+                          "reason": "Renew the lapsed platform specialist skill so two people can cover pipeline incidents.",
+                          "window_start": "2026-12-01T09:00:00Z", "window_end": "2026-12-19T17:00:00Z"}, "seed-request-dev", lead)["id"]
+    request_transition(rid, {"to": "approved", "reason": "Approved: renewal course booked with the platform team.", "expected_version": 1}, mgr)
+    create_request({"offering": "network", "kind": "backup", "skill": "network-specialist",
+                    "reason": "Weekend roster evidence is missing; arrange named backup cover for weekend network incidents."}, "seed-request-net", mgr)
+
+
+STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements, seed_workforce]
 
 
 def seed():

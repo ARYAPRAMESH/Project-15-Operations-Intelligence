@@ -247,3 +247,4 @@ details.disclose summary { cursor: pointer; font-weight: 600; color: var(--brand
 .provenance.four { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 900px) { .provenance.four { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .provenance.four { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: .15rem; } .kv dd { margin-bottom: .45rem; } }
