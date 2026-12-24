@@ -77,7 +77,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/leadership/scenarios/af61f2d8-8b44-4d78-b942-b30b0dee271a?ok=Scenario%20calculated.%20Nothing%20in%20staffing%20or%20tickets%20was%20changed."
+    "url": "/leadership/scenarios/72b443f4-9bf9-4a44-8949-41601b36abd7?ok=Scenario%20calculated.%20Nothing%20in%20staffing%20or%20tickets%20was%20changed."
   },
   {
     "name": "p08-scenario-backup-version",
@@ -105,7 +105,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/leadership/scenarios/4808f345-a9cc-425d-9b81-6ab175f4e131?b=3&ok=Version%203%20calculated."
+    "url": "/leadership/scenarios/3b1b8891-0648-43f1-b318-9aaa9db2d494?b=3&ok=Version%203%20calculated."
   },
   {
     "name": "p08-leader-scenario",
@@ -141,7 +141,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/leadership/scenarios/4808f345-a9cc-425d-9b81-6ab175f4e131"
+    "url": "/leadership/scenarios/3b1b8891-0648-43f1-b318-9aaa9db2d494"
   },
   {
     "name": "p08-prepare-review",
@@ -185,7 +185,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/leadership/reviews/3b83b2ef-1387-4fb6-a1df-a1654b949971?ok=Review%20prepared%3B%20scope%2C%20cut-off%20and%20scorecard%20are%20frozen."
+    "url": "/leadership/reviews/c4c6066b-b202-4b79-92b7-7b6bf1350af2?ok=Review%20prepared%3B%20scope%2C%20cut-off%20and%20scorecard%20are%20frozen."
   },
   {
     "name": "p08-approve-review",
@@ -229,7 +229,103 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/leadership/reviews/3b83b2ef-1387-4fb6-a1df-a1654b949971?ok=Export%20ready%20(10%20columns)."
+    "url": "/leadership/reviews/c4c6066b-b202-4b79-92b7-7b6bf1350af2?ok=Export%20ready%20(10%20columns)."
+  },
+  {
+    "name": "p08-leadership-centre",
+    "persona": "leader@demo",
+    "path": "/leadership",
+    "checks": [
+      {
+        "expect": "Leadership centre",
+        "ok": true
+      },
+      {
+        "expect": "Measured fact",
+        "ok": true
+      },
+      {
+        "expect": "Planning assumption",
+        "ok": true
+      },
+      {
+        "expect": "Human decision",
+        "ok": true
+      },
+      {
+        "expect": "Operating reviews",
+        "ok": true
+      },
+      {
+        "expect": "Staffing scenarios",
+        "ok": true
+      },
+      {
+        "expect": "Workforce coverage",
+        "ok": true
+      },
+      {
+        "expect": "Specialist dependency",
+        "ok": true
+      },
+      {
+        "expect": "Small group, detail withheld",
+        "ok": true
+      },
+      {
+        "forbid": "Alex Moreno",
+        "ok": true
+      },
+      {
+        "forbid": "Femi",
+        "ok": true
+      },
+      {
+        "forbid": "Elif",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership"
+  },
+  {
+    "name": "p08-centre-restricted",
+    "persona": "lead.identity@demo",
+    "path": "/leadership",
+    "checks": [
+      {
+        "expect": "Leadership centre",
+        "ok": true
+      },
+      {
+        "expect": "not available to your role",
+        "ok": true
+      },
+      {
+        "forbid": "Weekly operating review",
+        "ok": true
+      },
+      {
+        "forbid": "Identity specialist absent",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership"
   },
   {
     "name": "p08-weekly-history",
