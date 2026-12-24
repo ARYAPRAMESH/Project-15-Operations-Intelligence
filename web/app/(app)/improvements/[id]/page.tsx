@@ -42,7 +42,9 @@ export default async function Improvement({ params, searchParams }: { params: Pr
     <div><b className="small">{name}</b> <span className="small muted">{fmtDate(w.start)} – {fmtDate(w.end)}</span>
       <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>{w.rate === null ? "—" : fmtPct(w.rate)}</div>
       <div className="small"><b>{w.numerator}</b> of <b>{w.eligible}</b> eligible records{Object.keys(w.excluded).length > 0 && <span className="muted"> · excluded {Object.entries(w.excluded).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(", ")}</span>}</div>
-      <div style={{ marginTop: ".5rem" }}><StackedBar label={`${name} priority mix`} segments={Object.entries(w.priority_mix).map(([p, v]) => ({ label: p, value: Math.round(Number(v) * 100), color: PCOLOR[p] }))} unit="%" /></div>
+      <div style={{ marginTop: ".5rem" }}>{w.eligible === 0
+        ? <p className="small muted" style={{ margin: 0 }}>Priority mix: no eligible records in this window (missing, not zero).</p>
+        : <StackedBar label={`${name} priority mix`} segments={Object.entries(w.priority_mix).map(([p, v]) => ({ label: p, value: Math.round(Number(v) * 100), color: PCOLOR[p] }))} unit="%" />}</div>
     </div>
   );
   return (
