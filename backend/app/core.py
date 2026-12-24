@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from app.db import engine
 
-EXPECTED_REVISION = "0006_p05"
+EXPECTED_REVISION = "0007_p06"
 POLICY_VERSION = "rbac-v1"
 SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
 
