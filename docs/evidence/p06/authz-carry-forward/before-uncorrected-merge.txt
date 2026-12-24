@@ -1,0 +1,40 @@
+test_changes_follow_manage_and_approve_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_changes_follow_manage_and_approve_scope)
+Org-wide data steward + operations manager on identity: no authority over a developer improvement. ... {"event": "http_request", "correlation_id": "d0a60cb8-c84c-4044-a39e-4fb94885b5c9", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 34}
+FAIL
+test_reads_follow_improvement_read_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_reads_follow_improvement_read_scope)
+Org-wide data steward (no improvement capability) + offering lead on identity. ... {"event": "http_request", "correlation_id": "7ac663f4-489d-4f15-a979-d5285581fb72", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 16}
+FAIL
+test_recurrence_membership_follows_the_as_of_offering (tests.test_p06_authz_scope.P06AuthorizationScope.test_recurrence_membership_follows_the_as_of_offering) ... {"event": "http_request", "correlation_id": "af7a14bf-7c4d-4b25-85ff-986323f15112", "route": "/api/v1/improvement/recurrences", "status": 200, "elapsed_ms": 67}
+FAIL
+
+======================================================================
+FAIL: test_changes_follow_manage_and_approve_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_changes_follow_manage_and_approve_scope)
+Org-wide data steward + operations manager on identity: no authority over a developer improvement.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p06_authz_scope.py", line 74, in test_changes_follow_manage_and_approve_scope
+    self.assertNotIn(iv, [c["id"] for c in get("/api/v1/improvements", who).json()["candidates"]])
+AssertionError: '4b2201b4-15e2-490b-a756-e07c037d160b' unexpectedly found in ['4b2201b4-15e2-490b-a756-e07c037d160b', 'a4b0f62a-cfe5-4bb7-ab74-29080a38faed']
+
+======================================================================
+FAIL: test_reads_follow_improvement_read_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_reads_follow_improvement_read_scope)
+Org-wide data steward (no improvement capability) + offering lead on identity.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p06_authz_scope.py", line 61, in test_reads_follow_improvement_read_scope
+    self.assertNotIn(iid, [i["id"] for i in get("/api/v1/improvements", who).json()["items"]])
+AssertionError: '8a6133a4-7ced-4204-9a94-5f297ca3838c' unexpectedly found in ['8a6133a4-7ced-4204-9a94-5f297ca3838c', '9781541e-b644-43b2-b469-75cfe8df4c29', '1a7a1c11-3ec6-4e7d-9f61-2cfd7e0e841b']
+
+======================================================================
+FAIL: test_recurrence_membership_follows_the_as_of_offering (tests.test_p06_authz_scope.P06AuthorizationScope.test_recurrence_membership_follows_the_as_of_offering)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p06_authz_scope.py", line 99, in test_recurrence_membership_follows_the_as_of_offering
+    self.assertIn(member, [m["id"] for m in ev["members"]])
+AssertionError: '2a2f57f3-9bc2-4513-adc7-107e40525909' not found in ['7d12887c-0faa-4ebd-86e8-2075ce51cfb2', '2b574e5c-e192-453e-bb0b-38e629bfe8b5', 'c9cb7544-df59-4aae-a6f3-510ba15a7b1f', '35e7af45-ab6f-4391-88e7-047db5018368', '60fb6495-0655-45af-a1dc-17bf123077df', '3ce65e73-950d-40a9-9cee-feb05a28d127', '1fdecc72-3383-43bd-92dc-7d29bb579764', '6910dfc7-f63d-4a78-a8a4-7a42fbf9b739', '845dc2d1-a1fc-46b8-8874-b28f983a388d', '877d3dd9-c830-4353-8aa4-f2cfdcf45f01', '9e6b7b8e-8f45-4809-a205-7cc903056412', 'ff9061ff-2da4-4fc7-82e6-2952d4de25f0', '67802215-7c21-4318-a7cc-2327475227ec', 'db06863f-fdba-4b83-a7d4-bc163a43482f', 'a42709f1-ff06-48b6-9dad-2ec869dd8442', 'a9a8d6fe-6276-4f81-981a-b870ee768a7c', 'edd0086c-3593-4dd2-8e06-d07a2ca0b90b', '5f94f769-16b0-4a21-bdde-ed9ba48ac7db', '717a4b71-a3d1-429d-8730-d11f2e39398c', '4d600d87-3e32-46a3-a45c-59e8f935116e', '065c8a99-22ef-4762-8312-dc9ab320dba5', '86914e9b-936f-45a5-8f6e-9b536701fc84', 'a8b82e8b-413f-4e2d-b770-161bd47a35d2', 'fec7a793-7a76-4d0d-9698-027574c34e81', 'c1b0a738-c30b-4c13-b7b6-7939887e8f29', '37c3d123-5fe6-4fe8-a839-d50dfcce3e9c', 'f978c876-245a-4652-8343-044192b7c35e', 'b4e879f4-fc92-4a4e-890b-b930629fb189', '05b3f0d4-5c2e-48c4-bff2-a3bdc242c827', '6b9a2f4f-200e-4e1c-9c90-1e5083d31784', '3256b7b8-356a-40d6-bcfb-68c66429ac8e', '8a4f261b-ef29-4448-8e90-f128e3ef6a54', 'c53e89c9-3bfb-46ff-8848-87cff4b6d0b3', '17665293-804e-42fa-8fce-cedfdb440f70', '2cfe6f6f-a2f9-46fc-87ad-a5f6eafdcb26', '596f9121-a822-44bb-9c23-e1e07aa9a0a9', 'f68b7150-617f-4aa6-91ca-6d9c54db82b3', '03431ba1-a200-4b5e-946d-3142137f4f36', 'd89c9aba-2e4c-4a30-bd7f-b8edae41ce36', 'd7e8ac61-a564-4dbc-a726-185d52688a99', '516d3abd-2d1f-456e-94af-3a5342bbc7be', 'd7b216cd-df31-4dca-8bb8-aa8e0b65c389', 'ed437a3a-8b7c-4370-8a29-95f8015ea25e']
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.035s
+
+FAILED (failures=3)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x00000205E2DC0FE0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly

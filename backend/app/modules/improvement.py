@@ -91,6 +91,11 @@ def _window(records, events, coverage, criteria, metric, start, end):
             "priority_mix": {p: round(mix[p] / n, 4) if n else 0 for p in PRIORITIES}}
 
 
+def _day(t):
+    """Human-readable UTC date for limitation messages (the stored windows keep full ISO timestamps)."""
+    return t.strftime("%d %b %Y, %H:%M UTC")
+
+
 def compare(records, events, coverage, criteria, metric, change_at, data_cutoff):
     b0 = change_at - timedelta(days=int(criteria["outcome_before_days"]))
     a1 = change_at + timedelta(days=int(criteria["outcome_after_days"]))
@@ -98,7 +103,7 @@ def compare(records, events, coverage, criteria, metric, change_at, data_cutoff)
     after = _window(records, events, coverage, criteria, metric, change_at, a1)
     reasons = []
     if a1 > data_cutoff:
-        reasons.append({"code": "follow_up_incomplete", "message": f"The follow-up window ends {iso(a1)}, after the latest data ({iso(data_cutoff)})."})
+        reasons.append({"code": "follow_up_incomplete", "message": f"The follow-up window ends {_day(a1)}, after the latest data ({_day(data_cutoff)})."})
     min_n = int(criteria["outcome_min_sample"])
     for name, w in (("before", before), ("after", after)):
         if w["eligible"] < min_n:
@@ -137,9 +142,10 @@ def refresh_recurrences(conn, org_id, cutoff=None):
     days, min_members = int(policy["rules"].get("recurrence_window_days", 90)), int(policy["rules"].get("recurrence_min_members", 5))
     start = cutoff - timedelta(days=days)
     rows = conn.execute(text("""
-        SELECT DISTINCT ON (o.record_id) r.id, r.offering_id, r.record_type, o.payload->>'title' AS title,
+        SELECT DISTINCT ON (o.record_id) r.id, COALESCE(f.id, r.offering_id) AS offering_id, r.record_type, o.payload->>'title' AS title,
                CAST(o.payload->>'opened_at' AS timestamptz) AS opened_at
         FROM record_observation o JOIN source_record r ON r.id = o.record_id
+        LEFT JOIN offering f ON f.org_id = o.org_id AND f.key = o.payload->>'offering_key'  -- offering as of the cut-off (P03-FIND-001)
         WHERE o.org_id = :o AND o.disposition = 'accepted' AND o.provider_version <= :cut
         ORDER BY o.record_id, o.provider_version DESC"""), {"o": org_id, "cut": cutoff}).mappings().all()
     groups = defaultdict(list)
@@ -175,10 +181,16 @@ def _read(ctx):
         raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability="improvement.read")
 
 
+def _manage(ctx, offering_id, cap="improvement.manage"):
+    """Changes need the capability FOR the offering (P01-FIND-001); out of scope is reported as not found."""
+    if not ctx.can(cap, offering_id):
+        raise not_found("improvement")
+
+
 @router.get("/improvement/recurrences")
 def recurrences(offering: str | None = None, ctx=CurrentCtx):
     _read(ctx)
-    clause, params = ctx.scope_sql("g.offering_id")
+    clause, params = ctx.scope_sql("g.offering_id", cap="improvement.read")
     with engine.connect() as conn:
         rows = conn.execute(text(f"""
             SELECT g.id, g.label, g.signature, g.signature_version, g.record_type, g.member_count, g.first_seen, g.last_seen, g.cutoff,
@@ -191,12 +203,13 @@ def recurrences(offering: str | None = None, ctx=CurrentCtx):
         policy = load_policy(conn, ctx.org_id)
     return {"items": [jsonable(r) for r in rows], "signature_version": SIGNATURE_VERSION,
             "min_members": int(policy["rules"].get("recurrence_min_members", 5)), "window_days": int(policy["rules"].get("recurrence_window_days", 90)),
-            "can_manage": ctx.can("improvement.manage")}
+            "can_manage": ctx.can_org("improvement.manage")}
 
 
 @router.post("/improvement/recurrences/refresh")
 def refresh(ctx=CurrentCtx):
-    ctx.require("improvement.manage")
+    # Recomputes recurrence groups for EVERY offering of the organization: organization-level authority (like policy.manage).
+    ctx.require_org("improvement.manage")
     with engine.begin() as conn:
         out = refresh_recurrences(conn, ctx.org_id)
         audit(conn, ctx, "improvement.recurrences.refresh", "organization", ctx.org_id, after=out)
@@ -208,7 +221,7 @@ def _group(conn, ctx, gid):
         raise not_found("recurrence")
     g = conn.execute(text("""SELECT g.*, o.key AS offering_key, o.name AS offering FROM recurrence_group g JOIN offering o ON o.id = g.offering_id
                              WHERE g.id = :id AND g.org_id = :o"""), {"id": gid, "o": ctx.org_id}).mappings().one_or_none()
-    if g is None or not ctx.sees(g["offering_id"]):
+    if g is None or not ctx.can("improvement.read", g["offering_id"]):
         raise not_found("recurrence")
     return g
 
@@ -251,7 +264,7 @@ def _improvement(conn, ctx, iid, lock=False):
         FROM improvement i JOIN offering o ON o.id = i.offering_id JOIN intervention v ON v.id = i.intervention_id
         JOIN team t ON t.id = v.owner_team_id JOIN principal p ON p.id = i.created_by LEFT JOIN recurrence_group g ON g.id = i.recurrence_id
         WHERE i.id = :id AND i.org_id = :o {"FOR UPDATE OF i" if lock else ""}"""), {"id": iid, "o": ctx.org_id}).mappings().one_or_none()
-    if row is None or not ctx.sees(row["offering_id"]):
+    if row is None or not ctx.can("improvement.read", row["offering_id"]):
         raise not_found("improvement")
     return row
 
@@ -271,7 +284,7 @@ def _outcomes(conn, plan_id):
 @router.get("/improvements")
 def improvements(ctx=CurrentCtx):
     _read(ctx)
-    clause, params = ctx.scope_sql("i.offering_id")
+    clause, params = ctx.scope_sql("i.offering_id", cap="improvement.read")
     with engine.connect() as conn:
         rows = conn.execute(text(f"""
             SELECT i.id, i.title, i.created_at, o.name AS offering, o.key AS offering_key, v.status AS intervention_status, v.id AS intervention_id,
@@ -284,7 +297,7 @@ def improvements(ctx=CurrentCtx):
             WHERE i.org_id = :o AND {clause} ORDER BY i.created_at DESC"""), {"o": ctx.org_id, **params}).mappings().all()
         candidates = []
         if ctx.can("improvement.manage"):
-            vclause, vparams = ctx.scope_sql("v.offering_id")
+            vclause, vparams = ctx.scope_sql("v.offering_id", cap="improvement.manage")
             candidates = conn.execute(text(f"""SELECT v.id, v.title, v.status, o.name AS offering FROM intervention v JOIN offering o ON o.id = v.offering_id
                 WHERE v.org_id = :o AND {vclause} AND v.status <> 'cancelled' AND NOT EXISTS (SELECT 1 FROM improvement i WHERE i.intervention_id = v.id)
                 ORDER BY v.created_at DESC"""), {"o": ctx.org_id, **vparams}).mappings().all()
@@ -297,7 +310,7 @@ def create_improvement(conn, ctx, body):
     if not _is_uuid(vid or ""):
         raise ApiError(422, "INTERVENTION_REQUIRED", "Link the improvement to an intervention.", field="intervention_id")
     v = conn.execute(text("SELECT * FROM intervention WHERE id = :id AND org_id = :o"), {"id": vid, "o": ctx.org_id}).mappings().one_or_none()
-    if v is None or not ctx.sees(v["offering_id"]):
+    if v is None or not ctx.can("improvement.manage", v["offering_id"]):
         raise not_found("intervention")
     if v["status"] == "cancelled":
         raise ApiError(409, "INTERVENTION_CANCELLED", "A cancelled intervention cannot be measured.")
@@ -356,7 +369,7 @@ def improvement_detail(iid: str, ctx=CurrentCtx):
                        "compatible": frozen == {k: criteria_from(current).get(k) for k in OUTCOME_DEFAULTS}},
             "comparison": comparison, "outcomes": [jsonable(o) for o in outcomes], "effective": jsonable(effective) if effective else None,
             "knowledge_gaps": [jsonable(k) for k in gaps], "teams": [dict(t) for t in teams],
-            "can_manage": ctx.can("improvement.manage"), "can_approve": ctx.can("outcomes.approve")}
+            "can_manage": ctx.can("improvement.manage", imp["offering_id"]), "can_approve": ctx.can("outcomes.approve", imp["offering_id"])}
 
 
 @router.get("/improvements/{iid}/comparison")
@@ -377,6 +390,7 @@ def add_gap(iid: str, body: dict = Body(...), ctx=CurrentCtx):
         raise ApiError(422, "FAILURE_REQUIRED", "Describe the observed knowledge failure.", field="observed_failure")
     with engine.begin() as conn:
         imp = _improvement(conn, ctx, iid)
+        _manage(ctx, imp["offering_id"])
         team = conn.execute(text("SELECT id FROM team WHERE org_id = :o AND key = :k"), {"o": ctx.org_id, "k": body.get("owner_team")}).scalar_one_or_none()
         if team is None:
             raise ApiError(422, "UNKNOWN_TEAM", "Choose an owner team from this organization.", field="owner_team")
@@ -389,9 +403,13 @@ def add_gap(iid: str, body: dict = Body(...), ctx=CurrentCtx):
 
 
 def submit_outcome(conn, ctx, intervention_id, body, key):
-    prior = conn.execute(text("""SELECT a.revision, a.result, b.improvement_id FROM outcome_assessment a JOIN baseline_plan b ON b.id = a.plan_id
+    prior = conn.execute(text("""SELECT a.revision, a.result, b.improvement_id, i.intervention_id, i.offering_id FROM outcome_assessment a
+                                 JOIN baseline_plan b ON b.id = a.plan_id JOIN improvement i ON i.id = b.improvement_id
                                  WHERE a.org_id = :o AND a.idempotency_key = :k"""), {"o": ctx.org_id, "k": key}).mappings().one_or_none()
     if prior:
+        if str(prior["intervention_id"]) != str(intervention_id):
+            raise ApiError(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was used for a different request.")
+        _manage(ctx, prior["offering_id"])
         return {"improvement_id": str(prior["improvement_id"]), "revision": prior["revision"], "result": prior["result"], "replayed": True}
     if not _is_uuid(intervention_id):
         raise not_found("intervention")
@@ -399,6 +417,7 @@ def submit_outcome(conn, ctx, intervention_id, body, key):
     if iid is None:
         raise ApiError(404, "NOT_FOUND", "No improvement tracks this intervention.")
     imp = _improvement(conn, ctx, str(iid), lock=True)
+    _manage(ctx, imp["offering_id"])
     if imp["intervention_status"] != "completed":
         raise ApiError(409, "NOT_COMPLETED", "Record an outcome only after the intervention is completed; completion and effect are separate.",
                        intervention_status=imp["intervention_status"])
@@ -439,6 +458,7 @@ def post_outcome(vid: str, body: dict = Body(default={}), idempotency_key: str |
 
 def approve_outcome(conn, ctx, iid, rev, body):
     imp = _improvement(conn, ctx, iid, lock=True)
+    _manage(ctx, imp["offering_id"], "outcomes.approve")  # approval authority FOR this offering (P06-S01)
     plan = _plan(conn, imp["id"])
     row = conn.execute(text("SELECT state FROM outcome_assessment WHERE plan_id = :p AND revision = :r"), {"p": plan["id"], "r": rev}).scalar_one_or_none()
     if row is None:

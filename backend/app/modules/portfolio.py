@@ -55,13 +55,21 @@ def default_cutoff(conn, org_id):
 
 
 def load_facts(conn, org_id, cutoff, offering_ids=None):
+    """Each record as of `cutoff`: its latest accepted observation with provider version <= cutoff, attributed to the
+    offering recorded IN THAT observation (not the record's current offering), so historical cut-offs keep historical
+    ownership and offering scope (P02-FIND-003 carried into portfolio aggregates). The scope filter is applied after
+    the as-of observation is chosen, so an earlier in-scope observation never stands in for a later out-of-scope one."""
     rows = conn.execute(text("""
-        SELECT DISTINCT ON (o.record_id) r.id, r.source_id, r.record_type, r.offering_id, r.namespace, o.payload,
-               o.provider_version
-        FROM record_observation o JOIN source_record r ON r.id = o.record_id
-        WHERE o.org_id = :o AND o.disposition = 'accepted' AND o.provider_version <= :cut
-          AND (CAST(:ids AS uuid[]) IS NULL OR r.offering_id = ANY(CAST(:ids AS uuid[])))
-        ORDER BY o.record_id, o.provider_version DESC
+        SELECT * FROM (
+            SELECT DISTINCT ON (o.record_id) r.id, r.source_id, r.record_type, f.id AS offering_id, r.namespace,
+                   o.payload, o.provider_version
+            FROM record_observation o JOIN source_record r ON r.id = o.record_id
+            LEFT JOIN offering f ON f.org_id = o.org_id AND f.key = o.payload->>'offering_key'
+            WHERE o.org_id = :o AND o.disposition = 'accepted' AND o.provider_version <= :cut
+            ORDER BY o.record_id, o.provider_version DESC
+        ) asof
+        WHERE asof.offering_id IS NOT NULL
+          AND (CAST(:ids AS uuid[]) IS NULL OR asof.offering_id = ANY(CAST(:ids AS uuid[])))
     """), {"o": org_id, "cut": cutoff, "ids": offering_ids}).mappings().all()
     records = []
     for r in rows:
@@ -78,9 +86,8 @@ def load_facts(conn, org_id, cutoff, offering_ids=None):
         events[(e["namespace"], e["record_type"], e["source_id"])].append(dict(e))
     coverage = [(c["lo"], c["hi"]) for c in conn.execute(text(
         "SELECT lower(covered) AS lo, upper(covered) AS hi FROM event_coverage WHERE org_id = :o"), {"o": org_id}).mappings()]
-    latest = conn.execute(text("""SELECT max(provider_version) FROM source_record WHERE org_id = :o AND provider_version <= :cut
-                                  AND (CAST(:ids AS uuid[]) IS NULL OR offering_id = ANY(CAST(:ids AS uuid[])))"""),
-                          {"o": org_id, "cut": cutoff, "ids": offering_ids}).scalar_one()
+    # Freshness: the latest source update among the in-scope records as of the cut-off (same attribution as above).
+    latest = max((r["provider_version"] for r in records), default=None)
     return records, events, coverage, latest
 
 
@@ -255,8 +262,9 @@ SIGNAL_LABELS = {"demand_increase": "Demand increase", "sla_deterioration": "SLA
 
 
 # ------------------------------------------------------------------ snapshot orchestration
-def visible_offerings(conn, ctx, key=None):
-    clause, params = ctx.scope_sql("f.id")
+def visible_offerings(conn, ctx, key=None, cap="portfolio.read"):
+    """Offerings in the scope of `cap` (P01-FIND-001: each capability keeps the scope of the grant conferring it)."""
+    clause, params = ctx.scope_sql("f.id", cap=cap)
     rows = conn.execute(text(f"""
         SELECT f.id, f.key, f.name, v.criticality FROM offering f
         LEFT JOIN offering_version v ON v.offering_id = f.id AND v.valid @> now()
@@ -337,8 +345,12 @@ def window_arg(window):
     return w
 
 
-def summarize(conn, ctx, cut, w, policy, persist=True):
+def summarize(conn, ctx, cut, w, policy, persist=True, caps=("portfolio.read",)):
+    """Portfolio over the offerings where the caller holds EVERY capability in `caps` (a brief adds briefs.manage)."""
     offerings = visible_offerings(conn, ctx)
+    for cap in caps[1:]:
+        offerings = [o for o in offerings if ctx.can(cap, o["id"])]
+    org_wide = all(ctx.can_org(cap) for cap in caps)
     results, latest, coverage = build(conn, ctx, cut, w, offerings, policy, persist)
     ranked = sorted(((r["offering"], s) for r in results for s in r["signals"] if s["status"] == "raised"),
                     key=lambda x: (SEVERITY_RANK[x[1]["severity"]], x[0]["name"], x[1]["kind"]))
@@ -355,7 +367,7 @@ def summarize(conn, ctx, cut, w, policy, persist=True):
     }
     return {"cutoff": iso(cut), "window_days": w, "definition_version": DEFINITION_VERSION, "rule_version": RULE_VERSION,
             "policy": policy_public(policy), "freshness": freshness(cut, latest, policy),
-            "scope": "organization" if ctx.offering_scope is None else "restricted", "totals": totals,
+            "scope": "organization" if org_wide else "restricted", "totals": totals,
             "offerings": results, "signals": [{"offering": o, **s, "label": SIGNAL_LABELS[s["kind"]], "ordinal": i + 1}
                                               for i, (o, s) in enumerate(ranked)]}
 
@@ -436,7 +448,7 @@ def evidence(snapshot_id: str, measure: str, cursor: str | None = None, limit: s
     with engine.connect() as conn:
         snap = conn.execute(text("""SELECT s.*, f.key, f.name FROM metric_snapshot s JOIN offering f ON f.id = s.offering_id
                                     WHERE s.id = :id AND s.org_id = :o"""), {"id": snapshot_id, "o": ctx.org_id}).mappings().one_or_none()
-        if snap is None or not ctx.sees(snap["offering_id"]):
+        if snap is None or not ctx.can("portfolio.read", snap["offering_id"]):
             raise not_found("metric snapshot")
         policy = load_policy(conn, ctx.org_id, snap["policy_id"])
         records, events, coverage, _ = load_facts(conn, ctx.org_id, snap["cutoff"], [str(snap["offering_id"])])
@@ -459,12 +471,13 @@ def policies(ctx=CurrentCtx):
         rows = conn.execute(text("""SELECT p.*, pr.display_name AS created_by_name FROM measurement_policy p
             LEFT JOIN principal pr ON pr.id = p.created_by WHERE p.org_id = :o ORDER BY p.version DESC"""),
                             {"o": ctx.org_id}).mappings().all()
-    return {"items": [policy_public(dict(r)) for r in rows], "can_manage": ctx.can("policy.manage")}
+    return {"items": [policy_public(dict(r)) for r in rows], "can_manage": ctx.can_org("policy.manage")}
 
 
 @router.post("/portfolio/policies", status_code=201)
 def new_policy(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("policy.manage")
+    # The measurement policy applies to the whole organization, so a new version needs organization-level authority.
+    ctx.require_org("policy.manage")
     with engine.begin() as conn:
         cur = conn.execute(text("SELECT * FROM measurement_policy WHERE org_id = :o AND status = 'current' FOR UPDATE"),
                            {"o": ctx.org_id}).mappings().one()
@@ -499,7 +512,7 @@ def create_brief(body: dict = Body(default={}), ctx=CurrentCtx):
     with engine.begin() as conn:
         cut, w = resolve_cutoff(conn, ctx, body.get("cutoff")), window_arg(body.get("window"))
         policy = load_policy(conn, ctx.org_id)
-        content = summarize(conn, ctx, cut, w, policy)
+        content = summarize(conn, ctx, cut, w, policy, caps=("portfolio.read", "briefs.manage"))
         bid = str(uuid.uuid4())
         title = (body.get("title") or f"Portfolio review · {cut:%d %b %Y}")[:160]
         scope = {"offering_ids": [r["offering"]["id"] for r in content["offerings"]], "scope": content["scope"]}
@@ -513,7 +526,8 @@ def create_brief(body: dict = Body(default={}), ctx=CurrentCtx):
 
 
 def _brief_visible(ctx, scope):
-    return ctx.offering_scope is None or set(scope.get("offering_ids", [])) <= set(ctx.offering_scope)
+    """A brief is visible only when every offering it covers is within the reader's portfolio.read scope."""
+    return ctx.can_org("portfolio.read") or all(ctx.can("portfolio.read", i) for i in scope.get("offering_ids", []))
 
 
 @router.get("/review-briefs")

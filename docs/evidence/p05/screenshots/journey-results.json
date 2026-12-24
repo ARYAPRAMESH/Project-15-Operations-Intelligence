@@ -77,7 +77,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/interventions/a91b52e7-89d9-4f9d-9b32-d9100246ea3a?ok=Approved%20%E2%80%94%20intervention%20created."
+    "url": "/interventions/2199603b-7a32-4f81-8b3b-34c1612fea31?ok=Approved%20%E2%80%94%20intervention%20created."
   },
   {
     "name": "p05-start-work-as-lead",
@@ -113,7 +113,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/interventions/a91b52e7-89d9-4f9d-9b32-d9100246ea3a?ok=Status%20changed%20to%20In%20progress."
+    "url": "/interventions/2199603b-7a32-4f81-8b3b-34c1612fea31?ok=Status%20changed%20to%20In%20progress."
   },
   {
     "name": "p05-stale-concurrent",
@@ -153,7 +153,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/interventions/a91b52e7-89d9-4f9d-9b32-d9100246ea3a?error=STALE_VERSION&msg=This%20intervention%20changed%20since%20you%20loaded%20it.%20Reload%20to%20see%20the%20current%20state.&cid=1d7028da-49d3-4795-854a-f006d4e64ac3"
+    "url": "/interventions/2199603b-7a32-4f81-8b3b-34c1612fea31?error=STALE_VERSION&msg=This%20intervention%20changed%20since%20you%20loaded%20it.%20Reload%20to%20see%20the%20current%20state.&cid=4d47be40-5828-483f-8dd3-906076e8627e"
   },
   {
     "name": "p05-escalate",
@@ -177,7 +177,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/interventions/74e04a49-ed93-49c9-9f3c-7677d18eb0db?ok=Status%20changed%20to%20Escalated."
+    "url": "/interventions/95381807-4310-46e1-a369-2955745588c5?ok=Status%20changed%20to%20Escalated."
   },
   {
     "name": "p05-cancel-terminal",
@@ -217,7 +217,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/interventions/74e04a49-ed93-49c9-9f3c-7677d18eb0db?ok=Status%20changed%20to%20Cancelled."
+    "url": "/interventions/95381807-4310-46e1-a369-2955745588c5?ok=Status%20changed%20to%20Cancelled."
   },
   {
     "name": "p05-delegate",
@@ -249,7 +249,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/decisions/0e05ff22-7f3d-4898-9540-90cf67145674?ok=Decision%20recorded%3A%20Delegated."
+    "url": "/decisions/de341e95-dc24-47e5-882b-0349906fe766?ok=Decision%20recorded%3A%20Delegated."
   },
   {
     "name": "p05-interventions",

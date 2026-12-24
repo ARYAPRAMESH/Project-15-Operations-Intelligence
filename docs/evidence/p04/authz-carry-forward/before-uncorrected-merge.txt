@@ -1,0 +1,62 @@
+test_citations_and_evidence_stay_as_of_the_cutoff (tests.test_p04_authz_scope.P04AuthorizationScope.test_citations_and_evidence_stay_as_of_the_cutoff) ... {"event": "http_request", "correlation_id": "ea6addf7-e93d-4896-8d00-2fd12e747779", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 202}
+FAIL
+test_provider_status_needs_organization_level_ai_status (tests.test_p04_authz_scope.P04AuthorizationScope.test_provider_status_needs_organization_level_ai_status) ... {"event": "http_request", "correlation_id": "e95d112e-4091-4645-8780-0e5bf98d6726", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 22}
+FAIL
+test_start_read_and_review_follow_capability_scope (tests.test_p04_authz_scope.P04AuthorizationScope.test_start_read_and_review_follow_capability_scope)
+Org-wide leadership (no investigation capabilities) + operations manager on identity. ... {"event": "http_request", "correlation_id": "d117ea91-7d0a-43e9-ae5c-8631531aecd3", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 21}
+FAIL
+test_worker_requires_investigations_run_for_the_runs_offering (tests.test_p04_authz_scope.P04AuthorizationScope.test_worker_requires_investigations_run_for_the_runs_offering)
+Requester keeps org-wide leadership and investigations.run on identity, loses it on developer. ... {"event": "http_request", "correlation_id": "33535210-b217-4cfe-8caa-9d52b5ed7f2d", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 19}
+FAIL
+
+======================================================================
+FAIL: test_citations_and_evidence_stay_as_of_the_cutoff (tests.test_p04_authz_scope.P04AuthorizationScope.test_citations_and_evidence_stay_as_of_the_cutoff)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p04_authz_scope.py", line 94, in test_citations_and_evidence_stay_as_of_the_cutoff
+    self.assertNotIn("restricted", body["citations"][cited])
+AssertionError: 'restricted' unexpectedly found in {'restricted': True}
+
+======================================================================
+FAIL: test_provider_status_needs_organization_level_ai_status (tests.test_p04_authz_scope.P04AuthorizationScope.test_provider_status_needs_organization_level_ai_status)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p04_authz_scope.py", line 76, in test_provider_status_needs_organization_level_ai_status
+    self.assertEqual(r.status_code, 403, r.text)
+AssertionError: 200 != 403 : {"as_of":"2026-12-22T09:58:15.978965Z","profiles":[{"key":"fixture-offline","provider":"fixture","model":"deterministic-fixture-v1","environment":"local-synthetic","version":1,"enabled":true,"default":true,"health":"healthy","note":"Offline deterministic adapter used for verification with synthetic data.","endpoint":null,"secret":null,"limits":{"max_turns":14,"max_tool_calls":10,"timeout_seconds":30,"max_total_tokens":60000,"max_output_tokens":1200},"runs_30d":3,"succeeded_30d":3,"failed_30d":0,"blocked_30d":0,"last_failure":null,"last_run":"2026-12-22T09:58:15.489054Z","avg_tokens":6839},{"key":"live-http","provider":"openai_compatible","model":"approved-model-pending","environment":"local-synthetic","version":1,"enabled":false,"default":false,"health":"disabled","note":"Generic HTTP adapter. Live validation requires separate authorization; disabled.","endpoint":{"ref":"approved-llm","allowlisted":false},"secret":{"configured":false},"limits":{"max_turns":14,"max_tool_calls":10,"timeout_seconds":30,"max_total_tokens":60000,"max_output_tokens":1200},"runs_30d":0,"succeeded_30d":0,"failed_30d":0,"blocked_30d":0,"last_failure":null,"last_run":null,"avg_tokens":null}],"deterministic_fallback":"available","configuration":"Profiles are server-side deployment settings; secrets are referenced by name and never displayed."}
+
+======================================================================
+FAIL: test_start_read_and_review_follow_capability_scope (tests.test_p04_authz_scope.P04AuthorizationScope.test_start_read_and_review_follow_capability_scope)
+Org-wide leadership (no investigation capabilities) + operations manager on identity.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p04_authz_scope.py", line 48, in test_start_read_and_review_follow_capability_scope
+    self.assertEqual(post("/api/v1/investigations", who, {"offering": "developer"}).status_code, 404)
+AssertionError: 202 != 404
+
+======================================================================
+FAIL: test_worker_requires_investigations_run_for_the_runs_offering (tests.test_p04_authz_scope.P04AuthorizationScope.test_worker_requires_investigations_run_for_the_runs_offering)
+Requester keeps org-wide leadership and investigations.run on identity, loses it on developer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p04_authz_scope.py", line 71, in test_worker_requires_investigations_run_for_the_runs_offering
+    self.assertEqual((d["run"]["state"], d["run"]["failure_code"], d["finding"]), ("blocked", "AUTHORIZATION_REVOKED", None))
+AssertionError: Tuples differ: ('draft_ready', None, {'id': 'fd9c2ad4-25d8[135 chars]ms'}) != ('blocked', 'AUTHORIZATION_REVOKED', None)
+
+First differing element 0:
+'draft_ready'
+'blocked'
+
++ ('blocked', 'AUTHORIZATION_REVOKED', None)
+- ('draft_ready',
+-  None,
+-  {'current_revision': 1,
+-   'id': 'fd9c2ad4-25d8-4f8e-b458-c8025b9dfbba',
+-   'status': 'draft',
+-   'title': 'Resolver handoffs and SLA performance — Developer Platforms'})
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.649s
+
+FAILED (failures=4)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000024567B4B7A0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly

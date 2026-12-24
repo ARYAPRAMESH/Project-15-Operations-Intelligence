@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { load, qs } from "../../../_lib/api";
 import { Donut, LineChart, StackedBar } from "../../../_components/charts";
-import { CutoffForm, Delta, Freshness, PolicyChip, PriorityMeters, RatioValue, SIGNAL_ICON, asOfLine, complianceTone, cutoffParam, reasonText, signalText } from "../../../_components/measures";
+import { CutoffForm, Delta, Freshness, PolicyChip, PriorityMeters, RatioValue, SIGNAL_ICON, SIGNAL_LABEL, asOfLine, complianceTone, cutoffParam, reasonText, signalText } from "../../../_components/measures";
 import { Badge, Card, Icon, Kpi, PageHeader, Unavailable, fmtDate, fmtHours, fmtNum, fmtPct } from "../../../_components/ui";
 
 export const metadata = { title: "Offering health" };
@@ -19,7 +19,7 @@ export default async function OfferingHealth({ params, searchParams }: { params:
   return (
     <>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href={`/portfolio${qs({ date: sp.date, window: sp.window })}`}>Executive dashboard</Link> / {d.offering.name}</nav>
-      <PageHeader eyebrow="Offering health" title={d.offering.name} actions={<CutoffForm action={`/portfolio/${key}`} cutoff={sp.date ? d.cutoff : undefined} window={window} />}>
+      <PageHeader eyebrow="Offering health" title={d.offering.name} actions={<CutoffForm action={`/portfolio/${key}`} cutoff={d.cutoff} window={window} />}>
         {asOfLine(d.cutoff, d.window_days)} · {d.coverage.records_as_of_cutoff} records known at the cut-off · <Link href={`/services/${key}`}>ownership and resolvers</Link>
       </PageHeader>
       <div className="pill-row section"><Freshness f={d.freshness} /><PolicyChip p={d.policy} /><Badge tone="neutral">Snapshot {String(d.snapshot_id).slice(0, 8)}</Badge></div>
@@ -30,7 +30,7 @@ export default async function OfferingHealth({ params, searchParams }: { params:
         <Kpi label="Median resolution" value={c.median_resolution_hours.value === null ? <RatioValue ratio={c.median_resolution_hours} /> : fmtHours(c.median_resolution_hours.value)} icon="clock" tone="amber"
           foot={b.median_resolution_hours.value !== null ? `Prior window ${fmtHours(b.median_resolution_hours.value)}` : "No comparable baseline"} />
       </div>
-      <div className="grid g-main section">
+      <div className="grid g-main top section">
         <Card title="Weekly trend" sub="Opened, closed and SLA compliance — each week computed from its own as-of state">
           <LineChart label={`${d.offering.name} weekly opened and closed`} labels={labels}
             series={[{ name: "Opened", values: d.trend.map((p: any) => p.opened), color: "#2563eb" }, { name: "Closed", values: d.trend.map((p: any) => p.closed), color: "#0f9d8a" }]} />
@@ -64,7 +64,7 @@ export default async function OfferingHealth({ params, searchParams }: { params:
       </div>
       <Card title="Rule evaluation" sub={`Signals rules ${d.policy.rules ? "from policy v" + d.policy.version : ""} — raised, suppressed for low sample, or unavailable`} className="section">
         <ul className="list">{d.signals.map((x: any) => (
-          <li key={x.kind}><span style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><Icon name={SIGNAL_ICON[x.kind]} size={16} /><span><b>{x.kind.replace(/_/g, " ")}</b><span className="cell-sub">{signalText(x)}</span></span></span>
+          <li key={x.kind}><span style={{ display: "flex", gap: ".6rem", alignItems: "center" }}><Icon name={SIGNAL_ICON[x.kind]} size={16} /><span><b>{SIGNAL_LABEL[x.kind] ?? x.kind.replace(/_/g, " ")}</b><span className="cell-sub">{signalText(x)}</span></span></span>
             <Badge tone={x.status === "raised" ? (x.severity === "high" ? "bad" : "warn") : "neutral"}>{x.status === "raised" ? `raised · ${x.severity}` : x.status.replace(/_/g, " ")}</Badge></li>
         ))}</ul>
         {d.signals.every((x: any) => x.status !== "raised") && <p className="small muted">No rule exceeded its threshold for this offering.</p>}

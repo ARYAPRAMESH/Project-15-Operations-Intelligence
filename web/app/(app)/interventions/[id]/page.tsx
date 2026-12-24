@@ -86,7 +86,7 @@ export default async function Intervention({ params, searchParams }: { params: P
               </form>
             </Card>
           )}
-          <Card title="Outcome measurement"><p className="small muted" style={{ margin: 0 }}><Icon name="target" size={14} /> A measurement plan is attached in the Improvement module (P06) and evaluated after the outcome review date.</p></Card>
+          <Card title="Outcome review"><p className="small muted" style={{ margin: 0 }}><Icon name="target" size={14} /> The outcome review date ({fmtDate(i.review_at)}) is recorded with this intervention. Measuring the outcome is not part of this phase; no result is shown or implied here.</p></Card>
         </div>
       </div>
     </>

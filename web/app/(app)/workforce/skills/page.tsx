@@ -2,8 +2,8 @@ import { load } from "../../../_lib/api";
 import { Badge, Card, Icon, PageHeader, Unavailable, fmtDate } from "../../../_components/ui";
 
 export const metadata = { title: "Skills and dependencies" };
-const RISK: Record<string, string> = { critical: "bad", elevated: "warn", resilient: "ok" };
-const RISK_TEXT: Record<string, string> = { critical: "Single point of dependency", elevated: "Thin cover", resilient: "Resilient" };
+const RISK: Record<string, string> = { critical: "bad", elevated: "warn", resilient: "ok", below_min_group: "warn" };
+const RISK_TEXT: Record<string, string> = { critical: "Single point of dependency", elevated: "Thin cover", resilient: "Resilient", below_min_group: "Small group: detail withheld" };
 const n = (c: any) => (c.suppressed ? <span className="muted small">{c.label}</span> : c.value);
 
 export default async function Skills() {
@@ -23,7 +23,7 @@ export default async function Skills() {
             <div style={{ display: "flex", justifyContent: "space-between", gap: ".5rem" }}><b>{i.offering}</b><Badge tone={RISK[i.risk]}>{RISK_TEXT[i.risk]}</Badge></div>
             <div className="small muted">{i.skill}</div>
             <div style={{ fontSize: "1.5rem", fontWeight: 700, margin: ".3rem 0" }}>{n(i.valid_specialists)} <span className="small muted" style={{ fontWeight: 500 }}>valid specialists</span></div>
-            {named && <div className="small">{i.specialists.join(", ") || "Nobody"}{i.lapsed.length > 0 && <div className="muted">Lapsed: {i.lapsed.map((l: any) => `${l.name} (${fmtDate(l.valid_to)})`).join(", ")}</div>}</div>}
+            {i.specialists && <div className="small">{i.specialists.join(", ") || "Nobody"}{i.lapsed.length > 0 && <div className="muted">Lapsed: {i.lapsed.map((l: any) => `${l.name} (${fmtDate(l.valid_to)})`).join(", ")}</div>}</div>}
           </div>
         ))}</div>
       </Card>

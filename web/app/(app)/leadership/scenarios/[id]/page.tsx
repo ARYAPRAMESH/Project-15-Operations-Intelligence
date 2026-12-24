@@ -21,6 +21,7 @@ export default async function Scenario({ params, searchParams }: { params: Promi
   const [res, meta] = await Promise.all([load(`/api/v1/leadership/scenarios/${id}/comparison${qs({ a: sp.a, b: sp.b })}`), load("/api/v1/leadership/scenarios")]);
   if (!res.ok) return <><PageHeader eyebrow="Leadership and planning" title="Scenario" /><Unavailable error={res.error} /></>;
   const { scenario: s, versions, left: L, right: R, delta } = res.data;
+  const counts = R.uncovered_windows.every((w: any) => w.available !== undefined);
   const rows = R.offerings.map((o: any) => ({ o, l: L.offerings.find((x: any) => x.offering_key === o.offering_key) }));
   const bar = (v: number, max: number, color: string) => <div className="progress" style={{ height: 10 }}><span style={{ width: `${max ? (100 * v) / max : 0}%`, background: color }} /></div>;
   return (
@@ -56,9 +57,10 @@ export default async function Scenario({ params, searchParams }: { params: Promi
         <div className="stack">
           <Card flush title="Unserved windows" sub="Shifts where valid available is below required in this version">
             {R.uncovered_windows.length === 0 ? <p className="small muted" style={{ padding: "0 1.2rem 1rem" }}>None — every rostered shift is covered.</p> : (
-              <div className="table-wrap"><table className="data"><thead><tr><th>Shift</th><th>Offering · skill</th><th className="num">Required</th><th className="num">Available</th></tr></thead>
+              <div className="table-wrap"><table className="data"><thead><tr><th>Shift</th><th>Offering · skill</th>{counts && <><th className="num">Required</th><th className="num">Available</th></>}</tr></thead>
                 <tbody>{R.uncovered_windows.map((w: any, i: number) => <tr key={i}><td className="nowrap small">{dt(w.start)} – {w.end.slice(11, 16)}</td><td>{w.offering}<span className="cell-sub">{w.skill}</span></td>
-                  <td className="num">{w.required}</td><td className="num"><Badge tone="bad">{w.available}</Badge></td></tr>)}</tbody></table></div>
+                  {counts && <><td className="num">{w.required}</td><td className="num"><Badge tone="bad">{w.available}</Badge></td></>}</tr>)}</tbody></table>
+                {!counts && <p className="small muted" style={{ padding: ".6rem 1.2rem 1rem", margin: 0 }}><Icon name="shield" size={14} /> Shift staffing counts are withheld at aggregate workforce access; the unserved windows themselves are shown.</p>}</div>
             )}
           </Card>
           <Card title="Versions and assumptions" sub="Each version is immutable and pins its inputs and evidence">

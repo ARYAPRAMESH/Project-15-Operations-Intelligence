@@ -1,0 +1,159 @@
+P07 closure probes for the source-review findings · accepted main e5ce680 · database p15_test (synthetic) · 2026-12-24
+Every inserted row and the re-delivered source were removed afterwards ("restored: True").
+
+== A. Aggregate coverage (leader@demo, workforce.aggregate)
+A0 unfiltered aggregate keys: ['daily', 'level', 'sources', 'summary'] | summary fields: ['available', 'covered', 'gap', 'offering', 'offering_key', 'required', 'shifts', 'unknown']
+A0 developer summary (whole week): {'offering_key': 'developer', 'shifts': 12, 'covered': 5, 'gap': 7, 'unknown': 0, 'required': 12, 'available': 5, 'offering': 'Developer Platforms'}
+A1 narrow query: offering=developer start=2026-11-23T08:00:00Z end=2026-11-23T16:00:00Z (one shift)
+   leader summary: [{'offering_key': 'developer', 'shifts': 1, 'covered': 1, 'gap': 0, 'unknown': 0, 'required': 1, 'available': 1, 'offering': 'Developer Platforms'}] | daily: [{'offering': 'Developer Platforms', 'day': '2026-11-23', 'shifts': 1, 'gap': 0, 'unknown': 0}]
+   -> exact available specialists on one shift exposed to the aggregate viewer: 1 (named truth: 1, policy minimum group 3)
+A2 differencing two windows (2026-11-23T08:00:00Z..2026-11-23T23:59:00Z minus 2026-11-23T16:00:00Z..2026-11-23T23:59:00Z): available 1 - 0 = 1 for the shift at 2026-11-23T08:00:00Z (named truth 1)
+A3 leader export (filters are not accepted by the export; it returns the whole daily aggregate): offering,day,shifts,gap_shifts,unknown_shifts | 42 rows | 'available' column present: False
+A3 consistency: API aggregate exposes summary.required/available; the CSV export and the UI daily table do not
+
+== B. Duplicate or overlapping evidence (manager@demo, named view)
+B0 baseline developer: {'shift_available': 1, 'shift_status': 'covered', 'rostered_hours': 95.9, 'items_per_rostered_hour': 0.25, 'valid_specialists': 1, 'risk': 'critical'}
+B1 + exact duplicate roster row (same person, same shift): {'shift_available': 2, 'shift_status': 'covered', 'rostered_hours': 103.9, 'items_per_rostered_hour': 0.23, 'valid_specialists': 1, 'risk': 'critical'}
+B2 + overlapping roster row (same person, shifted 2 h): {'shift_available': 2, 'shift_status': 'covered', 'rostered_hours': 111.9, 'items_per_rostered_hour': 0.21, 'valid_specialists': 1, 'risk': 'critical'}
+B3 + duplicate skill-validity row (same person, skill, offering): {'shift_available': 2, 'shift_status': 'covered', 'rostered_hours': 111.9, 'items_per_rostered_hour': 0.21, 'valid_specialists': 2, 'risk': 'elevated'}
+B  restored: True
+B4 corrected roster re-delivery (1 new row) through load_fixtures: loaded={'roster': 78}; roster rows 77 -> 155
+   developer after re-delivery: {'shift_available': 2, 'shift_status': 'covered', 'rostered_hours': 191.8, 'items_per_rostered_hour': 0.13, 'valid_specialists': 1, 'risk': 'critical'}
+B4 restored: True
+
+== Probe script
+"""P07 closure probes for the two source-review findings (run from backend/ against p15_test; every change is removed).
+
+A. Aggregate privacy inference through filtered coverage summaries.
+B. Duplicate or overlapping workforce evidence and denominator integrity.
+"""
+import csv
+import io
+import shutil
+import tempfile
+from pathlib import Path
+
+from sqlalchemy import text
+
+from app.db import engine
+from app.modules import workforce
+from tests.helpers import get, login
+
+leader, manager = login("leader@demo"), login("manager@demo")
+ORG = "demo"
+
+
+def say(*a):
+    print(*a, flush=True)
+
+
+def cov(who, **q):
+    return get("/api/v1/workforce/coverage", who, **q).json()
+
+
+# ---------------------------------------------------------------- A. aggregate inference
+say("== A. Aggregate coverage (leader@demo, workforce.aggregate)")
+full = cov(leader)
+say("A0 unfiltered aggregate keys:", sorted(full), "| summary fields:", sorted(full["summary"][0]))
+say("A0 developer summary (whole week):", next(s for s in full["summary"] if s["offering_key"] == "developer"))
+named = cov(manager, offering="developer")["shifts"]
+one = next(s for s in named if s["status"] != "unknown")
+say(f"A1 narrow query: offering=developer start={one['start']} end={one['end']} (one shift)")
+nar = cov(leader, offering="developer", start=one["start"], end=one["end"])
+say("   leader summary:", nar["summary"], "| daily:", nar.get("daily"))
+say(f"   -> exact available specialists on one shift exposed to the aggregate viewer: {nar['summary'][0]['available']} "
+    f"(named truth: {one['available']}, policy minimum group {get('/api/v1/workforce/skills', leader).json()['min_group']})")
+# differencing: two windows that differ by exactly one shift
+shifts = sorted((s for s in named if s["status"] != "unknown"), key=lambda s: s["start"])
+a, b = shifts[0], shifts[1]
+w1 = cov(leader, offering="developer", start=a["start"], end=b["end"])["summary"][0]
+w2 = cov(leader, offering="developer", start=b["start"], end=b["end"])["summary"][0]
+say(f"A2 differencing two windows ({a['start']}..{b['end']} minus {b['start']}..{b['end']}): "
+    f"available {w1['available']} - {w2['available']} = {w1['available'] - w2['available']} for the shift at {a['start']} (named truth {a['available']})")
+exp = get("/api/v1/workforce/export.csv", leader, offering="developer", start=one["start"], end=one["end"]).text.splitlines()
+say("A3 leader export (filters are not accepted by the export; it returns the whole daily aggregate):", exp[0], f"| {len(exp) - 1} rows | 'available' column present: {'available' in exp[0]}")
+say("A3 consistency: API aggregate exposes summary.required/available; the CSV export and the UI daily table do not")
+
+# ---------------------------------------------------------------- B. duplicate / overlapping evidence
+say("\n== B. Duplicate or overlapping evidence (manager@demo, named view)")
+
+
+def dev_numbers():
+    c = cov(manager, offering="developer")
+    s = next(x for x in c["shifts"] if x["start"] == one["start"])
+    w = next(x for x in get("/api/v1/workforce/workload", manager).json()["items"] if x["offering_key"] == "developer")
+    d = next(x for x in get("/api/v1/workforce/dependencies", manager).json()["items"] if x["offering_key"] == "developer")
+    return {"shift_available": s["available"], "shift_status": s["status"], "rostered_hours": w["rostered_hours"],
+            "items_per_rostered_hour": w["items_per_rostered_hour"], "valid_specialists": d["valid_specialists"]["value"], "risk": d["risk"]}
+
+
+base = dev_numbers()
+say("B0 baseline developer:", base)
+added = {"roster": [], "skill": []}
+try:
+    with engine.begin() as c:
+        r = c.execute(text("""SELECT r.* FROM roster_assignment r JOIN offering o ON o.id = r.offering_id
+                              WHERE o.key = 'developer' AND lower(r.shift) = :s"""), {"s": one["start"]}).mappings().first()
+        if r is None:
+            r = c.execute(text("""SELECT r.* FROM roster_assignment r JOIN offering o ON o.id = r.offering_id
+                                  WHERE o.key = 'developer' ORDER BY lower(r.shift) LIMIT 1""")).mappings().first()
+        added["roster"].append(c.execute(text("""INSERT INTO roster_assignment(id, org_id, staff_id, offering_id, shift, source_id)
+            VALUES (gen_random_uuid(), :o, :st, :off, :sh, :src) RETURNING id"""),
+            {"o": r["org_id"], "st": r["staff_id"], "off": r["offering_id"], "sh": r["shift"], "src": r["source_id"]}).scalar_one())
+    say("B1 + exact duplicate roster row (same person, same shift):", dev_numbers())
+    with engine.begin() as c:
+        added["roster"].append(c.execute(text("""INSERT INTO roster_assignment(id, org_id, staff_id, offering_id, shift, source_id)
+            VALUES (gen_random_uuid(), :o, :st, :off, tstzrange(lower(CAST(:sh AS tstzrange)) + interval '2 hours', upper(CAST(:sh AS tstzrange)) + interval '2 hours', '[)'), :src)
+            RETURNING id"""), {"o": r["org_id"], "st": r["staff_id"], "off": r["offering_id"], "sh": r["shift"], "src": r["source_id"]}).scalar_one())
+    say("B2 + overlapping roster row (same person, shifted 2 h):", dev_numbers())
+    with engine.begin() as c:
+        ms = c.execute(text("""SELECT ms.* FROM member_skill ms JOIN offering o ON o.id = ms.offering_id
+                               WHERE o.key = 'developer' AND upper_inf(ms.valid) LIMIT 1""")).mappings().first() or \
+             c.execute(text("""SELECT ms.* FROM member_skill ms JOIN offering o ON o.id = ms.offering_id WHERE o.key = 'developer' LIMIT 1""")).mappings().first()
+        added["skill"].append(c.execute(text("""INSERT INTO member_skill(id, org_id, staff_id, skill_id, offering_id, level, valid, source_id)
+            VALUES (gen_random_uuid(), :o, :st, :sk, :off, :lvl, :v, :src) RETURNING id"""),
+            {"o": ms["org_id"], "st": ms["staff_id"], "sk": ms["skill_id"], "off": ms["offering_id"], "lvl": ms["level"], "v": ms["valid"], "src": ms["source_id"]}).scalar_one())
+    say("B3 + duplicate skill-validity row (same person, skill, offering):", dev_numbers())
+finally:
+    with engine.begin() as c:
+        for i in added["roster"]:
+            c.execute(text("DELETE FROM roster_assignment WHERE id = :i"), {"i": i})
+        for i in added["skill"]:
+            c.execute(text("DELETE FROM member_skill WHERE id = :i"), {"i": i})
+say("B  restored:", dev_numbers() == base)
+
+# B4: a corrected re-delivery of the roster file (one row added) through the real loader
+tmp = Path(tempfile.mkdtemp())
+orig_fixtures = workforce.FIXTURES
+try:
+    for f in orig_fixtures.iterdir():
+        if f.suffix == ".csv":
+            shutil.copy(f, tmp / f.name)
+    rows = list(csv.DictReader(io.StringIO((tmp / "synthetic_roster.csv").read_text(encoding="utf-8"))))
+    extra = dict(next(x for x in rows if x["organization"] == ORG and x["offering"] == "developer"))
+    extra["shift_start"], extra["shift_end"] = "2026-11-30T08:00:00Z", "2026-11-30T16:00:00Z"
+    with open(tmp / "synthetic_roster.csv", "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows + [extra])
+    with engine.connect() as c:
+        before_rows = c.execute(text("SELECT count(*) FROM roster_assignment")).scalar_one()
+    workforce.FIXTURES = tmp
+    with engine.begin() as c:
+        org_id = c.execute(text("SELECT id FROM organization WHERE key = :k"), {"k": ORG}).scalar_one()
+        loaded = workforce.load_fixtures(c, str(org_id), ORG)
+    with engine.connect() as c:
+        after_rows = c.execute(text("SELECT count(*) FROM roster_assignment")).scalar_one()
+    say(f"B4 corrected roster re-delivery (1 new row) through load_fixtures: loaded={loaded}; roster rows {before_rows} -> {after_rows}")
+    say("   developer after re-delivery:", dev_numbers())
+finally:
+    workforce.FIXTURES = orig_fixtures
+    with engine.begin() as c:
+        src = c.execute(text("""SELECT id FROM workforce_source WHERE filename = 'synthetic_roster.csv'
+                                ORDER BY loaded_at DESC LIMIT 1""")).scalar_one()
+        n = c.execute(text("SELECT count(*) FROM workforce_source WHERE filename = 'synthetic_roster.csv'")).scalar_one()
+        if n > 2 or after_rows != before_rows:
+            c.execute(text("DELETE FROM roster_assignment WHERE source_id = :s"), {"s": src})
+            c.execute(text("DELETE FROM workforce_source WHERE id = :s"), {"s": src})
+    shutil.rmtree(tmp, ignore_errors=True)
+say("B4 restored:", dev_numbers() == base)

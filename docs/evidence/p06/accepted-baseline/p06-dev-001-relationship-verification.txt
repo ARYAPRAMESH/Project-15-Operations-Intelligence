@@ -1,0 +1,38 @@
+P06-DEV-001 relationship verification · database p15_test at tested commit e52ab62 (migration 0007_p06) · 2026-12-24
+All probes run inside BEGIN ... ROLLBACK; nothing was changed.
+
+== Constraints on improvement and baseline_plan
+improvement | improvement_created_by_fkey | FOREIGN KEY (created_by) REFERENCES principal(id)
+improvement | improvement_intervention_id_key | UNIQUE (intervention_id)
+improvement | improvement_org_id_id_key | UNIQUE (org_id, id)
+improvement | improvement_org_id_intervention_id_fkey | FOREIGN KEY (org_id, intervention_id) REFERENCES intervention(org_id, id)
+improvement | improvement_org_id_offering_id_fkey | FOREIGN KEY (org_id, offering_id) REFERENCES offering(org_id, id)
+improvement | improvement_org_id_recurrence_id_fkey | FOREIGN KEY (org_id, recurrence_id) REFERENCES recurrence_group(org_id, id)
+improvement | improvement_pkey | PRIMARY KEY (id)
+baseline_plan | baseline_plan_improvement_id_key | UNIQUE (improvement_id)
+baseline_plan | baseline_plan_org_id_id_key | UNIQUE (org_id, id)
+baseline_plan | baseline_plan_org_id_improvement_id_fkey | FOREIGN KEY (org_id, improvement_id) REFERENCES improvement(org_id, id)
+baseline_plan | baseline_plan_pkey | PRIMARY KEY (id)
+baseline_plan | baseline_plan_policy_id_fkey | FOREIGN KEY (policy_id) REFERENCES measurement_policy(id)
+
+== intervention.measure_plan_id (retained, unused, nullable)
+measure_plan_id | YES | uuid
+rows with measure_plan_id set: 0 of 12
+
+== Negative probes
+$ second improvement for the same intervention (expect unique violation)
+ERROR:  duplicate key value violates unique constraint "improvement_intervention_id_key"
+
+$ second plan for the same improvement (expect unique violation)
+ERROR:  duplicate key value violates unique constraint "baseline_plan_improvement_id_key"
+
+$ improvement in one organization linked to another organization's intervention (expect tenant FK violation)
+ERROR:  insert or update on table "improvement" violates foreign key constraint "improvement_org_id_intervention_id_fkey"
+
+$ set measure_plan_id on a completed intervention (expect P05 terminal-state trigger to refuse)
+ERROR:  intervention 8d051721-a41a-4d34-8be3-fdff5a63e486 is terminal (completed)
+
+== Consistency
+improvements whose offering differs from their intervention's offering: 0
+interventions with more than one improvement: 0
+improvements with more than one plan: 0

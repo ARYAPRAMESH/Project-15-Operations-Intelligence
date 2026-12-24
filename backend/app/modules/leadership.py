@@ -7,6 +7,12 @@
   P03 measures (no invented targets). Leadership approves; approved reviews are immutable.
 * Exports are CSV (PDF is a recorded optional enhancement), limited to an allow-listed column set
   (rules `export-rules-v1`), stored with a checksum, expire, and are re-authorized at download.
+* Authorization keeps each capability's scope (P01-FIND-001/002). Scenarios span the whole portfolio's staffing
+  evidence, so authoring and reading them needs an ORGANIZATION-level grant, and their shift-level staffing counts
+  and names follow the P07 workforce disclosure rules. A review is read, prepared, approved and exported only by
+  holders of the capability FOR every offering in its scope ("all" = organization level), rechecked at download.
+* The scorecard's intervention counts use each intervention's status AS OF the cut-off; scenario demand
+  attributes records to the offering in their as-of observation (P03-FIND-001).
 """
 import csv
 import hashlib
@@ -23,7 +29,7 @@ from sqlalchemy import text
 from app.core import ApiError, CurrentCtx, audit, iso, jsonable, not_found, parse_time, utcnow
 from app.db import engine
 from app.modules.portfolio import default_cutoff, load_policy, summarize
-from app.modules.workforce import compute_coverage
+from app.modules.workforce import _access as workforce_access, compute_coverage
 
 router = APIRouter(prefix="/api/v1")
 CADENCE_DAYS = {"daily": 1, "weekly": 7, "monthly": 28}
@@ -97,7 +103,8 @@ def _demand(conn, org_id, shifts):
     return dict(conn.execute(text("""
         SELECT f.key, count(*) FROM (SELECT DISTINCT ON (record_id) record_id, payload FROM record_observation WHERE org_id = :o
                AND disposition = 'accepted' AND provider_version < :b ORDER BY record_id, provider_version DESC) x
-        JOIN source_record r ON r.id = x.record_id JOIN offering f ON f.id = r.offering_id
+        JOIN source_record r ON r.id = x.record_id
+        JOIN offering f ON f.org_id = r.org_id AND f.key = COALESCE(x.payload->>'offering_key', (SELECT key FROM offering WHERE id = r.offering_id))
         WHERE CAST(x.payload->>'opened_at' AS timestamptz) >= :a AND CAST(x.payload->>'opened_at' AS timestamptz) < :b GROUP BY f.key"""),
                              {"o": org_id, "a": a, "b": b}).all())
 
@@ -125,9 +132,15 @@ def _validate_inputs(inputs):
 
 def add_version(conn, ctx, scenario_id, inputs, assumption_source):
     inputs = _validate_inputs(inputs)
+    ctx.require_org("scenarios.manage")
+    if not ctx.can_org("workforce.read"):
+        raise ApiError(403, "FORBIDDEN", "Scenarios use the whole portfolio's staffing evidence; organization-wide workforce access is required.",
+                       capability="workforce.read", scope="organization")
+    if inputs.get("remove") and not ctx.can_org("workforce.named"):
+        raise ApiError(403, "FORBIDDEN", "Removing a named specialist requires organization-wide named workforce access.", capability="workforce.named")
     if len((assumption_source or "").strip()) < 5:
         raise ApiError(422, "ASSUMPTION_SOURCE_REQUIRED", "Say where the assumptions come from.", field="assumption_source")
-    shifts = compute_coverage(conn, ctx)
+    shifts = compute_coverage(conn, ctx, workforce_access(ctx))
     demand = _demand(conn, ctx.org_id, shifts)
     base_inputs = {k: v for k, v in inputs.items() if k == "offering"}
     baseline, result = simulate(shifts, demand, base_inputs), simulate(shifts, demand, inputs)
@@ -143,14 +156,24 @@ def add_version(conn, ctx, scenario_id, inputs, assumption_source):
 
 def _public_inputs(inputs, ctx):
     out = dict(inputs)
-    if not ctx.can("workforce.named"):
+    if not ctx.can_org("workforce.named"):
         out["remove"] = [{"staff_ref": "a specialist", "start": r["start"], "end": r["end"]} for r in inputs.get("remove", [])]
     return out
 
 
 def _scenario_read(ctx):
-    if not (ctx.can("scenarios.read") or ctx.can("scenarios.manage")):
-        raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability="scenarios.read")
+    """Scenarios cover the whole portfolio: an organization-level scenarios grant is required."""
+    if not (ctx.can_org("scenarios.read") or ctx.can_org("scenarios.manage")):
+        raise ApiError(403, "FORBIDDEN", "Scenarios need organization-wide scenario access.", capability="scenarios.read", scope="organization")
+
+
+def _disclosed(result, ctx):
+    """Shift-level staffing counts only for organization-wide workforce detail (P07 aggregate disclosure)."""
+    if ctx.can_org("workforce.read"):
+        return result
+    out = dict(result)
+    out["uncovered_windows"] = [{k: v for k, v in w.items() if k not in ("available", "required")} for w in result.get("uncovered_windows", [])]
+    return out
 
 
 @router.get("/leadership/scenarios")
@@ -163,19 +186,19 @@ def scenarios(ctx=CurrentCtx):
                    (SELECT v.baseline->'totals' FROM scenario_version v WHERE v.scenario_id = s.id ORDER BY version DESC LIMIT 1) AS baseline
             FROM scenario s JOIN principal p ON p.id = s.created_by WHERE s.org_id = :o ORDER BY s.created_at DESC"""), {"o": ctx.org_id}).mappings().all()
         staff = []
-        if ctx.can("scenarios.manage") and ctx.can("workforce.named"):
+        if ctx.can_org("scenarios.manage") and ctx.can_org("workforce.named"):
             staff = [dict(r) for r in conn.execute(text("""SELECT DISTINCT m.ref, m.display_name, o.key AS offering_key FROM member_skill ms
                 JOIN staff_member m ON m.id = ms.staff_id JOIN offering o ON o.id = ms.offering_id WHERE ms.org_id = :o ORDER BY m.display_name"""),
                                                          {"o": ctx.org_id}).mappings()]
         offerings = [dict(r) for r in conn.execute(text("SELECT key, name FROM offering WHERE org_id = :o ORDER BY name"), {"o": ctx.org_id}).mappings()]
         window = conn.execute(text("SELECT min(lower(shift)), max(upper(shift)) FROM coverage_shift WHERE org_id = :o"), {"o": ctx.org_id}).one()
-    return {"items": [jsonable(r) for r in rows], "can_manage": ctx.can("scenarios.manage"), "staff": staff, "offerings": offerings,
+    return {"items": [jsonable(r) for r in rows], "can_manage": ctx.can_org("scenarios.manage") and ctx.can_org("workforce.read"), "staff": staff, "offerings": offerings,
             "roster_window": {"start": iso(window[0]), "end": iso(window[1])} if window[0] else None, "limitations": SCENARIO_LIMITS}
 
 
 @router.post("/leadership/scenarios", status_code=201)
 def create_scenario(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("scenarios.manage")
+    ctx.require_org("scenarios.manage")
     title = (body.get("title") or "").strip()
     if len(title) < 5:
         raise ApiError(422, "TITLE_REQUIRED", "Give the scenario a title.", field="title")
@@ -190,7 +213,7 @@ def create_scenario(body: dict = Body(...), ctx=CurrentCtx):
 
 @router.post("/leadership/scenarios/{sid}/versions", status_code=201)
 def new_version(sid: str, body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("scenarios.manage")
+    ctx.require_org("scenarios.manage")
     _uuid(sid, "scenario")
     with engine.begin() as conn:
         if not conn.execute(text("SELECT 1 FROM scenario WHERE id = :s AND org_id = :o FOR UPDATE"), {"s": sid, "o": ctx.org_id}).first():
@@ -215,24 +238,26 @@ def comparison(sid: str, a: int | None = None, b: int | None = None, ctx=Current
     if right is None:
         raise not_found("scenario version")
     left = vs.get(a) if a else None
-    lres = left["result"] if left else right["baseline"]
-    rres = right["result"]
+    lres = _disclosed(left["result"] if left else right["baseline"], ctx)
+    rres = _disclosed(right["result"], ctx)
     delta = {k: rres["totals"][k] - lres["totals"][k] for k in ("covered", "gap", "unknown")}
     pub = lambda v: {"version": v["version"], "inputs": _public_inputs(v["inputs"], ctx), "assumption_source": v["assumption_source"],  # noqa: E731
                      "author": v["author"], "created_at": iso(v["created_at"]), "evidence": v["evidence"]}
     return {"scenario": {"id": sid, "title": s["title"], "status": s["status"], "created_by": s["created_by_name"], "created_at": iso(s["created_at"])},
             "versions": [pub(v) for v in versions], "left": {"label": f"Version {a}" if left else f"Baseline (as frozen in version {b})", **lres},
-            "right": {"label": f"Version {b}", **rres, **pub(right)}, "delta": delta, "can_manage": ctx.can("scenarios.manage")}
+            "right": {"label": f"Version {b}", **rres, **pub(right)}, "delta": delta,
+            "can_manage": ctx.can_org("scenarios.manage") and ctx.can_org("workforce.read")}
 
 
 # ------------------------------------------------------------------ operating reviews
 def scorecard(conn, ctx, cutoff, window_days, scope):
     policy = load_policy(conn, ctx.org_id)
-    s = summarize(conn, ctx, cutoff, window_days, policy, persist=True)
-    rows = []
+    s = summarize(conn, ctx, cutoff, window_days, policy, persist=True, caps=("portfolio.read", "reviews.manage"))
+    rows, ids = [], []
     for r in s["offerings"]:
         if scope != ["all"] and r["offering"]["key"] not in scope:
             continue
+        ids.append(r["offering"]["id"])
         c = r["current"]
         rows.append({"offering_key": r["offering"]["key"], "offering": r["offering"]["name"], "snapshot_id": r["snapshot_id"],
                      "opened": c["opened"]["incident"] + c["opened"]["case"] if isinstance(c["opened"], dict) else c["opened"],
@@ -240,8 +265,14 @@ def scorecard(conn, ctx, cutoff, window_days, scope):
                      "sla_compliance": c["sla_compliance"], "reassignment_rate": c["reassignment_rate"],
                      "signals_raised": sum(1 for x in r["signals"] if x["status"] == "raised")})
     with engine.connect() as c2:
-        ivs = dict(c2.execute(text("SELECT status, count(*) FROM intervention WHERE org_id = :o AND created_at <= :cut GROUP BY status"),
-                              {"o": ctx.org_id, "cut": cutoff}).all())
+        # Status AS OF the cut-off from the append-only transition history (P05), for the review's offerings only.
+        ivs = dict(c2.execute(text("""
+            SELECT st.status, count(*) FROM intervention i
+            JOIN LATERAL (SELECT t.to_status AS status FROM intervention_transition t
+                          WHERE t.intervention_id = i.id AND t.kind IN ('created', 'status') AND t.at <= :cut
+                          ORDER BY t.version DESC LIMIT 1) st ON TRUE
+            WHERE i.org_id = :o AND i.created_at <= :cut AND i.offering_id = ANY(CAST(:ids AS uuid[])) GROUP BY st.status"""),
+                              {"o": ctx.org_id, "cut": cutoff, "ids": ids}).all())
     return {"cutoff": iso(cutoff), "window_days": window_days, "policy": s["policy"], "definition_version": s["definition_version"],
             "freshness": s["freshness"], "rows": rows, "interventions": ivs,
             "eligibility": "Measures are shown only with their numerators and denominators; below the policy minimum they are unavailable, never zero. No targets are invented."}
@@ -252,12 +283,25 @@ def _review_read(ctx):
         raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability="reviews.read")
 
 
+def _covers(conn, ctx, cap, scope):
+    """The capability is held FOR every offering in a review scope; "all" needs an organization-level grant."""
+    scope = list(scope or ["all"])
+    if scope == ["all"]:
+        return ctx.can_org(cap)
+    ids = conn.execute(text("SELECT id FROM offering WHERE org_id = :o AND key = ANY(:k)"), {"o": ctx.org_id, "k": scope}).scalars().all()
+    return len(ids) == len(set(scope)) and all(ctx.can(cap, i) for i in ids)
+
+
+def _readable(conn, ctx, scope):
+    return _covers(conn, ctx, "reviews.read", scope) or _covers(conn, ctx, "reviews.manage", scope)
+
+
 def _review(conn, ctx, rid, lock=False):
     _uuid(rid, "review")
     r = conn.execute(text(f"""SELECT r.*, p.display_name AS created_by_name, a.display_name AS approved_by_name FROM operating_review r
         JOIN principal p ON p.id = r.created_by LEFT JOIN principal a ON a.id = r.approved_by WHERE r.id = :id AND r.org_id = :o
         {"FOR UPDATE OF r" if lock else ""}"""), {"id": rid, "o": ctx.org_id}).mappings().one_or_none()
-    if r is None:
+    if r is None or not _readable(conn, ctx, r["scope"]):
         raise not_found("review")
     return r
 
@@ -271,12 +315,14 @@ def reviews(ctx=CurrentCtx):
                    (SELECT count(*) FROM export_artifact e WHERE e.review_id = r.id) AS exports
             FROM operating_review r JOIN principal p ON p.id = r.created_by LEFT JOIN principal a ON a.id = r.approved_by
             WHERE r.org_id = :o ORDER BY r.cutoff DESC, r.created_at DESC"""), {"o": ctx.org_id}).mappings().all()
-        scen = conn.execute(text("""SELECT v.id, s.title, v.version FROM scenario_version v JOIN scenario s ON s.id = v.scenario_id
+        rows = [r for r in rows if _readable(conn, ctx, r["scope"])]
+        scen = [] if not (ctx.can_org("scenarios.read") or ctx.can_org("scenarios.manage")) else conn.execute(text("""SELECT v.id, s.title, v.version FROM scenario_version v JOIN scenario s ON s.id = v.scenario_id
             WHERE v.org_id = :o ORDER BY s.title, v.version"""), {"o": ctx.org_id}).mappings().all()
         cut = default_cutoff(conn, ctx.org_id)
         offerings = [dict(r) for r in conn.execute(text("SELECT key, name FROM offering WHERE org_id = :o ORDER BY name"), {"o": ctx.org_id}).mappings()]
     return {"items": [jsonable(r) for r in rows], "scenario_versions": [jsonable(s) for s in scen], "default_cutoff": iso(cut), "offerings": offerings,
-            "can_prepare": ctx.can("reviews.manage"), "can_approve": ctx.can("reviews.approve")}
+            "can_prepare": ctx.can("reviews.manage"), "can_approve": ctx.can("reviews.approve"),
+            "can_prepare_all": ctx.can_org("reviews.manage") and ctx.can_org("portfolio.read")}
 
 
 @router.post("/leadership/reviews", status_code=201)
@@ -290,10 +336,15 @@ def prepare_review(body: dict = Body(...), ctx=CurrentCtx):
         known = set(conn.execute(text("SELECT key FROM offering WHERE org_id = :o"), {"o": ctx.org_id}).scalars())
         if scope != ["all"] and not set(scope) <= known:
             raise ApiError(422, "INVALID_SCOPE", "Unknown offering in scope.", field="scope")
+        if not (_covers(conn, ctx, "reviews.manage", scope) and _covers(conn, ctx, "portfolio.read", scope)):
+            raise ApiError(403, "FORBIDDEN", "You can prepare reviews only for offerings where you hold review and portfolio access.",
+                           capability="reviews.manage")
         cut = parse_time(body.get("cutoff"), "cutoff") or default_cutoff(conn, ctx.org_id)
         if cut > utcnow():
             raise ApiError(422, "FUTURE_CUTOFF", "The cut-off cannot be in the future.", field="cutoff")
         svids = body.get("scenario_version_ids") or []
+        if svids and not (ctx.can_org("scenarios.read") or ctx.can_org("scenarios.manage")):
+            raise ApiError(403, "FORBIDDEN", "Linking scenarios needs organization-wide scenario access.", capability="scenarios.read")
         for v in svids:
             _uuid(v, "scenario version")
             if not conn.execute(text("SELECT 1 FROM scenario_version WHERE id = :v AND org_id = :o"), {"v": v, "o": ctx.org_id}).first():
@@ -314,14 +365,17 @@ def review_detail(rid: str, ctx=CurrentCtx):
     _review_read(ctx)
     with engine.connect() as conn:
         r = _review(conn, ctx, rid)
-        scen = conn.execute(text("""SELECT v.id, v.version, s.id AS scenario_id, s.title, v.result->'totals' AS totals, v.baseline->'totals' AS baseline
+        scen = [] if not (ctx.can_org("scenarios.read") or ctx.can_org("scenarios.manage")) else conn.execute(text("""
+            SELECT v.id, v.version, s.id AS scenario_id, s.title, v.result->'totals' AS totals, v.baseline->'totals' AS baseline
             FROM scenario_version v JOIN scenario s ON s.id = v.scenario_id WHERE v.id = ANY(:ids)"""), {"ids": list(r["scenario_version_ids"])}).mappings().all()
+        can_approve = _covers(conn, ctx, "reviews.approve", r["scope"])
+        can_export = _covers(conn, ctx, "reviews.export", r["scope"])
         exports = conn.execute(text("""SELECT e.id, e.columns, e.removed_columns, e.rules_version, e.sha256, e.created_at, e.expires_at, p.display_name AS requested_by
             FROM export_artifact e JOIN principal p ON p.id = e.requested_by WHERE e.review_id = :r ORDER BY e.created_at DESC"""), {"r": r["id"]}).mappings().all()
     out = jsonable(r)
     return {"review": out, "scenarios": [jsonable(s) for s in scen], "exports": [jsonable(e) for e in exports], "export_columns": EXPORT_COLUMNS,
-            "rules_version": RULES_VERSION, "can_approve": ctx.can("reviews.approve") and r["state"] == "draft",
-            "can_export": ctx.can("reviews.export") and r["state"] == "approved"}
+            "rules_version": RULES_VERSION, "can_approve": can_approve and r["state"] == "draft",
+            "can_export": can_export and r["state"] == "approved", "linked_scenarios_visible": bool(scen) or not r["scenario_version_ids"]}
 
 
 @router.post("/leadership/reviews/{rid}/approve")
@@ -332,6 +386,8 @@ def approve_review(rid: str, body: dict = Body(...), ctx=CurrentCtx):
         raise ApiError(422, "REASON_REQUIRED", "Add an approval note.", field="note")
     with engine.begin() as conn:
         r = _review(conn, ctx, rid, lock=True)
+        if not _covers(conn, ctx, "reviews.approve", r["scope"]):
+            raise ApiError(403, "FORBIDDEN", "Approving this review needs review approval authority for every offering in its scope.", capability="reviews.approve")
         if r["state"] == "approved":
             raise ApiError(409, "ALREADY_APPROVED", "This review is already approved.")
         if body.get("expected_version") != r["version"]:
@@ -368,6 +424,8 @@ def create_export(rid: str, body: dict = Body(default={}), ctx=CurrentCtx):
         raise ApiError(422, "NO_ALLOWED_COLUMNS", "None of the requested columns may be exported.", removed_columns=removed)
     with engine.begin() as conn:
         r = _review(conn, ctx, rid)
+        if not _covers(conn, ctx, "reviews.export", r["scope"]):
+            raise ApiError(403, "FORBIDDEN", "Exporting this review needs export authority for every offering in its scope.", capability="reviews.export")
         if r["state"] != "approved":
             raise ApiError(409, "NOT_APPROVED", "Only an approved review can be exported.")
         content = _csv(r["scorecard"], columns)
@@ -386,9 +444,12 @@ def download(eid: str, ctx=CurrentCtx):
     ctx.require("reviews.export")  # re-checked against CURRENT grants at download time
     _uuid(eid, "export")
     with engine.begin() as conn:
-        e = conn.execute(text("SELECT * FROM export_artifact WHERE id = :id AND org_id = :o"), {"id": eid, "o": ctx.org_id}).mappings().one_or_none()
+        e = conn.execute(text("""SELECT e.*, r.scope FROM export_artifact e JOIN operating_review r ON r.id = e.review_id
+                                  WHERE e.id = :id AND e.org_id = :o"""), {"id": eid, "o": ctx.org_id}).mappings().one_or_none()
         if e is None:
             raise not_found("export")
+        if not _covers(conn, ctx, "reviews.export", e["scope"]):  # CURRENT grants, for every offering in the review's scope
+            raise ApiError(403, "FORBIDDEN", "Your current access does not cover this review's scope.", capability="reviews.export")
         if e["expires_at"] <= utcnow():
             raise ApiError(410, "EXPORT_EXPIRED", "This export has expired. Create a new one from the approved review.")
         audit(conn, ctx, "leadership.export.download", "export_artifact", eid, after={"sha256": e["sha256"]})

@@ -46,6 +46,7 @@ export type Session = {
   grants: { id: string; role: string; scope_type: string; scope_key: string | null; version: number }[];
   offering_scope: "organization" | "restricted";
   capabilities: string[];
+  org_capabilities?: string[];
 };
 
 export async function session(): Promise<Session> {
@@ -55,6 +56,8 @@ export async function session(): Promise<Session> {
 }
 
 export const can = (s: Session, cap: string) => s.capabilities.includes(cap);
+/** Capability conferred by an organization-level grant (needed for organization-wide operations). */
+export const canOrg = (s: Session, cap: string) => (s.org_capabilities ?? []).includes(cap);
 
 /** Build a redirect target that carries a flash message back to the page. */
 export function flash(path: string, result: ApiResult<any>, okMessage: string): string {

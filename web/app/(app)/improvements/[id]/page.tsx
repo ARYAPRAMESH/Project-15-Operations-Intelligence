@@ -34,12 +34,17 @@ export default async function Improvement({ params, searchParams }: { params: Pr
   const res = await load(`/api/v1/improvements/${id}`);
   if (!res.ok) return <><PageHeader eyebrow="Continuous improvement" title="Improvement" /><Unavailable error={res.error} /></>;
   const { improvement: i, plan, policy, comparison: c, outcomes, effective, knowledge_gaps: gaps, teams, can_manage, can_approve } = res.data;
+  // Traceability back to the management decision and the finding revision it was made on (existing intervention endpoint).
+  const ivRes = await load(`/api/v1/interventions/${i.intervention_id}`);
+  const iv = ivRes.ok ? ivRes.data.intervention : null;
   const key = crypto.randomUUID();
   const W = ({ w, name }: { w: any; name: string }) => (
     <div><b className="small">{name}</b> <span className="small muted">{fmtDate(w.start)} – {fmtDate(w.end)}</span>
       <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>{w.rate === null ? "—" : fmtPct(w.rate)}</div>
       <div className="small"><b>{w.numerator}</b> of <b>{w.eligible}</b> eligible records{Object.keys(w.excluded).length > 0 && <span className="muted"> · excluded {Object.entries(w.excluded).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(", ")}</span>}</div>
-      <div style={{ marginTop: ".5rem" }}><StackedBar label={`${name} priority mix`} segments={Object.entries(w.priority_mix).map(([p, v]) => ({ label: `${p} %`, value: Math.round(Number(v) * 100), color: PCOLOR[p] }))} /></div>
+      <div style={{ marginTop: ".5rem" }}>{w.eligible === 0
+        ? <p className="small muted" style={{ margin: 0 }}>Priority mix: no eligible records in this window (missing, not zero).</p>
+        : <StackedBar label={`${name} priority mix`} segments={Object.entries(w.priority_mix).map(([p, v]) => ({ label: p, value: Math.round(Number(v) * 100), color: PCOLOR[p] }))} unit="%" />}</div>
     </div>
   );
   return (
@@ -50,6 +55,12 @@ export default async function Improvement({ params, searchParams }: { params: Pr
         {i.recurrence_label && <> · recurring issue <Link href={`/improvement/${i.recurrence_id}`}>“{i.recurrence_label}”</Link> ({i.recurrence_members} records)</>}
       </PageHeader>
       <Flash searchParams={searchParams} />
+      <ol className="provenance four section" aria-label="From finding to outcome">
+        <li><span className="small muted">1 · Reviewed finding</span>{iv ? <Link href={`/findings/${iv.finding_id}`}><b>{iv.finding_title}</b></Link> : <b>Finding</b>}<span className="small">{iv ? `Accepted at revision ${iv.finding_revision}` : "Not visible to you"}</span></li>
+        <li><span className="small muted">2 · Management decision</span><b>Approved{iv ? ` by ${iv.decided_by}` : ""}</b><span className="small">{iv ? fmtDate(iv.decided_at) : "—"}</span></li>
+        <li><span className="small muted">3 · Intervention</span><Link href={`/interventions/${i.intervention_id}`}><b>{i.intervention_title}</b></Link><span className="small">Work: {IV_LABEL[i.intervention_status] ?? i.intervention_status}</span></li>
+        <li className="current"><span className="small muted">4 · Outcome</span><b>{effective ? RESULT_LABEL[effective.result] ?? effective.result : "Not measured yet"}</b><span className="small">{effective ? OUTCOME_STATE[effective.state] : "Completion alone is not improvement"}</span></li>
+      </ol>
       <div className="grid g2 section">
         <Card title="1 · Work done?" sub="Execution status of the intervention">
           <div style={{ display: "flex", alignItems: "center", gap: ".8rem" }}><Badge tone={IV_TONE[i.intervention_status]}>{IV_LABEL[i.intervention_status]}</Badge>
@@ -112,7 +123,7 @@ export default async function Improvement({ params, searchParams }: { params: Pr
             <form action={addGap} className="form" style={{ marginTop: ".8rem" }}>
               <input type="hidden" name="id" value={i.id} />
               <label className="field">Observed failure<textarea name="observed_failure" rows={2} required minLength={10} maxLength={600} /></label>
-              <label className="field">Owner team<select name="owner_team">{teams.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
+              <label className="field">Owner team<select name="owner_team" defaultValue={teams.find((t: any) => t.key === i.offering_key)?.key}>{teams.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
               <button className="btn btn-sm" type="submit">Add knowledge gap</button>
             </form>
           )}
