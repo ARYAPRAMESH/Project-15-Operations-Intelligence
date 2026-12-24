@@ -8,8 +8,8 @@
 | Authorization | P06 **AUTHORIZED** in the [P05 acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6#discussioncomment-20623732), following P05 baseline closure (completed: [`P05_BASELINE_CLOSURE.md`](../p05/P05_BASELINE_CLOSURE.md)) |
 | Status | Reconciled against the accepted P05 baseline, implemented and validated offline. **Submitted for review.** |
 | Branch / base | `p06-improvement-tracking` → base `main` (accepted P05 baseline `4734c03`) |
-| **Tested commit** | `240950f4f28ea9d46272c4838675519d79dfa9bd` (see `docs/evidence/p06/TESTED_COMMIT`): a merge of the accepted baseline into P06 together with the authorization and historical-attribution carry-forward. It supersedes the prepared commit `977fde0`. |
-| Repomix | `docs/evidence/p06/repomix-p06-240950f.xml` · SHA-256 `ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072` (222 files, security check clean) |
+| **Tested commit** | `e52ab620dd69420cc3824ebb85e8c636ea1ec9f3` (see `docs/evidence/p06/TESTED_COMMIT`): the reconciliation merge with the authorization and historical-attribution carry-forward (`240950f`) followed by a display fix that shows an empty window's priority mix as missing, not zero. It supersedes the prepared commit `977fde0`. |
+| Repomix | `docs/evidence/p06/repomix-p06-e52ab62.xml` · SHA-256 `2c44750f3413426be1af0196cd5b26765f6d67e32de79eb93b2b051d08d43732` (223 files, security check clean) |
 | Migration head | `0007_p06` |
 
 
@@ -21,7 +21,7 @@ These are the required contents of a phase completion submission (Product Lead c
 |---|---|---|
 | 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p06-improvement-tracking` · `240950f4f28ea9d46272c4838675519d79dfa9bd` (`docs/evidence/p06/TESTED_COMMIT`) |
+| 3 | Branch and exact tested commit | `p06-improvement-tracking` · `e52ab620dd69420cc3824ebb85e8c636ea1ec9f3` (`docs/evidence/p06/TESTED_COMMIT`) |
 | 4 | Implementation summary | [Implementation summary](#implementation-summary) |
 | 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
 | 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
@@ -59,7 +59,7 @@ These are the required contents of a phase completion submission (Product Lead c
 | Recurrence refresh | Any `improvement.manage` grant, including an offering-scoped one, recomputed recurring issues for **every** offering | **Organization-level** `improvement.manage` (403 otherwise), like `policy.manage` (P03 authorization) |
 | Recurrence membership: historical attribution | Grouped by each record's **current** offering, so a record that moved after the recurrence cut-off was counted in its later offering | Grouped by the offering in the record's **as-of observation** (P03-FIND-001 principle) |
 
-**Confirmed by execution.** The new `tests/test_p06_authz_scope.py` (3 tests) was run on the merged code before the carry-forward, and **all 3 failed** (`docs/evidence/p06/authz-carry-forward/before-uncorrected-merge.txt`). For example, a developer improvement appeared to an identity-scoped reader, and a moved record dropped out of its original recurring issue. All 3 pass on `240950f`. The existing P06 tests (F01, F02, I01, S01, U01, recurrences) pass unchanged.
+**Confirmed by execution.** The new `tests/test_p06_authz_scope.py` (3 tests) was run on the merged code before the carry-forward, and **all 3 failed** (`docs/evidence/p06/authz-carry-forward/before-uncorrected-merge.txt`). For example, a developer improvement appeared to an identity-scoped reader, and a moved record dropped out of its original recurring issue. All 3 pass on `240950f` and on the tested commit `e52ab62`. The existing P06 tests (F01, F02, I01, S01, U01, recurrences) pass unchanged.
 
 **No change** to API fields, the comparison or outcome rules, the schema, metrics or any write path. Comparisons remain observational and never assert causation, and completion is never treated as improvement.
 
@@ -108,7 +108,7 @@ No further speculative schema change is introduced.
   * a trigger makes outcome content immutable.
 * **Publication** requires `outcomes.approve` for the improvement's offering (operations managers) through `POST /improvements/{id}/outcomes/{rev}/approve`, and applies only to the current submitted revision.
 * **Knowledge gaps** record an observed failure and an owner team (default: the offering's own team), linked to the improvement and its recurring issue.
-* **Bounded presentation refinements** (no API, rule or permission change): the trail above reads existing endpoints; priority-mix legends show percentages; limitation messages show readable dates instead of raw timestamps.
+* **Bounded presentation refinements** (no API, rule or permission change): the trail above reads existing endpoints; priority-mix legends show percentages; limitation messages show readable dates instead of raw timestamps; a window without eligible records says so instead of showing a 0% priority mix (missing, not zero).
 * **UI:**
   * **Recurring issues**: KPIs, a ranked bar list and a table.
   * **Recurring issue detail**: weekly chart, member evidence, knowledge gaps and linked improvements.
@@ -151,7 +151,7 @@ Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, 
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Branch | `p06-improvement-tracking` |
 | Predecessor commit | `4734c0310149735593f046c1a3eafbaa0ae7fcfd` (accepted P05 main `9b7c8e3` plus its closure record) |
-| Current tested commit | `240950f4f28ea9d46272c4838675519d79dfa9bd` |
+| Current tested commit | `e52ab620dd69420cc3824ebb85e8c636ea1ec9f3` |
 | Business requirements covered | BR-015, BR-016 |
 | Parent validations | VA-08 |
 | Result ledger | [`docs/p06/P06_ACCEPTANCE_LEDGER.csv`](P06_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
@@ -159,13 +159,15 @@ Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, 
 | Open decisions | Approved production measurement thresholds; disposition of P06-L12..L14 and P06-DEV-001. |
 | UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
 
-**Changed paths.** 18 source and documentation paths changed between the accepted baseline `4734c03` and `240950f` (evidence excluded):
+**Changed paths.** 20 source and documentation paths changed between the accepted baseline `4734c03` and `e52ab62` (evidence excluded):
 
 * `backend/app`: 2
 * `backend/app/modules`: 2
 * `backend/migrations/versions`: 1
 * `backend/tests`: 2
+* `docs/gap-analysis`: 1
 * `docs/p06`: 2
+* `docs/tracker`: 1
 * `scripts/ui/specs`: 1
 * `web/app`: 1
 * `web/app/(app)`: 4
@@ -174,11 +176,11 @@ Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, 
 
 ## Actual validation results
 
-These were run against the tested commit `240950f4f28ea9d46272c4838675519d79dfa9bd` on a fresh database with synthetic data (`docs/evidence/p06/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`). They are developer-executed and not independently verified.
+These were run against the tested commit `e52ab620dd69420cc3824ebb85e8c636ea1ec9f3` on a fresh database with synthetic data (`docs/evidence/p06/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`). They are developer-executed and not independently verified.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 69 tests in 41.296 s | `docs/evidence/p06/backend-tests.txt` |
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 69 tests in 32.116 s | `docs/evidence/p06/backend-tests.txt` |
 | Carry-forward reproduction before correction | 3 of 3 failed on the merged, uncorrected code | `docs/evidence/p06/authz-carry-forward/before-uncorrected-merge.txt` |
 | Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p06/web-typecheck.txt` |
 | Web production build | **PASS** | `docs/evidence/p06/web-build.txt` |
@@ -207,18 +209,18 @@ Each journey step is captured at desktop (1440 px) and narrow (390 px) width, wi
 
 | Item | Value |
 |---|---|
-| File | `docs/evidence/p06/repomix-p06-240950f.xml` |
-| SHA-256 | `ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072` (`repomix-p06-240950f.xml.sha256`) |
-| Source | Tested commit `240950f4f28ea9d46272c4838675519d79dfa9bd` (clean worktree) |
-| Files packed | 222 |
+| File | `docs/evidence/p06/repomix-p06-e52ab62.xml` |
+| SHA-256 | `2c44750f3413426be1af0196cd5b26765f6d67e32de79eb93b2b051d08d43732` (`repomix-p06-e52ab62.xml.sha256`) |
+| Source | Tested commit `e52ab620dd69420cc3824ebb85e8c636ea1ec9f3` (clean worktree) |
+| Files packed | 223 |
 | Security scan | clean (no suspicious files) |
 | Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
 
-The prepared Repomix `repomix-p06-977fde0.xml` (`d2ee9b4c…776a`) stays in history.
+The prepared Repomix `repomix-p06-977fde0.xml` (`d2ee9b4c…776a`) and the intermediate `repomix-p06-240950f.xml` (`ea18bc86…9072`) stay in history.
 
 ## Requested reviewer disposition
 
-* **Phase acceptance:** please review P06 at tested commit `240950f4f28ea9d46272c4838675519d79dfa9bd` and record a formal accept or reject at the phase acceptance gate.
+* **Phase acceptance:** please review P06 at tested commit `e52ab620dd69420cc3824ebb85e8c636ea1ec9f3` and record a formal accept or reject at the phase acceptance gate.
 * **P06-DEV-001:** please choose option (a) or (b) under *Data-model alignment*.
 * **Outstanding limitations:** please confirm whether P06-L12, P06-L13 and P06-L14 are acceptable as recorded (non-blocking).
 * **Merge:** the PR for `p06-improvement-tracking` targets `main` and stays unmerged until P06 is formally accepted.

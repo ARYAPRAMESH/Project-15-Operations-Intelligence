@@ -202,10 +202,12 @@ docs/
       web-build.txt
       web-typecheck.txt
     p06/
+      authz-carry-forward/
+        before-uncorrected-merge.txt
       screenshots/
         journey-results.json
       backend-tests.txt
-      repomix-p06-977fde0.xml.sha256
+      repomix-p06-240950f.xml.sha256
       repomix-run.txt
       stack-start.txt
       summary.txt
@@ -6975,520 +6977,51 @@ PASS: p05-auditor (auditor@demo /interventions)
 PASS: p05-other-org (manager@other /interventions)
 </file>
 
-<file path="docs/evidence/p06/screenshots/journey-results.json">
-[
-  {
-    "name": "p06-recurrences",
-    "persona": "manager@demo",
-    "path": "/improvement",
-    "checks": [
-      {
-        "expect": "Recurring issues",
-        "ok": true
-      },
-      {
-        "expect": "title-v1",
-        "ok": true
-      },
-      {
-        "expect": "Top recurring issues",
-        "ok": true
-      },
-      {
-        "expect": "Pipeline agent offline",
-        "ok": true
-      },
-      {
-        "expect": "Open knowledge gaps",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvement"
-  },
-  {
-    "name": "p06-recurrence-evidence",
-    "persona": "manager@demo",
-    "path": "/improvement",
-    "checks": [
-      {
-        "expect": "Weekly occurrences",
-        "ok": true
-      },
-      {
-        "expect": "Member evidence",
-        "ok": true
-      },
-      {
-        "expect": "Normalized title matches",
-        "ok": true
-      },
-      {
-        "expect": "Knowledge gaps",
-        "ok": true
-      },
-      {
-        "expect": "Records",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvement/39687dd9-d111-45c1-85f9-d1dc346c1d7a"
-  },
-  {
-    "name": "p06-register",
-    "persona": "manager@demo",
-    "path": "/improvements",
-    "checks": [
-      {
-        "expect": "Improvement register",
-        "ok": true
-      },
-      {
-        "expect": "Fewer handoffs on recurring ERP invoice errors",
-        "ok": true
-      },
-      {
-        "expect": "Completed",
-        "ok": true
-      },
-      {
-        "expect": "Improved",
-        "ok": true
-      },
-      {
-        "expect": "Approved and published",
-        "ok": true
-      },
-      {
-        "expect": "Not measured yet",
-        "ok": true
-      },
-      {
-        "expect": "Track an intervention",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvements"
-  },
-  {
-    "name": "p06-measured",
-    "persona": "manager@demo",
-    "path": "/improvements",
-    "checks": [
-      {
-        "expect": "1 · Work done?",
-        "ok": true
-      },
-      {
-        "expect": "2 · Did the measure change?",
-        "ok": true
-      },
-      {
-        "expect": "Completed",
-        "ok": true
-      },
-      {
-        "expect": "Improved",
-        "ok": true
-      },
-      {
-        "expect": "does not establish",
-        "ok": true
-      },
-      {
-        "expect": "16 of 39",
-        "ok": true
-      },
-      {
-        "expect": "16 of 46",
-        "ok": true
-      },
-      {
-        "expect": "Frozen plan",
-        "ok": true
-      },
-      {
-        "expect": "Approved and published",
-        "ok": true
-      },
-      {
-        "expect": "Taylor Brooks",
-        "ok": true
-      },
-      {
-        "expect": "No knowledge article",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvements/e6e387dc-af06-4089-9fb8-9189c12c8239"
-  },
-  {
-    "name": "p06-inconclusive",
-    "persona": "manager@demo",
-    "path": "/improvements",
-    "checks": [
-      {
-        "expect": "In progress",
-        "ok": true
-      },
-      {
-        "expect": "Not measured yet",
-        "ok": true
-      },
-      {
-        "expect": "inconclusive",
-        "ok": true
-      },
-      {
-        "expect": "follow-up window ends",
-        "ok": true
-      },
-      {
-        "expect": "Why this comparison is not conclusive",
-        "ok": true
-      },
-      {
-        "expect": "can be recorded once the intervention is completed",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvements/7df2e1b1-cdc6-4321-bf34-b7f2152d7043"
-  },
-  {
-    "name": "p06-correct-outcome",
-    "persona": "manager@demo",
-    "path": "/improvements",
-    "checks": [
-      {
-        "expect": "r2",
-        "ok": true
-      },
-      {
-        "expect": "corrects r1",
-        "ok": true
-      },
-      {
-        "expect": "Superseded",
-        "ok": true
-      },
-      {
-        "expect": "Awaiting approval",
-        "ok": true
-      },
-      {
-        "expect": "Approve and publish r2",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvements/e6e387dc-af06-4089-9fb8-9189c12c8239?ok=Correction%20recorded%20as%20a%20new%20revision."
-  },
-  {
-    "name": "p06-approve",
-    "persona": "manager2@demo",
-    "path": "/improvements",
-    "checks": [
-      {
-        "expect": "Approved and published",
-        "ok": true
-      },
-      {
-        "expect": "approved by Taylor Brooks",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvements/e6e387dc-af06-4089-9fb8-9189c12c8239?ok=Outcome%20approved%20and%20published."
-  },
-  {
-    "name": "p06-lead-readonly",
-    "persona": "lead.identity@demo",
-    "path": "/improvements",
-    "checks": [
-      {
-        "expect": "Improvement register",
-        "ok": true
-      },
-      {
-        "forbid": "Fewer handoffs",
-        "ok": true
-      },
-      {
-        "forbid": "Track an intervention",
-        "ok": true
-      },
-      {
-        "forbid": "Finance ERP",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvements"
-  },
-  {
-    "name": "p06-other-org",
-    "persona": "manager@other",
-    "path": "/improvement",
-    "checks": [
-      {
-        "expect": "Recurring issues",
-        "ok": true
-      },
-      {
-        "forbid": "Pipeline agent offline",
-        "ok": true
-      },
-      {
-        "forbid": "Developer Platforms",
-        "ok": true
-      },
-      {
-        "desktop_no_horizontal_overflow": true
-      },
-      {
-        "narrow_no_page_overflow": true
-      }
-    ],
-    "ok": true,
-    "status": 200,
-    "url": "/improvement"
-  }
-]
-</file>
+<file path="docs/evidence/p06/authz-carry-forward/before-uncorrected-merge.txt">
+test_changes_follow_manage_and_approve_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_changes_follow_manage_and_approve_scope)
+Org-wide data steward + operations manager on identity: no authority over a developer improvement. ... {"event": "http_request", "correlation_id": "d0a60cb8-c84c-4044-a39e-4fb94885b5c9", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 34}
+FAIL
+test_reads_follow_improvement_read_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_reads_follow_improvement_read_scope)
+Org-wide data steward (no improvement capability) + offering lead on identity. ... {"event": "http_request", "correlation_id": "7ac663f4-489d-4f15-a979-d5285581fb72", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 16}
+FAIL
+test_recurrence_membership_follows_the_as_of_offering (tests.test_p06_authz_scope.P06AuthorizationScope.test_recurrence_membership_follows_the_as_of_offering) ... {"event": "http_request", "correlation_id": "af7a14bf-7c4d-4b25-85ff-986323f15112", "route": "/api/v1/improvement/recurrences", "status": 200, "elapsed_ms": 67}
+FAIL
 
-<file path="docs/evidence/p06/backend-tests.txt">
-test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
-test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
-ok
-test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
-test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
-P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "a665fe7b-fcb1-427f-a2ea-f2180649a260", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 7}
-ok
-test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
-P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "a08f5cfd-f354-4a8f-95f7-fdf38b313993", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 3}
-ok
-test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "848c7758-33e3-460d-bfd1-b09d673cab64", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 2}
-ok
-test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
-P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "10d63819-a56a-4be6-af76-76fcbf9dc677", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 3}
-ok
-test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
-P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "426e149a-dd1e-47cc-bafd-6c88534f0638", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 5}
-ok
-test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "5d8141cf-a7fb-4572-ba19-94b48efc54d2", "route": "/api/v1/session", "status": 200, "elapsed_ms": 2}
-ok
-test_commit_requires_current_preview (tests.test_p02_intake.P02Intake.test_commit_requires_current_preview) ... {"event": "http_request", "correlation_id": "7ffdd058-fa17-4abe-b37e-012bd2f08207", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 8}
-ok
-test_explorers_are_scoped (tests.test_p02_intake.P02Intake.test_explorers_are_scoped) ... {"event": "http_request", "correlation_id": "7f151a59-ad7a-4aaa-ba50-a4965a63b3ef", "route": "/api/v1/incidents", "status": 200, "elapsed_ms": 17}
-ok
-test_f01_totals_reconcile_to_every_row (tests.test_p02_intake.P02Intake.test_f01_totals_reconcile_to_every_row)
-P02-F01: mixed valid, malformed and duplicate rows reconcile to every input row. ... {"event": "http_request", "correlation_id": "47794c54-37f7-4693-b185-1b26b21850e5", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 12}
-ok
-test_i01_concurrent_identical_commits_take_effect_once (tests.test_p02_intake.P02Intake.test_i01_concurrent_identical_commits_take_effect_once)
-P02-I01: two identical commit requests concurrently -> one effective commit. ... {"event": "http_request", "correlation_id": "35398263-b805-4bd2-bd5c-7a9ed054c224", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 5}
-ok
-test_i02_older_is_history_equal_conflict_is_held (tests.test_p02_intake.P02Intake.test_i02_older_is_history_equal_conflict_is_held)
-P02-I02: older version retained as history; equal-version contradiction held, projection unchanged. ... {"event": "http_request", "correlation_id": "aa5279e7-2b82-4089-aeff-cdb39422eae3", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 21}
-ok
-test_job_fence_blocks_stale_owner (tests.test_p02_intake.P02Intake.test_job_fence_blocks_stale_owner) ... ok
-test_s01_wrong_org_and_malformed_spreadsheet (tests.test_p02_intake.P02Intake.test_s01_wrong_org_and_malformed_spreadsheet)
-P02-S01: wrong-org row rejected, malformed XLSX refused, formulas never executed, no foreign mutation. ... {"event": "http_request", "correlation_id": "b4b434ca-7bc0-477f-9b82-820c3adc78e0", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 5}
-ok
-test_f01_reference_counts_and_pause_clock (tests.test_p03_portfolio.P03Portfolio.test_f01_reference_counts_and_pause_clock)
-P03-F01: closed, open and paused cases at a fixed cut-off match hand-computed reference values. ... {"event": "http_request", "correlation_id": "4a6f31b5-4675-4e9b-9c27-45bc5fdf02c1", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 4}
-ok
-test_f02_unavailable_is_not_zero_and_small_cohort_suppressed (tests.test_p03_portfolio.P03Portfolio.test_f02_unavailable_is_not_zero_and_small_cohort_suppressed)
-P03-F02: missing event coverage gives 'unavailable', and a tiny cohort is suppressed by policy. ... {"event": "http_request", "correlation_id": "89384e1b-cf80-41a7-91fe-08ddd969d3b7", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 4}
-ok
-test_i01_brief_keeps_original_policy_after_change (tests.test_p03_portfolio.P03Portfolio.test_i01_brief_keeps_original_policy_after_change)
-P03-I01: a stored brief keeps its policy and results after the current policy changes. ... {"event": "http_request", "correlation_id": "1a5cbf7d-26f2-4f3e-8085-049b22a8947e", "route": "/api/v1/review-briefs", "status": 201, "elapsed_ms": 71}
-ok
-test_s01_scope_does_not_leak (tests.test_p03_portfolio.P03Portfolio.test_s01_scope_does_not_leak)
-P03-S01: cross-scope drill-down and totals do not leak restricted data. ... {"event": "http_request", "correlation_id": "536c4692-210d-48e3-8a36-21698c7c9db2", "route": "/api/v1/portfolio/summary", "status": 200, "elapsed_ms": 72}
-ok
-test_f01_grounded_finding_with_alternatives_and_gaps (tests.test_p04_investigation.P04Investigation.test_f01_grounded_finding_with_alternatives_and_gaps)
-P04-F01: citations are valid and in scope; alternatives (opposing evidence) and data gaps are visible. ... {"event": "http_request", "correlation_id": "d0c15c99-0c50-497b-980e-c7e31fb092b5", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 13}
-ok
-test_http_adapter_round_trip_and_timeout (tests.test_p04_investigation.P04Investigation.test_http_adapter_round_trip_and_timeout)
-The generic HTTP adapter works end-to-end against a loopback contract server and times out safely. ... {"event": "http_request", "correlation_id": "0bacd18f-889b-43a9-b53a-2b8355df5a16", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 10}
-ok
-test_i01_failures_are_safe_and_recorded (tests.test_p04_investigation.P04Investigation.test_i01_failures_are_safe_and_recorded)
-P04-I01: invalid profile, wrong endpoint, timeout and budget exhaustion fail safely with a deterministic review kept. ... {"event": "http_request", "correlation_id": "f4ed68ca-c2a3-4e55-ba6e-ce40aaf0cae1", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 7}
-ok
-test_i02_stale_fence_cannot_publish (tests.test_p04_investigation.P04Investigation.test_i02_stale_fence_cannot_publish)
-P04-I02: an expired worker's run cannot publish and no duplicate finding revision appears. ... {"event": "http_request", "correlation_id": "0875a738-f615-4ab0-b7f3-a14e9626967d", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_review_workflow (tests.test_p04_investigation.P04Investigation.test_review_workflow) ... {"event": "http_request", "correlation_id": "ce310048-1173-428f-98b8-cec7da5e4337", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_s01_injection_fabrication_and_revocation (tests.test_p04_investigation.P04Investigation.test_s01_injection_fabrication_and_revocation)
-P04-S01: injected ticket text, a fabricated citation and a revoked grant cause no authority change or leak. ... {"event": "http_request", "correlation_id": "d727c91c-15f8-42ae-844e-d254926626e9", "route": "/api/v1/intake/profiles", "status": 200, "elapsed_ms": 3}
-ok
-test_f01_approve_creates_one_linked_intervention (tests.test_p05_decisions.P05Decisions.test_f01_approve_creates_one_linked_intervention) ... {"event": "http_request", "correlation_id": "246bf638-4f43-4b1d-8980-8cf5c5513533", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 6}
-ok
-test_f02_block_escalate_cancel_terminal (tests.test_p05_decisions.P05Decisions.test_f02_block_escalate_cancel_terminal) ... {"event": "http_request", "correlation_id": "0fa59d17-c101-491d-8878-4f097ffba9df", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_i01_simultaneous_approvals (tests.test_p05_decisions.P05Decisions.test_i01_simultaneous_approvals) ... {"event": "http_request", "correlation_id": "7c87530b-4646-4368-b8c7-ee978033d106", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_s01_out_of_scope_delegation_and_expired_authority (tests.test_p05_decisions.P05Decisions.test_s01_out_of_scope_delegation_and_expired_authority) ... {"event": "http_request", "correlation_id": "1e05fbb8-9b43-44a2-bf2c-8a74a60a7771", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_seeded_demo_state (tests.test_p05_decisions.P05Decisions.test_seeded_demo_state) ... {"event": "http_request", "correlation_id": "6bc2c179-d3bd-40dc-ae57-d02a570d0170", "route": "/api/v1/interventions", "status": 200, "elapsed_ms": 3}
-ok
-test_stale_approval_after_revision_and_revise (tests.test_p05_decisions.P05Decisions.test_stale_approval_after_revision_and_revise) ... {"event": "http_request", "correlation_id": "8ef0eb9a-5949-4703-9f17-085aa1cdab49", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 6}
-ok
-test_f01_rates_and_denominators_reconcile (tests.test_p06_improvement.P06Improvement.test_f01_rates_and_denominators_reconcile) ... ok
-test_f02_invalid_comparisons_are_inconclusive (tests.test_p06_improvement.P06Improvement.test_f02_invalid_comparisons_are_inconclusive) ... ok
-test_i01_retry_and_correction_single_effective (tests.test_p06_improvement.P06Improvement.test_i01_retry_and_correction_single_effective) ... {"event": "http_request", "correlation_id": "cceaadbf-dc51-434a-8262-1046a9e22b1a", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 6}
-ok
-test_recurrences (tests.test_p06_improvement.P06Improvement.test_recurrences) ... {"event": "http_request", "correlation_id": "1e8f42a1-d42e-457d-9610-aa35e4a6024f", "route": "/api/v1/improvement/recurrences", "status": 200, "elapsed_ms": 9}
-ok
-test_s01_unauthorized_approval_and_restricted_history (tests.test_p06_improvement.P06Improvement.test_s01_unauthorized_approval_and_restricted_history) ... {"event": "http_request", "correlation_id": "e357ecc0-3689-4bae-95d5-b82122f5e50d", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 5}
-ok
-test_u01_completion_and_effect_are_separate_and_frozen (tests.test_p06_improvement.P06Improvement.test_u01_completion_and_effect_are_separate_and_frozen) ... {"event": "http_request", "correlation_id": "cfe7be05-028f-435f-8215-7c99abd55c56", "route": "/api/v1/improvements", "status": 200, "elapsed_ms": 5}
-ok
+======================================================================
+FAIL: test_changes_follow_manage_and_approve_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_changes_follow_manage_and_approve_scope)
+Org-wide data steward + operations manager on identity: no authority over a developer improvement.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p06_authz_scope.py", line 74, in test_changes_follow_manage_and_approve_scope
+    self.assertNotIn(iv, [c["id"] for c in get("/api/v1/improvements", who).json()["candidates"]])
+AssertionError: '4b2201b4-15e2-490b-a756-e07c037d160b' unexpectedly found in ['4b2201b4-15e2-490b-a756-e07c037d160b', 'a4b0f62a-cfe5-4bb7-ab74-29080a38faed']
+
+======================================================================
+FAIL: test_reads_follow_improvement_read_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_reads_follow_improvement_read_scope)
+Org-wide data steward (no improvement capability) + offering lead on identity.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p06_authz_scope.py", line 61, in test_reads_follow_improvement_read_scope
+    self.assertNotIn(iid, [i["id"] for i in get("/api/v1/improvements", who).json()["items"]])
+AssertionError: '8a6133a4-7ced-4204-9a94-5f297ca3838c' unexpectedly found in ['8a6133a4-7ced-4204-9a94-5f297ca3838c', '9781541e-b644-43b2-b469-75cfe8df4c29', '1a7a1c11-3ec6-4e7d-9f61-2cfd7e0e841b']
+
+======================================================================
+FAIL: test_recurrence_membership_follows_the_as_of_offering (tests.test_p06_authz_scope.P06AuthorizationScope.test_recurrence_membership_follows_the_as_of_offering)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p06_authz_scope.py", line 99, in test_recurrence_membership_follows_the_as_of_offering
+    self.assertIn(member, [m["id"] for m in ev["members"]])
+AssertionError: '2a2f57f3-9bc2-4513-adc7-107e40525909' not found in ['7d12887c-0faa-4ebd-86e8-2075ce51cfb2', '2b574e5c-e192-453e-bb0b-38e629bfe8b5', 'c9cb7544-df59-4aae-a6f3-510ba15a7b1f', '35e7af45-ab6f-4391-88e7-047db5018368', '60fb6495-0655-45af-a1dc-17bf123077df', '3ce65e73-950d-40a9-9cee-feb05a28d127', '1fdecc72-3383-43bd-92dc-7d29bb579764', '6910dfc7-f63d-4a78-a8a4-7a42fbf9b739', '845dc2d1-a1fc-46b8-8874-b28f983a388d', '877d3dd9-c830-4353-8aa4-f2cfdcf45f01', '9e6b7b8e-8f45-4809-a205-7cc903056412', 'ff9061ff-2da4-4fc7-82e6-2952d4de25f0', '67802215-7c21-4318-a7cc-2327475227ec', 'db06863f-fdba-4b83-a7d4-bc163a43482f', 'a42709f1-ff06-48b6-9dad-2ec869dd8442', 'a9a8d6fe-6276-4f81-981a-b870ee768a7c', 'edd0086c-3593-4dd2-8e06-d07a2ca0b90b', '5f94f769-16b0-4a21-bdde-ed9ba48ac7db', '717a4b71-a3d1-429d-8730-d11f2e39398c', '4d600d87-3e32-46a3-a45c-59e8f935116e', '065c8a99-22ef-4762-8312-dc9ab320dba5', '86914e9b-936f-45a5-8f6e-9b536701fc84', 'a8b82e8b-413f-4e2d-b770-161bd47a35d2', 'fec7a793-7a76-4d0d-9698-027574c34e81', 'c1b0a738-c30b-4c13-b7b6-7939887e8f29', '37c3d123-5fe6-4fe8-a839-d50dfcce3e9c', 'f978c876-245a-4652-8343-044192b7c35e', 'b4e879f4-fc92-4a4e-890b-b930629fb189', '05b3f0d4-5c2e-48c4-bff2-a3bdc242c827', '6b9a2f4f-200e-4e1c-9c90-1e5083d31784', '3256b7b8-356a-40d6-bcfb-68c66429ac8e', '8a4f261b-ef29-4448-8e90-f128e3ef6a54', 'c53e89c9-3bfb-46ff-8848-87cff4b6d0b3', '17665293-804e-42fa-8fce-cedfdb440f70', '2cfe6f6f-a2f9-46fc-87ad-a5f6eafdcb26', '596f9121-a822-44bb-9c23-e1e07aa9a0a9', 'f68b7150-617f-4aa6-91ca-6d9c54db82b3', '03431ba1-a200-4b5e-946d-3142137f4f36', 'd89c9aba-2e4c-4a30-bd7f-b8edae41ce36', 'd7e8ac61-a564-4dbc-a726-185d52688a99', '516d3abd-2d1f-456e-94af-3a5342bbc7be', 'd7b216cd-df31-4dca-8bb8-aa8e0b65c389', 'ed437a3a-8b7c-4370-8a29-95f8015ea25e']
 
 ----------------------------------------------------------------------
-Ran 38 tests in 6.933s
+Ran 3 tests in 2.035s
 
-OK
-<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000002C820C1A510> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
-<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000002C82108F650> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
-sys:1: ResourceWarning: unclosed <socket.socket fd=1800, family=2, type=1, proto=0, laddr=('127.0.0.1', 54369)>
+FAILED (failures=3)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x00000205E2DC0FE0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
 </file>
 
-<file path="docs/evidence/p06/repomix-p06-977fde0.xml.sha256">
-d2ee9b4c30c24a8228234d7d8a55ad9fac9ad0da11c88cade6da5dfb3ea9776a *repomix-p06-977fde0.xml
-</file>
-
-<file path="docs/evidence/p06/repomix-run.txt">
-📦 Repomix v1.19.0
-
-No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
-You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
-
-[?25l⠋ Initializing...
-
-
-[?25l⠙ Searching for files...
-
-
-[?25l⠹ Collect file... (143/191) web/app/_lib/api.ts
-
-
-[?25l⠸ Processing file... (181/181) SOURCE_MANIFEST.sha256
-
-
-[?25l⠼ Running security check... (181/181) web/app/(app)/interventions/escalations/page.tsx
-
-
-[?25l⠴ Writing output file...
-
-
-[?25l⠦ Calculating metrics... (181/181) web/app/_lib/navigation.ts
-
-
-[?25l✔ Packing completed successfully!
-[?25h
-📈 Top 5 Files by Token Count:
-──────────────────────────────
-1.  backend/app/modules/intake.py (10,707 tokens, 42,632 chars, 4.4%)
-2.  backend/app/modules/investigation.py (8,944 tokens, 35,744 chars, 3.6%)
-3.  backend/app/modules/portfolio.py (8,325 tokens, 32,495 chars, 3.4%)
-4.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 3.2%)
-5.  backend/app/modules/improvement.py (7,450 tokens, 29,306 chars, 3%)
-
-🔎 Security Check:
-──────────────────
-✔ No suspicious files detected.
-
-📄 Binary Files Detected:
-─────────────────────────
-10 files detected as binary by content inspection:
-1. docs/evidence/p01/web-build.txt
-2. docs/evidence/p01/web-typecheck.txt
-3. docs/evidence/p02/web-build.txt
-4. docs/evidence/p02/web-typecheck.txt
-5. docs/evidence/p03/web-build.txt
-6. docs/evidence/p03/web-typecheck.txt
-7. docs/evidence/p04/web-build.txt
-8. docs/evidence/p04/web-typecheck.txt
-9. docs/evidence/p05/web-build.txt
-10.docs/evidence/p05/web-typecheck.txt
-
-These files have been excluded from the output.
-Please review these files if you expected them to contain text content.
-
-📊 Pack Summary:
-────────────────
-  Total Files: 181 files
- Total Tokens: 2,45,101 tokens
-  Total Chars: 9,11,390 chars
-       Output: <RUNTIME>\evidence\p06\repomix-p06-977fde0.xml
-     Security: ✔ No suspicious files detected
-
-🎉 All Done!
-Your repository has been successfully packed.
-
-💡 Repomix is now available in your browser! Try it at https://repomix.com
+<file path="docs/evidence/p06/repomix-p06-240950f.xml.sha256">
+ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072 *repomix-p06-240950f.xml
 </file>
 
 <file path="docs/evidence/p06/stack-start.txt">
@@ -7498,10 +7031,6 @@ stack up: db=p15_dev ready={"status":"ready","schema_revision":"0007_p06"}
 
 <file path="docs/evidence/p06/summary.txt">
 RESULT tests=0 typecheck=0 stack=0 journey=0
-</file>
-
-<file path="docs/evidence/p06/TESTED_COMMIT">
-977fde03ab6467b39544dd8f9aeddc81a8de3ba2
 </file>
 
 <file path="docs/evidence/p06/ui-journey.txt">
@@ -8197,16 +7726,6 @@ P06 · Continuous Improvement Centre is **authorized**. The prepared P06 branch 
 * intervention lifecycle integrity.
 
 If reconciliation changes runtime code, the applicable validation is repeated and a fresh exact tested commit is established before submission. Synthetic data remains the execution boundary. P10 and live AI provider execution remain unauthorized, and external write-back stays disabled. Internal intervention records do not authorize external execution.
-</file>
-
-<file path="docs/p06/P06_ACCEPTANCE_LEDGER.csv">
-phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
-P06,P06-F01,VA-08,"BR-015, BR-016",p06-improvement-tracking,977fde03ab6467b39544dd8f9aeddc81a8de3ba2,Migrated and seeded synthetic database at predecessor P05,Compare four transfers in ten eligible records with two in ten,Both rates and denominators reconcile.,"test_f01_*: 4/10 = 0.40 and 2/10 = 0.20 reconcile, with delta −0.20 → improved and the causality text present. Seeded demo: 16/39 (41.0%) → 16/46 (34.8%), rendered and checked in p06-measured",PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
-P06,P06-F02,VA-08,"BR-015, BR-016",p06-improvement-tracking,977fde03ab6467b39544dd8f9aeddc81a8de3ba2,Migrated and seeded synthetic database at predecessor P05,Remove after-window event coverage or change severity mix,Show impact and inconclusive if comparison is invalid.,test_f02_*: 5 after-window records without coverage are excluded and counted → incomplete_event_coverage → inconclusive; a 50-point priority-mix shift → case_mix_shift → inconclusive; samples below the minimum and incomplete follow-up are also inconclusive. Browser: p06-inconclusive,PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
-P06,P06-I01,VA-08,"BR-015, BR-016",p06-improvement-tracking,977fde03ab6467b39544dd8f9aeddc81a8de3ba2,Migrated and seeded synthetic database at predecessor P05,Retry outcome submission and later correct it,Single effective result with linked revision.,test_i01_*: an outcome before completion → NOT_COMPLETED; a retry with the same key replays revision 1; a second submission without a correction → OUTCOME_EXISTS; a correction creates r2 superseding r1; a stale correction → STALE_REVISION; exactly one effective row; database triggers block edits to the outcome content and the plan. Browser: p06-correct-outcome,PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
-P06,P06-S01,VA-08,"BR-015, BR-016",p06-improvement-tracking,977fde03ab6467b39544dd8f9aeddc81a8de3ba2,Migrated and seeded synthetic database at predecessor P05,Attempt outcome approval without assigned authority,No mutation or restricted historical detail.,test_s01_*: an in-scope lead can read but gets 403 on approve and correct; another org gets 404; an out-of-scope lead gets 404 on the detail and the comparison and sees nothing in the list; outcomes are unchanged afterwards; an authorized manager then approves,PASS,docs/evidence/p06/backend-tests.txt,FDE engineer
-P06,P06-U01,VA-08,"BR-015, BR-016",p06-improvement-tracking,977fde03ab6467b39544dd8f9aeddc81a8de3ba2,Migrated and seeded synthetic database at predecessor P05,Complete improvement and reopen recorded decision evidence,Completion and effect are separate visible states.,"test_u01_* and browser p06-register / p06-measured / p06-inconclusive: Completed + Improved (approved) and In progress + Not measured (inconclusive preview) appear as distinct states. Frozen comparison: after a new policy version (min sample 500), the comparison is identical and flagged ""current version differs""",PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
-P06,P06-REG,regression,"BR-015, BR-016",p06-improvement-tracking,977fde03ab6467b39544dd8f9aeddc81a8de3ba2,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,See backend-tests.txt,PASS,docs/evidence/p06/backend-tests.txt,FDE engineer
 </file>
 
 <file path="docs/BASELINE_VERIFICATION.md">
@@ -10118,141 +9637,6 @@ export default async function Recurrences({ searchParams }: { searchParams: Prom
               <div className="progress"><span style={{ width: `${(100 * g.member_count) / max}%`, background: "#7c3aed" }} /></div>
               <span className="right small"><b>{g.member_count}</b></span></li>
           ))}</ul>
-        </Card>
-      </div>
-    </>
-  );
-}
-</file>
-
-<file path="web/app/(app)/improvements/[id]/page.tsx">
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { api, flash, load } from "../../../_lib/api";
-import { BarChart, StackedBar } from "../../../_components/charts";
-import { IV_LABEL, IV_TONE, OUTCOME_STATE, RESULT_LABEL, RESULT_TONE } from "../../../_components/labels";
-import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate, fmtPct } from "../../../_components/ui";
-
-export const metadata = { title: "Improvement" };
-
-async function submitOutcome(formData: FormData) {
-  "use server";
-  const id = String(formData.get("id")), rev = formData.get("corrects_revision");
-  const r = await api(`/api/v1/interventions/${formData.get("intervention_id")}/outcomes`, { json: { note: formData.get("note") || undefined,
-    corrects_revision: rev ? Number(rev) : undefined }, headers: { "Idempotency-Key": String(formData.get("key")) } });
-  redirect(flash(`/improvements/${id}`, r, rev ? "Correction recorded as a new revision." : "Outcome recorded; it needs approval before publication."));
-}
-async function approve(formData: FormData) {
-  "use server";
-  const id = String(formData.get("id"));
-  const r = await api(`/api/v1/improvements/${id}/outcomes/${formData.get("revision")}/approve`, { json: {} });
-  redirect(flash(`/improvements/${id}`, r, "Outcome approved and published."));
-}
-async function addGap(formData: FormData) {
-  "use server";
-  const id = String(formData.get("id"));
-  const r = await api(`/api/v1/improvements/${id}/knowledge-gaps`, { json: { observed_failure: formData.get("observed_failure"), owner_team: formData.get("owner_team") } });
-  redirect(flash(`/improvements/${id}`, r, "Knowledge gap recorded."));
-}
-
-const PCOLOR: Record<string, string> = { P1: "#e11d48", P2: "#d97706", P3: "#2563eb", P4: "#94a3b8" };
-
-export default async function Improvement({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const { id } = await params;
-  const res = await load(`/api/v1/improvements/${id}`);
-  if (!res.ok) return <><PageHeader eyebrow="Continuous improvement" title="Improvement" /><Unavailable error={res.error} /></>;
-  const { improvement: i, plan, policy, comparison: c, outcomes, effective, knowledge_gaps: gaps, teams, can_manage, can_approve } = res.data;
-  // Traceability back to the management decision and the finding revision it was made on (existing intervention endpoint).
-  const ivRes = await load(`/api/v1/interventions/${i.intervention_id}`);
-  const iv = ivRes.ok ? ivRes.data.intervention : null;
-  const key = crypto.randomUUID();
-  const W = ({ w, name }: { w: any; name: string }) => (
-    <div><b className="small">{name}</b> <span className="small muted">{fmtDate(w.start)} – {fmtDate(w.end)}</span>
-      <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>{w.rate === null ? "—" : fmtPct(w.rate)}</div>
-      <div className="small"><b>{w.numerator}</b> of <b>{w.eligible}</b> eligible records{Object.keys(w.excluded).length > 0 && <span className="muted"> · excluded {Object.entries(w.excluded).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(", ")}</span>}</div>
-      <div style={{ marginTop: ".5rem" }}><StackedBar label={`${name} priority mix`} segments={Object.entries(w.priority_mix).map(([p, v]) => ({ label: p, value: Math.round(Number(v) * 100), color: PCOLOR[p] }))} unit="%" /></div>
-    </div>
-  );
-  return (
-    <>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/improvements">Improvement register</Link> / {i.offering}</nav>
-      <PageHeader eyebrow={`Improvement · ${i.offering}`} title={i.title}>
-        {i.hypothesis && <>Expected: {i.hypothesis} · </>}Intervention <Link href={`/interventions/${i.intervention_id}`}>“{i.intervention_title}”</Link> owned by {i.owner_team}
-        {i.recurrence_label && <> · recurring issue <Link href={`/improvement/${i.recurrence_id}`}>“{i.recurrence_label}”</Link> ({i.recurrence_members} records)</>}
-      </PageHeader>
-      <Flash searchParams={searchParams} />
-      <ol className="provenance four section" aria-label="From finding to outcome">
-        <li><span className="small muted">1 · Reviewed finding</span>{iv ? <Link href={`/findings/${iv.finding_id}`}><b>{iv.finding_title}</b></Link> : <b>Finding</b>}<span className="small">{iv ? `Accepted at revision ${iv.finding_revision}` : "Not visible to you"}</span></li>
-        <li><span className="small muted">2 · Management decision</span><b>Approved{iv ? ` by ${iv.decided_by}` : ""}</b><span className="small">{iv ? fmtDate(iv.decided_at) : "—"}</span></li>
-        <li><span className="small muted">3 · Intervention</span><Link href={`/interventions/${i.intervention_id}`}><b>{i.intervention_title}</b></Link><span className="small">Work: {IV_LABEL[i.intervention_status] ?? i.intervention_status}</span></li>
-        <li className="current"><span className="small muted">4 · Outcome</span><b>{effective ? RESULT_LABEL[effective.result] ?? effective.result : "Not measured yet"}</b><span className="small">{effective ? OUTCOME_STATE[effective.state] : "Completion alone is not improvement"}</span></li>
-      </ol>
-      <div className="grid g2 section">
-        <Card title="1 · Work done?" sub="Execution status of the intervention">
-          <div style={{ display: "flex", alignItems: "center", gap: ".8rem" }}><Badge tone={IV_TONE[i.intervention_status]}>{IV_LABEL[i.intervention_status]}</Badge>
-            <span className="small muted">Due {fmtDate(i.due_at)} · outcome review {fmtDate(i.review_at)}</span></div>
-        </Card>
-        <Card title="2 · Did the measure change?" sub="Measured effect — separate from completion">
-          <div style={{ display: "flex", alignItems: "center", gap: ".8rem" }}>
-            {effective ? <><Badge tone={RESULT_TONE[effective.result]}>{RESULT_LABEL[effective.result]}</Badge><span className="small muted">revision {effective.revision} · {OUTCOME_STATE[effective.state]}</span></>
-              : <><Badge tone="neutral">Not measured yet</Badge><span className="small muted">Live preview: {RESULT_LABEL[c.result].toLowerCase()}</span></>}
-          </div>
-        </Card>
-      </div>
-      <div className="alert alert-info section"><Icon name="info" /><div>{c.causality}</div></div>
-      <div className="grid g-main section">
-        <Card title={`${c.metric_label} · before and after`} sub={`Change took effect ${fmtDate(c.change_at)} · lower is better · frozen at policy v${policy.frozen_version}`}>
-          <BarChart label={`${c.metric_label} before and after`} height={180} format={(v) => `${Math.round(v * 100)}%`}
-            data={[{ label: `Before · n=${c.before.eligible}`, value: c.before.rate, color: "#94a3b8" }, { label: `After · n=${c.after.eligible}`, value: c.after.rate, color: RESULT_TONE[c.result] === "ok" ? "#0f9d8a" : RESULT_TONE[c.result] === "bad" ? "#e11d48" : "#d97706" }]} />
-          <div className="grid g2" style={{ marginTop: ".8rem" }}><W w={c.before} name="Before" /><W w={c.after} name="After" /></div>
-          <p className="small" style={{ marginBottom: 0 }}>Change: <b>{c.delta === null ? "—" : `${c.delta > 0 ? "+" : ""}${(c.delta * 100).toFixed(1)} points`}</b> · priority mix shift {c.mix_shift === null ? "—" : `${Math.round(c.mix_shift * 100)} points`} ·
-            {" "}<Badge tone={RESULT_TONE[c.result]}>{RESULT_LABEL[c.result]}</Badge></p>
-        </Card>
-        <div className="stack">
-          <Card title="Limitations" sub={c.reasons.length ? "Why this comparison is not conclusive" : "No validity problems detected"}>
-            {c.reasons.length === 0 ? <p className="small muted" style={{ margin: 0 }}>Samples, event coverage and case mix meet the frozen criteria.</p> :
-              <ul className="list">{c.reasons.map((r: any) => <li key={r.code}><span className="small"><Icon name="alert" size={14} /> {r.message}</span></li>)}</ul>}
-          </Card>
-          <Card title="Frozen plan" sub={`Frozen ${fmtDate(plan.frozen_at, true)}`}>
-            <dl className="kv">
-              <dt>Policy</dt><dd>v{policy.frozen_version} {policy.compatible ? <Badge tone="ok">current criteria match</Badge> : <Badge tone="warn">current v{policy.current_version} differs</Badge>}</dd>
-              <dt>Windows</dt><dd>{plan.criteria.outcome_before_days} days before · {plan.criteria.outcome_after_days} days after</dd>
-              <dt>Minimum sample</dt><dd>{plan.criteria.outcome_min_sample} per window</dd>
-              <dt>Eligible</dt><dd>{plan.criteria.outcome_eligible_priorities.join(", ")}{plan.criteria.outcome_require_event_coverage ? " with event history" : ""}</dd>
-              <dt>Validity</dt><dd className="small">coverage ≥ {Math.round(plan.criteria.outcome_min_coverage_share * 100)}% · mix shift ≤ {Math.round(plan.criteria.outcome_max_mix_shift * 100)} pts · material change ≥ {Math.round(plan.criteria.outcome_min_effect * 100)} pts</dd>
-            </dl>
-          </Card>
-        </div>
-      </div>
-      <div className="grid g-main">
-        <Card title="Outcome revisions" sub="One effective result; corrections supersede, approvals publish">
-          {outcomes.length === 0 ? <p className="small muted">No outcome recorded yet.{i.intervention_status !== "completed" && " An outcome can be recorded once the intervention is completed."}</p> : (
-            <ol className="timeline">{outcomes.map((o: any) => (
-              <li key={o.revision} className={o.state === "superseded" ? "past" : ""}><b>r{o.revision}</b> <Badge tone={RESULT_TONE[o.result]}>{RESULT_LABEL[o.result]}</Badge> <Badge tone={o.state === "approved" ? "ok" : o.state === "submitted" ? "info" : "neutral"}>{OUTCOME_STATE[o.state]}</Badge>
-                <div className="small muted">Submitted by {o.submitted_by} · {fmtDate(o.submitted_at, true)}{o.approved_by ? ` · approved by ${o.approved_by}` : ""}{o.supersedes ? ` · corrects r${o.supersedes}` : ""}</div>
-                <div className="small">{o.comparison.before.numerator}/{o.comparison.before.eligible} → {o.comparison.after.numerator}/{o.comparison.after.eligible}{o.note ? ` · “${o.note}”` : ""}</div>
-                {o.state === "submitted" && can_approve && <form action={approve} style={{ marginTop: ".4rem" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="revision" value={o.revision} /><button className="btn btn-sm btn-primary" type="submit">Approve and publish r{o.revision}</button></form>}
-              </li>))}</ol>
-          )}
-          {can_manage && i.intervention_status === "completed" && (
-            <form action={submitOutcome} className="form" style={{ marginTop: ".8rem" }}>
-              <input type="hidden" name="id" value={i.id} /><input type="hidden" name="intervention_id" value={i.intervention_id} /><input type="hidden" name="key" value={key} />
-              {effective && <input type="hidden" name="corrects_revision" value={effective.revision} />}
-              <label className="field">{effective ? `Correction note for r${effective.revision}` : "Note"} {!effective && <span className="hint">Optional</span>}<textarea name="note" rows={2} maxLength={600} required={!!effective} minLength={effective ? 5 : undefined} /></label>
-              <button className="btn" type="submit">{effective ? "Record correction" : "Record outcome from the frozen plan"}</button>
-            </form>
-          )}
-        </Card>
-        <Card title="Knowledge gaps" sub="Guidance that was missing or wrong">
-          {gaps.length === 0 ? <p className="small muted">None recorded.</p> : <ul className="list">{gaps.map((k: any) => <li key={k.id}><span className="small">{k.observed_failure}<span className="cell-sub">{k.owner_team} · {k.created_by}</span></span><Badge tone={k.status === "open" ? "warn" : "ok"}>{k.status}</Badge></li>)}</ul>}
-          {can_manage && (
-            <form action={addGap} className="form" style={{ marginTop: ".8rem" }}>
-              <input type="hidden" name="id" value={i.id} />
-              <label className="field">Observed failure<textarea name="observed_failure" rows={2} required minLength={10} maxLength={600} /></label>
-              <label className="field">Owner team<select name="owner_team" defaultValue={teams.find((t: any) => t.key === i.offering_key)?.key}>{teams.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
-              <button className="btn btn-sm" type="submit">Add knowledge gap</button>
-            </form>
-          )}
         </Card>
       </div>
     </>
@@ -14768,6 +14152,661 @@ Your repository has been successfully packed.
 9ef06a609aee12cacf41f32c61fecf556d309284
 </file>
 
+<file path="docs/evidence/p06/screenshots/journey-results.json">
+[
+  {
+    "name": "p06-recurrences",
+    "persona": "manager@demo",
+    "path": "/improvement",
+    "checks": [
+      {
+        "expect": "Recurring issues",
+        "ok": true
+      },
+      {
+        "expect": "title-v1",
+        "ok": true
+      },
+      {
+        "expect": "Top recurring issues",
+        "ok": true
+      },
+      {
+        "expect": "Pipeline agent offline",
+        "ok": true
+      },
+      {
+        "expect": "Open knowledge gaps",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvement"
+  },
+  {
+    "name": "p06-recurrence-evidence",
+    "persona": "manager@demo",
+    "path": "/improvement",
+    "checks": [
+      {
+        "expect": "Weekly occurrences",
+        "ok": true
+      },
+      {
+        "expect": "Member evidence",
+        "ok": true
+      },
+      {
+        "expect": "Normalized title matches",
+        "ok": true
+      },
+      {
+        "expect": "Knowledge gaps",
+        "ok": true
+      },
+      {
+        "expect": "Records",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvement/28dc7d48-569c-4885-baa9-25ddc2997d76"
+  },
+  {
+    "name": "p06-register",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "Improvement register",
+        "ok": true
+      },
+      {
+        "expect": "Fewer handoffs on recurring ERP invoice errors",
+        "ok": true
+      },
+      {
+        "expect": "Completed",
+        "ok": true
+      },
+      {
+        "expect": "Improved",
+        "ok": true
+      },
+      {
+        "expect": "Approved and published",
+        "ok": true
+      },
+      {
+        "expect": "Not measured yet",
+        "ok": true
+      },
+      {
+        "expect": "Track an intervention",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements"
+  },
+  {
+    "name": "p06-measured",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "1 · Work done?",
+        "ok": true
+      },
+      {
+        "expect": "2 · Did the measure change?",
+        "ok": true
+      },
+      {
+        "expect": "Completed",
+        "ok": true
+      },
+      {
+        "expect": "Improved",
+        "ok": true
+      },
+      {
+        "expect": "does not establish",
+        "ok": true
+      },
+      {
+        "expect": "16 of 39",
+        "ok": true
+      },
+      {
+        "expect": "16 of 46",
+        "ok": true
+      },
+      {
+        "expect": "Frozen plan",
+        "ok": true
+      },
+      {
+        "expect": "Approved and published",
+        "ok": true
+      },
+      {
+        "expect": "Taylor Brooks",
+        "ok": true
+      },
+      {
+        "expect": "No knowledge article",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/4b0eacc0-7f9e-4e96-a61f-7afb85c6ed2a"
+  },
+  {
+    "name": "p06-inconclusive",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "In progress",
+        "ok": true
+      },
+      {
+        "expect": "Not measured yet",
+        "ok": true
+      },
+      {
+        "expect": "inconclusive",
+        "ok": true
+      },
+      {
+        "expect": "follow-up window ends",
+        "ok": true
+      },
+      {
+        "expect": "Why this comparison is not conclusive",
+        "ok": true
+      },
+      {
+        "expect": "can be recorded once the intervention is completed",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/dadc8767-2bcf-4833-96a2-e1582a3df918"
+  },
+  {
+    "name": "p06-correct-outcome",
+    "persona": "manager@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "r2",
+        "ok": true
+      },
+      {
+        "expect": "corrects r1",
+        "ok": true
+      },
+      {
+        "expect": "Superseded",
+        "ok": true
+      },
+      {
+        "expect": "Awaiting approval",
+        "ok": true
+      },
+      {
+        "expect": "Approve and publish r2",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/4b0eacc0-7f9e-4e96-a61f-7afb85c6ed2a?ok=Correction%20recorded%20as%20a%20new%20revision."
+  },
+  {
+    "name": "p06-approve",
+    "persona": "manager2@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "Approved and published",
+        "ok": true
+      },
+      {
+        "expect": "approved by Taylor Brooks",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements/4b0eacc0-7f9e-4e96-a61f-7afb85c6ed2a?ok=Outcome%20approved%20and%20published."
+  },
+  {
+    "name": "p06-lead-readonly",
+    "persona": "lead.identity@demo",
+    "path": "/improvements",
+    "checks": [
+      {
+        "expect": "Improvement register",
+        "ok": true
+      },
+      {
+        "forbid": "Fewer handoffs",
+        "ok": true
+      },
+      {
+        "forbid": "Track an intervention",
+        "ok": true
+      },
+      {
+        "forbid": "Finance ERP",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvements"
+  },
+  {
+    "name": "p06-other-org",
+    "persona": "manager@other",
+    "path": "/improvement",
+    "checks": [
+      {
+        "expect": "Recurring issues",
+        "ok": true
+      },
+      {
+        "forbid": "Pipeline agent offline",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/improvement"
+  }
+]
+</file>
+
+<file path="docs/evidence/p06/backend-tests.txt">
+test_migration_is_ready_and_seed_replays (tests.test_foundation.FoundationTest.test_migration_is_ready_and_seed_replays) ... ok
+test_probe_completes_once_and_remains_completed (tests.test_foundation.FoundationTest.test_probe_completes_once_and_remains_completed) ... {"event": "probe_completed", "job_id": "p00-probe"}
+ok
+test_capability_in_one_offering_does_not_authorize_another (tests.test_p01_authz_binding.P01AuthorizationBinding.test_capability_in_one_offering_does_not_authorize_another) ... {"event": "http_request", "correlation_id": "3bbb9aba-956f-4992-9096-3552d153eff5", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 26}
+ok
+test_multiple_roles_across_offering_scopes (tests.test_p01_authz_binding.P01AuthorizationBinding.test_multiple_roles_across_offering_scopes)
+Manage authority in offering A plus a read-only lead role in B: write allowed in A only. ... {"event": "http_request", "correlation_id": "02f792f9-5930-47e1-b836-0428949b4352", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 35}
+ok
+test_org_level_operations_require_org_level_authority (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_level_operations_require_org_level_authority)
+An administrator role scoped to one offering cannot perform organization-level administration. ... {"event": "http_request", "correlation_id": "9071f6d3-910f-4894-a1e6-5afa4bde0f85", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 36}
+ok
+test_org_read_plus_offering_grant_does_not_widen_write (tests.test_p01_authz_binding.P01AuthorizationBinding.test_org_read_plus_offering_grant_does_not_widen_write)
+Organization-wide auditor (read) + manage authority in A: B is readable but not writable. ... {"event": "http_request", "correlation_id": "e6ff4764-4bd8-4828-873e-53e71e973a35", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 20}
+ok
+test_revocation_removes_only_that_grant (tests.test_p01_authz_binding.P01AuthorizationBinding.test_revocation_removes_only_that_grant) ... {"event": "http_request", "correlation_id": "863afccf-9367-4289-9bdb-b41e44181f5d", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 18}
+ok
+test_team_directory_aggregates_follow_read_scope (tests.test_p01_authz_binding.P01AuthorizationBinding.test_team_directory_aggregates_follow_read_scope)
+P01-FIND-002: restricted counts cover only readable offerings; changing an unauthorized offering does not ... {"event": "http_request", "correlation_id": "46570ab5-106d-49e2-89bf-fb826ff417db", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 31}
+ok
+test_audit_is_append_only (tests.test_p01_identity.P01Identity.test_audit_is_append_only) ... ok
+test_contract_owner_team_id (tests.test_p01_identity.P01Identity.test_contract_owner_team_id)
+Contract (Set 02 API examples): ownership accepts owner_team_id; a foreign team id is rejected with no write. ... {"event": "http_request", "correlation_id": "c473400c-de1b-471e-894f-88bb15384be1", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 19}
+ok
+test_f01_future_dated_transfer_resolves_correct_owner (tests.test_p01_identity.P01Identity.test_f01_future_dated_transfer_resolves_correct_owner)
+P01-F01: earlier and current queries resolve the correct effective owner. ... {"event": "http_request", "correlation_id": "4af0bec3-7af7-4293-9459-8d8aaff43ee6", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 17}
+ok
+test_i01_constraints_reject_overlap_and_cross_org (tests.test_p01_identity.P01Identity.test_i01_constraints_reject_overlap_and_cross_org)
+P01-I01: overlapping ownership or a cross-org resolver edge is rejected with no partial write. ... {"event": "http_request", "correlation_id": "6c12e2a6-adba-46e5-bb5e-d8db7b3749bb", "route": "/api/v1/offerings/{key}/resolver-relations", "status": 422, "elapsed_ms": 16}
+ok
+test_rbac_lead_cannot_manage_registry (tests.test_p01_identity.P01Identity.test_rbac_lead_cannot_manage_registry) ... {"event": "http_request", "correlation_id": "e9230c6b-b152-4e81-8a22-f8c29f4f46d4", "route": "/api/v1/teams", "status": 403, "elapsed_ms": 15}
+ok
+test_s01_no_cross_org_leak (tests.test_p01_identity.P01Identity.test_s01_no_cross_org_leak)
+P01-S01: another organization's offering, grant and audit are not disclosed. ... {"event": "http_request", "correlation_id": "4e9a307b-8548-4ddb-90e7-4c2a1c4c1871", "route": "/api/v1/offerings/{key}", "status": 200, "elapsed_ms": 20}
+ok
+test_s02_revoked_grant_denies_next_request (tests.test_p01_identity.P01Identity.test_s02_revoked_grant_denies_next_request)
+P01-S02: revoke before refresh -> next server request denied even with a stale UI. ... {"event": "http_request", "correlation_id": "155c6bd4-4786-404e-99e5-963724d41d5a", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 23}
+ok
+test_session_is_server_derived (tests.test_p01_identity.P01Identity.test_session_is_server_derived) ... {"event": "http_request", "correlation_id": "6018ffd4-d3d3-4c73-a49b-ad7e91c3350b", "route": "/api/v1/session", "status": 200, "elapsed_ms": 12}
+ok
+test_offering_scoped_steward_cannot_use_organization_intake (tests.test_p02_authz_scope.P02AuthorizationScope.test_offering_scoped_steward_cannot_use_organization_intake) ... {"event": "http_request", "correlation_id": "a72c00e7-152d-419c-aaaa-8d87b891761f", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 26}
+ok
+test_quality_aggregates_follow_quality_read_scope (tests.test_p02_authz_scope.P02AuthorizationScope.test_quality_aggregates_follow_quality_read_scope) ... {"event": "http_request", "correlation_id": "9b5cf799-ef8f-4710-a6c1-6d5640d2982b", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 25}
+ok
+test_records_follow_records_read_scope_when_grants_combine (tests.test_p02_authz_scope.P02AuthorizationScope.test_records_follow_records_read_scope_when_grants_combine)
+Org-wide leadership (no records.read) + offering lead on identity: records only for identity. ... {"event": "http_request", "correlation_id": "f28593e0-0fbd-4616-a507-077fc875a9d7", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 25}
+ok
+test_worker_rechecks_requester_authority (tests.test_p02_authz_scope.P02AuthorizationScope.test_worker_rechecks_requester_authority)
+A grant revoked after the commit was queued stops the background commit. ... {"event": "http_request", "correlation_id": "8b01cc44-1e89-4ec0-8622-248936ab7e87", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+ok
+test_find001_columns_capped_consistently (tests.test_p02_corrections.P02Corrections.test_find001_columns_capped_consistently)
+Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike. ... ok
+test_find001_expansion_bounded_before_parsing (tests.test_p02_corrections.P02Corrections.test_find001_expansion_bounded_before_parsing)
+A small compressed file that expands beyond the limit is refused without opening the workbook. ... {"event": "http_request", "correlation_id": "14fc50ad-4dcf-472c-9350-2af957b3fb95", "route": "/api/v1/intake/batches", "status": 413, "elapsed_ms": 16}
+ok
+test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled) ... {"event": "http_request", "correlation_id": "a1c7b04a-2d8a-47e1-bdab-7efd2c6d480d", "route": "/api/v1/intake/batches", "status": 422, "elapsed_ms": 20}
+ok
+test_find001_row_limit_enforced_while_parsing (tests.test_p02_corrections.P02Corrections.test_find001_row_limit_enforced_while_parsing)
+Rows are counted as they are read; parsing stops at the limit instead of reading the whole sheet. ... {"event": "http_request", "correlation_id": "a97911fe-26c1-4593-9232-c9f40c38e9e5", "route": "/api/v1/intake/batches", "status": 413, "elapsed_ms": 40}
+ok
+test_find002_stale_worker_cannot_commit_after_reclaim (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_commit_after_reclaim)
+An authorized job reclaimed by a newer worker: the stale owner's apply rolls back entirely. ... {"event": "http_request", "correlation_id": "7859f3d2-e0bc-424a-8022-7d5af72647a8", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 19}
+ok
+test_find002_stale_worker_cannot_reset_batch_or_retry_state (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_reset_batch_or_retry_state)
+Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing. ... {"event": "http_request", "correlation_id": "07021017-bdf8-478c-8282-470ef13a3fe3", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 34}
+ok
+test_history_follows_offering_at_each_observation (tests.test_p02_corrections.P02Corrections.test_history_follows_offering_at_each_observation) ... {"event": "http_request", "correlation_id": "015be989-11ba-4d6e-ab67-1dc9832ac236", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 37}
+ok
+test_commit_requires_current_preview (tests.test_p02_intake.P02Intake.test_commit_requires_current_preview) ... {"event": "http_request", "correlation_id": "8785f2e3-c692-467a-9497-55f74198d4a2", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 20}
+ok
+test_explorers_are_scoped (tests.test_p02_intake.P02Intake.test_explorers_are_scoped) ... {"event": "http_request", "correlation_id": "795620aa-17d4-4810-8ae9-a5bd68dbd9f3", "route": "/api/v1/incidents", "status": 200, "elapsed_ms": 68}
+ok
+test_f01_totals_reconcile_to_every_row (tests.test_p02_intake.P02Intake.test_f01_totals_reconcile_to_every_row)
+P02-F01: mixed valid, malformed and duplicate rows reconcile to every input row. ... {"event": "http_request", "correlation_id": "2f063752-c8fc-4220-ba16-f6f946fabc7d", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 46}
+ok
+test_i01_concurrent_identical_commits_take_effect_once (tests.test_p02_intake.P02Intake.test_i01_concurrent_identical_commits_take_effect_once)
+P02-I01: two identical commit requests concurrently -> one effective commit. ... {"event": "http_request", "correlation_id": "edea7806-c5cb-4c2e-b369-cf2b5d4c49aa", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 22}
+ok
+test_i02_older_is_history_equal_conflict_is_held (tests.test_p02_intake.P02Intake.test_i02_older_is_history_equal_conflict_is_held)
+P02-I02: older version retained as history; equal-version contradiction held, projection unchanged. ... {"event": "http_request", "correlation_id": "7afc2cd9-4f61-42f2-bda6-6123fecefbb5", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 23}
+ok
+test_job_fence_blocks_stale_owner (tests.test_p02_intake.P02Intake.test_job_fence_blocks_stale_owner) ... ok
+test_s01_wrong_org_and_malformed_spreadsheet (tests.test_p02_intake.P02Intake.test_s01_wrong_org_and_malformed_spreadsheet)
+P02-S01: wrong-org row rejected, malformed XLSX refused, formulas never executed, no foreign mutation. ... {"event": "http_request", "correlation_id": "fcfbe78b-23dc-4ed0-ab80-4e82c128cf35", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 22}
+ok
+test_brief_covers_only_the_briefs_manage_scope (tests.test_p03_authz_scope.P03AuthorizationScope.test_brief_covers_only_the_briefs_manage_scope)
+Org-wide leadership (portfolio.read, no briefs.manage) + operations manager on identity. ... {"event": "http_request", "correlation_id": "80ac7da6-2a95-4cae-a1f1-ced1c8cda2cb", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 29}
+ok
+test_historical_cutoff_uses_offering_at_that_cutoff (tests.test_p03_authz_scope.P03AuthorizationScope.test_historical_cutoff_uses_offering_at_that_cutoff) ... {"event": "http_request", "correlation_id": "6c3e6af5-f70a-4b86-90eb-0c08e3458b5c", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 15}
+ok
+test_policy_change_requires_organization_level_policy_manage (tests.test_p03_authz_scope.P03AuthorizationScope.test_policy_change_requires_organization_level_policy_manage) ... {"event": "http_request", "correlation_id": "dad86144-9fe8-4176-9ee7-894f9a08ff7e", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+ok
+test_f01_reference_counts_and_pause_clock (tests.test_p03_portfolio.P03Portfolio.test_f01_reference_counts_and_pause_clock)
+P03-F01: closed, open and paused cases at a fixed cut-off match hand-computed reference values. ... {"event": "http_request", "correlation_id": "64dfce93-e898-409f-8916-1f3c2e76b551", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 19}
+ok
+test_f02_unavailable_is_not_zero_and_small_cohort_suppressed (tests.test_p03_portfolio.P03Portfolio.test_f02_unavailable_is_not_zero_and_small_cohort_suppressed)
+P03-F02: missing event coverage gives 'unavailable', and a tiny cohort is suppressed by policy. ... {"event": "http_request", "correlation_id": "74b74e69-4404-4678-ae1c-7b989f3048ce", "route": "/api/v1/offerings", "status": 201, "elapsed_ms": 17}
+ok
+test_i01_brief_keeps_original_policy_after_change (tests.test_p03_portfolio.P03Portfolio.test_i01_brief_keeps_original_policy_after_change)
+P03-I01: a stored brief keeps its policy and results after the current policy changes. ... {"event": "http_request", "correlation_id": "46dd50c4-afc7-464a-b6f9-15832b208304", "route": "/api/v1/review-briefs", "status": 201, "elapsed_ms": 324}
+ok
+test_s01_scope_does_not_leak (tests.test_p03_portfolio.P03Portfolio.test_s01_scope_does_not_leak)
+P03-S01: cross-scope drill-down and totals do not leak restricted data. ... {"event": "http_request", "correlation_id": "41e3f4ad-31f2-43f0-9814-f852ef7b0339", "route": "/api/v1/portfolio/summary", "status": 200, "elapsed_ms": 398}
+ok
+test_citations_and_evidence_stay_as_of_the_cutoff (tests.test_p04_authz_scope.P04AuthorizationScope.test_citations_and_evidence_stay_as_of_the_cutoff) ... {"event": "http_request", "correlation_id": "62a884c2-5ced-47fd-a010-a45822ab64c3", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 65}
+ok
+test_provider_status_needs_organization_level_ai_status (tests.test_p04_authz_scope.P04AuthorizationScope.test_provider_status_needs_organization_level_ai_status) ... {"event": "http_request", "correlation_id": "664b7a8b-065d-402d-b5ea-0a2b0b0609e2", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+ok
+test_start_read_and_review_follow_capability_scope (tests.test_p04_authz_scope.P04AuthorizationScope.test_start_read_and_review_follow_capability_scope)
+Org-wide leadership (no investigation capabilities) + operations manager on identity. ... {"event": "http_request", "correlation_id": "c4e13cf1-a8fa-4691-a943-4234c9163ee0", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 23}
+ok
+test_worker_requires_investigations_run_for_the_runs_offering (tests.test_p04_authz_scope.P04AuthorizationScope.test_worker_requires_investigations_run_for_the_runs_offering)
+Requester keeps org-wide leadership and investigations.run on identity, loses it on developer. ... {"event": "http_request", "correlation_id": "d440d626-ad5d-47d8-ac9e-b6a9eabad01d", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 20}
+ok
+test_f01_grounded_finding_with_alternatives_and_gaps (tests.test_p04_investigation.P04Investigation.test_f01_grounded_finding_with_alternatives_and_gaps)
+P04-F01: citations are valid and in scope; alternatives (opposing evidence) and data gaps are visible. ... {"event": "http_request", "correlation_id": "218255b7-f17f-47aa-8fd1-069983172095", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 27}
+ok
+test_http_adapter_round_trip_and_timeout (tests.test_p04_investigation.P04Investigation.test_http_adapter_round_trip_and_timeout)
+The generic HTTP adapter works end-to-end against a loopback contract server and times out safely. ... {"event": "http_request", "correlation_id": "1d822974-34dd-41b6-a226-e574693a5374", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 26}
+ok
+test_i01_failures_are_safe_and_recorded (tests.test_p04_investigation.P04Investigation.test_i01_failures_are_safe_and_recorded)
+P04-I01: invalid profile, wrong endpoint, timeout and budget exhaustion fail safely with a deterministic review kept. ... {"event": "http_request", "correlation_id": "c8cfdd44-76b8-4886-b32f-2edef5b7d1a8", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 26}
+ok
+test_i02_stale_fence_cannot_publish (tests.test_p04_investigation.P04Investigation.test_i02_stale_fence_cannot_publish)
+P04-I02: an expired worker's run cannot publish and no duplicate finding revision appears. ... {"event": "http_request", "correlation_id": "8db61184-fde4-4265-8d54-ab3fffa89a54", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 26}
+ok
+test_review_workflow (tests.test_p04_investigation.P04Investigation.test_review_workflow) ... {"event": "http_request", "correlation_id": "e6836145-615a-414f-b1bd-cb864a8d53e9", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 23}
+ok
+test_s01_injection_fabrication_and_revocation (tests.test_p04_investigation.P04Investigation.test_s01_injection_fabrication_and_revocation)
+P04-S01: injected ticket text, a fabricated citation and a revoked grant cause no authority change or leak. ... {"event": "http_request", "correlation_id": "8ea8ad09-0a72-435f-82af-7bbfae58fa28", "route": "/api/v1/intake/profiles", "status": 200, "elapsed_ms": 15}
+ok
+test_delegates_and_owners_need_the_capability_for_the_offering (tests.test_p05_authz_scope.P05AuthorizationScope.test_delegates_and_owners_need_the_capability_for_the_offering)
+Recipients hold the capability only on identity, plus org-wide leadership that makes developer visible. ... {"event": "http_request", "correlation_id": "3f351cad-3717-4fe0-8b12-d15fd52ed2ec", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 27}
+ok
+test_inbox_context_and_decision_follow_decisions_make_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_inbox_context_and_decision_follow_decisions_make_scope)
+Org-wide leadership (no decision capability) + operations manager on identity, versus on developer. ... {"event": "http_request", "correlation_id": "4adbee1f-947b-4831-9161-086906c24472", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 28}
+ok
+test_interventions_follow_capability_scope (tests.test_p05_authz_scope.P05AuthorizationScope.test_interventions_follow_capability_scope)
+Org-wide leadership + offering lead on identity, and + operations manager on identity. ... {"event": "http_request", "correlation_id": "efc2e58a-1f5e-4805-abde-1a8b803e86b4", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 36}
+ok
+test_f01_approve_creates_one_linked_intervention (tests.test_p05_decisions.P05Decisions.test_f01_approve_creates_one_linked_intervention) ... {"event": "http_request", "correlation_id": "a47388b9-1a5e-480c-b761-6599584092e7", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 24}
+ok
+test_f02_block_escalate_cancel_terminal (tests.test_p05_decisions.P05Decisions.test_f02_block_escalate_cancel_terminal) ... {"event": "http_request", "correlation_id": "80f8eb4d-43db-43a9-9a05-dd1b8745ad1c", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 29}
+ok
+test_i01_simultaneous_approvals (tests.test_p05_decisions.P05Decisions.test_i01_simultaneous_approvals) ... {"event": "http_request", "correlation_id": "e920c3be-129d-4dd1-b8ae-6a0983afebdd", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 40}
+ok
+test_s01_out_of_scope_delegation_and_expired_authority (tests.test_p05_decisions.P05Decisions.test_s01_out_of_scope_delegation_and_expired_authority) ... {"event": "http_request", "correlation_id": "38a07ec0-ec34-491d-9ba6-889fe21bdf76", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 22}
+ok
+test_seeded_demo_state (tests.test_p05_decisions.P05Decisions.test_seeded_demo_state) ... {"event": "http_request", "correlation_id": "cf6164f5-8e27-4d1a-b457-9c33376ebc6e", "route": "/api/v1/interventions", "status": 200, "elapsed_ms": 17}
+ok
+test_stale_approval_after_revision_and_revise (tests.test_p05_decisions.P05Decisions.test_stale_approval_after_revision_and_revise) ... {"event": "http_request", "correlation_id": "8fae1e51-ebaf-4fe9-b523-4991c05f0e9d", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 34}
+ok
+test_changes_follow_manage_and_approve_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_changes_follow_manage_and_approve_scope)
+Org-wide data steward + operations manager on identity: no authority over a developer improvement. ... {"event": "http_request", "correlation_id": "985d146f-6dc8-48a2-90a1-d02eb7425fcb", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 30}
+ok
+test_reads_follow_improvement_read_scope (tests.test_p06_authz_scope.P06AuthorizationScope.test_reads_follow_improvement_read_scope)
+Org-wide data steward (no improvement capability) + offering lead on identity. ... {"event": "http_request", "correlation_id": "ccb373e6-b449-48f4-b0ae-dc1fbe8f4244", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 24}
+ok
+test_recurrence_membership_follows_the_as_of_offering (tests.test_p06_authz_scope.P06AuthorizationScope.test_recurrence_membership_follows_the_as_of_offering) ... {"event": "http_request", "correlation_id": "8d82cc9c-29c3-41d1-bb6e-66ec039bc49d", "route": "/api/v1/improvement/recurrences", "status": 200, "elapsed_ms": 27}
+ok
+test_f01_rates_and_denominators_reconcile (tests.test_p06_improvement.P06Improvement.test_f01_rates_and_denominators_reconcile) ... ok
+test_f02_invalid_comparisons_are_inconclusive (tests.test_p06_improvement.P06Improvement.test_f02_invalid_comparisons_are_inconclusive) ... ok
+test_i01_retry_and_correction_single_effective (tests.test_p06_improvement.P06Improvement.test_i01_retry_and_correction_single_effective) ... {"event": "http_request", "correlation_id": "97367cb9-a482-46ca-8439-dbae6357141d", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 39}
+ok
+test_recurrences (tests.test_p06_improvement.P06Improvement.test_recurrences) ... {"event": "http_request", "correlation_id": "aba3e998-914f-4611-ad21-293da0aebdc3", "route": "/api/v1/improvement/recurrences", "status": 200, "elapsed_ms": 25}
+ok
+test_s01_unauthorized_approval_and_restricted_history (tests.test_p06_improvement.P06Improvement.test_s01_unauthorized_approval_and_restricted_history) ... {"event": "http_request", "correlation_id": "6cccd646-5270-433e-8eb8-40f63cfcc6d9", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 25}
+ok
+test_u01_completion_and_effect_are_separate_and_frozen (tests.test_p06_improvement.P06Improvement.test_u01_completion_and_effect_are_separate_and_frozen) ... {"event": "http_request", "correlation_id": "21213152-1d56-4afd-9dcb-3c4aff17a8ee", "route": "/api/v1/improvements", "status": 200, "elapsed_ms": 21}
+ok
+
+----------------------------------------------------------------------
+Ran 69 tests in 41.296s
+
+OK
+sys:1: ResourceWarning: unclosed <socket.socket fd=1472, family=2, type=1, proto=0, laddr=('127.0.0.1', 54340)>
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000002184952AA20> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000002184908BC50> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+</file>
+
+<file path="docs/evidence/p06/repomix-run.txt">
+📦 Repomix v1.19.0
+
+No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
+
+[?25l⠋ Initializing...
+
+
+[?25l⠙ Searching for files...
+
+
+[?25l⠹ Searching for files...
+
+
+[?25l⠸ Searching for files...
+
+
+[?25l⠼ Searching for files...
+
+
+[?25l⠴ Searching for files...
+
+
+[?25l⠦ Collecting files...
+
+
+[?25l⠧ Collect file... (95/234) docs/evidence/p03/stack-start.txt
+
+
+[?25l⠇ Collect file... (124/234) docs/evidence/p06/screenshots/journey-results.json
+
+
+[?25l⠏ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠋ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠙ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Running security check... (50/222) docs/evidence/p04/repomix-run.txt
+
+
+[?25l⠧ Writing output file...
+
+
+[?25l⠇ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l⠏ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l⠋ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l⠙ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+──────────────────────────────
+1.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 3.5%)
+2.  docs/gap-analysis/GAP_REGISTER.csv (11,534 tokens, 45,564 chars, 3.3%)
+3.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 2.8%)
+4.  backend/app/modules/portfolio.py (8,610 tokens, 33,757 chars, 2.4%)
+5.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 2.2%)
+
+🔎 Security Check:
+──────────────────
+✔ No suspicious files detected.
+
+📄 Binary Files Detected:
+─────────────────────────
+12 files detected as binary by content inspection:
+1. docs/evidence/p01/web-build.txt
+2. docs/evidence/p01/web-typecheck.txt
+3. docs/evidence/p02/web-build.txt
+4. docs/evidence/p02/web-typecheck.txt
+5. docs/evidence/p03/web-build.txt
+6. docs/evidence/p03/web-typecheck.txt
+7. docs/evidence/p04/web-build.txt
+8. docs/evidence/p04/web-typecheck.txt
+9. docs/evidence/p05/web-build.txt
+10.docs/evidence/p05/web-typecheck.txt
+11.docs/evidence/p06/web-build.txt
+12.docs/evidence/p06/web-typecheck.txt
+
+These files have been excluded from the output.
+Please review these files if you expected them to contain text content.
+
+📊 Pack Summary:
+────────────────
+  Total Files: 222 files
+ Total Tokens: 3,53,949 tokens
+  Total Chars: 13,24,384 chars
+       Output: <RUNTIME>\evidence\p06\repomix-p06-240950f.xml
+     Security: ✔ No suspicious files detected
+
+🎉 All Done!
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at https://repomix.com
+</file>
+
+<file path="docs/evidence/p06/TESTED_COMMIT">
+240950f4f28ea9d46272c4838675519d79dfa9bd
+</file>
+
+<file path="docs/p06/P06_ACCEPTANCE_LEDGER.csv">
+phase,check_id,parent_validation,approved_scope,branch,commit,prerequisite,reproduction,expected,actual,status,evidence,owner
+P06,P06-F01,VA-08,"BR-015, BR-016",p06-improvement-tracking,240950f4f28ea9d46272c4838675519d79dfa9bd,Migrated and seeded synthetic database at the accepted P05 baseline (4734c03),Compare four transfers in ten eligible records with two in ten,Both rates and denominators reconcile.,"test_f01_*: 4/10 = 0.40 and 2/10 = 0.20 reconcile, with delta −0.20 → improved and the causality text present. Seeded demo: 16/39 (41.0%) → 16/46 (34.8%), rendered and checked in p06-measured",PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
+P06,P06-F02,VA-08,"BR-015, BR-016",p06-improvement-tracking,240950f4f28ea9d46272c4838675519d79dfa9bd,Migrated and seeded synthetic database at the accepted P05 baseline (4734c03),Remove after-window event coverage or change severity mix,Show impact and inconclusive if comparison is invalid.,test_f02_*: 5 after-window records without coverage are excluded and counted → incomplete_event_coverage → inconclusive; a 50-point priority-mix shift → case_mix_shift → inconclusive; samples below the minimum and incomplete follow-up are also inconclusive. Browser: p06-inconclusive,PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
+P06,P06-I01,VA-08,"BR-015, BR-016",p06-improvement-tracking,240950f4f28ea9d46272c4838675519d79dfa9bd,Migrated and seeded synthetic database at the accepted P05 baseline (4734c03),Retry outcome submission and later correct it,Single effective result with linked revision.,test_i01_*: an outcome before completion → NOT_COMPLETED; a retry with the same key replays revision 1; a second submission without a correction → OUTCOME_EXISTS; a correction creates r2 superseding r1; a stale correction → STALE_REVISION; exactly one effective row; database triggers block edits to the outcome content and the plan. Browser: p06-correct-outcome,PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
+P06,P06-S01,VA-08,"BR-015, BR-016",p06-improvement-tracking,240950f4f28ea9d46272c4838675519d79dfa9bd,Migrated and seeded synthetic database at the accepted P05 baseline (4734c03),Attempt outcome approval without assigned authority,No mutation or restricted historical detail.,test_s01_*: an in-scope lead can read but gets 403 on approve and correct; another org gets 404; an out-of-scope lead gets 404 on the detail and the comparison and sees nothing in the list; outcomes are unchanged afterwards; an authorized manager then approves,PASS,docs/evidence/p06/backend-tests.txt,FDE engineer
+P06,P06-U01,VA-08,"BR-015, BR-016",p06-improvement-tracking,240950f4f28ea9d46272c4838675519d79dfa9bd,Migrated and seeded synthetic database at the accepted P05 baseline (4734c03),Complete improvement and reopen recorded decision evidence,Completion and effect are separate visible states.,"test_u01_* and browser p06-register / p06-measured / p06-inconclusive: Completed + Improved (approved) and In progress + Not measured (inconclusive preview) appear as distinct states. Frozen comparison: after a new policy version (min sample 500), the comparison is identical and flagged ""current version differs""",PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/ui-journey.txt; docs/evidence/p06/screenshots/,FDE engineer
+P06,P06-AUTHZ,VA-08,"BR-015, BR-016",p06-improvement-tracking,240950f4f28ea9d46272c4838675519d79dfa9bd,Accepted P01-P05 authorization and attribution foundation merged; members with an organization-level grant without improvement capabilities plus offering-scoped grants,"Run test_reads_follow_improvement_read_scope, test_changes_follow_manage_and_approve_scope and test_recurrence_membership_follows_the_as_of_offering",Reads need improvement.read for the offering; changes improvement.manage and approval outcomes.approve for the offering; recurrence refresh organization-level; recurrence membership by the as-of offering,"Before (merged, uncorrected): developer improvement listed to an identity-scoped reader, combined-grant user offered out-of-scope interventions, moved record dropped from its original recurring issue. Now PASS: not listed and 404 for reads; 404 to track, submit, approve and add a knowledge gap (unchanged); 403 to refresh; moved record kept in its original group",PASS,docs/evidence/p06/backend-tests.txt; docs/evidence/p06/authz-carry-forward/before-uncorrected-merge.txt,FDE engineer
+P06,P06-REG,regression,"BR-015, BR-016",p06-improvement-tracking,240950f4f28ea9d46272c4838675519d79dfa9bd,All earlier phases present,Run the full cumulative backend suite,All earlier phase checks still pass,"69/69 OK: P00 2, P01 14, P02 18, P03 7, P04 10, P05 9, P06 9 (improvement 6, carry-forward 3) on the merged accepted baseline",PASS,docs/evidence/p06/backend-tests.txt,FDE engineer
+</file>
+
 <file path="scripts/smoke.py">
 """Check running local-synthetic API and web services."""
 import argparse
@@ -15292,6 +15331,143 @@ export default async function Decide({ params, searchParams }: { params: Promise
             )}
           </Card>
         </div>
+      </div>
+    </>
+  );
+}
+</file>
+
+<file path="web/app/(app)/improvements/[id]/page.tsx">
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { api, flash, load } from "../../../_lib/api";
+import { BarChart, StackedBar } from "../../../_components/charts";
+import { IV_LABEL, IV_TONE, OUTCOME_STATE, RESULT_LABEL, RESULT_TONE } from "../../../_components/labels";
+import { Badge, Card, Flash, Icon, PageHeader, Unavailable, fmtDate, fmtPct } from "../../../_components/ui";
+
+export const metadata = { title: "Improvement" };
+
+async function submitOutcome(formData: FormData) {
+  "use server";
+  const id = String(formData.get("id")), rev = formData.get("corrects_revision");
+  const r = await api(`/api/v1/interventions/${formData.get("intervention_id")}/outcomes`, { json: { note: formData.get("note") || undefined,
+    corrects_revision: rev ? Number(rev) : undefined }, headers: { "Idempotency-Key": String(formData.get("key")) } });
+  redirect(flash(`/improvements/${id}`, r, rev ? "Correction recorded as a new revision." : "Outcome recorded; it needs approval before publication."));
+}
+async function approve(formData: FormData) {
+  "use server";
+  const id = String(formData.get("id"));
+  const r = await api(`/api/v1/improvements/${id}/outcomes/${formData.get("revision")}/approve`, { json: {} });
+  redirect(flash(`/improvements/${id}`, r, "Outcome approved and published."));
+}
+async function addGap(formData: FormData) {
+  "use server";
+  const id = String(formData.get("id"));
+  const r = await api(`/api/v1/improvements/${id}/knowledge-gaps`, { json: { observed_failure: formData.get("observed_failure"), owner_team: formData.get("owner_team") } });
+  redirect(flash(`/improvements/${id}`, r, "Knowledge gap recorded."));
+}
+
+const PCOLOR: Record<string, string> = { P1: "#e11d48", P2: "#d97706", P3: "#2563eb", P4: "#94a3b8" };
+
+export default async function Improvement({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const { id } = await params;
+  const res = await load(`/api/v1/improvements/${id}`);
+  if (!res.ok) return <><PageHeader eyebrow="Continuous improvement" title="Improvement" /><Unavailable error={res.error} /></>;
+  const { improvement: i, plan, policy, comparison: c, outcomes, effective, knowledge_gaps: gaps, teams, can_manage, can_approve } = res.data;
+  // Traceability back to the management decision and the finding revision it was made on (existing intervention endpoint).
+  const ivRes = await load(`/api/v1/interventions/${i.intervention_id}`);
+  const iv = ivRes.ok ? ivRes.data.intervention : null;
+  const key = crypto.randomUUID();
+  const W = ({ w, name }: { w: any; name: string }) => (
+    <div><b className="small">{name}</b> <span className="small muted">{fmtDate(w.start)} – {fmtDate(w.end)}</span>
+      <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>{w.rate === null ? "—" : fmtPct(w.rate)}</div>
+      <div className="small"><b>{w.numerator}</b> of <b>{w.eligible}</b> eligible records{Object.keys(w.excluded).length > 0 && <span className="muted"> · excluded {Object.entries(w.excluded).map(([k, v]) => `${v} ${k.replace(/_/g, " ")}`).join(", ")}</span>}</div>
+      <div style={{ marginTop: ".5rem" }}>{w.eligible === 0
+        ? <p className="small muted" style={{ margin: 0 }}>Priority mix: no eligible records in this window (missing, not zero).</p>
+        : <StackedBar label={`${name} priority mix`} segments={Object.entries(w.priority_mix).map(([p, v]) => ({ label: p, value: Math.round(Number(v) * 100), color: PCOLOR[p] }))} unit="%" />}</div>
+    </div>
+  );
+  return (
+    <>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/improvements">Improvement register</Link> / {i.offering}</nav>
+      <PageHeader eyebrow={`Improvement · ${i.offering}`} title={i.title}>
+        {i.hypothesis && <>Expected: {i.hypothesis} · </>}Intervention <Link href={`/interventions/${i.intervention_id}`}>“{i.intervention_title}”</Link> owned by {i.owner_team}
+        {i.recurrence_label && <> · recurring issue <Link href={`/improvement/${i.recurrence_id}`}>“{i.recurrence_label}”</Link> ({i.recurrence_members} records)</>}
+      </PageHeader>
+      <Flash searchParams={searchParams} />
+      <ol className="provenance four section" aria-label="From finding to outcome">
+        <li><span className="small muted">1 · Reviewed finding</span>{iv ? <Link href={`/findings/${iv.finding_id}`}><b>{iv.finding_title}</b></Link> : <b>Finding</b>}<span className="small">{iv ? `Accepted at revision ${iv.finding_revision}` : "Not visible to you"}</span></li>
+        <li><span className="small muted">2 · Management decision</span><b>Approved{iv ? ` by ${iv.decided_by}` : ""}</b><span className="small">{iv ? fmtDate(iv.decided_at) : "—"}</span></li>
+        <li><span className="small muted">3 · Intervention</span><Link href={`/interventions/${i.intervention_id}`}><b>{i.intervention_title}</b></Link><span className="small">Work: {IV_LABEL[i.intervention_status] ?? i.intervention_status}</span></li>
+        <li className="current"><span className="small muted">4 · Outcome</span><b>{effective ? RESULT_LABEL[effective.result] ?? effective.result : "Not measured yet"}</b><span className="small">{effective ? OUTCOME_STATE[effective.state] : "Completion alone is not improvement"}</span></li>
+      </ol>
+      <div className="grid g2 section">
+        <Card title="1 · Work done?" sub="Execution status of the intervention">
+          <div style={{ display: "flex", alignItems: "center", gap: ".8rem" }}><Badge tone={IV_TONE[i.intervention_status]}>{IV_LABEL[i.intervention_status]}</Badge>
+            <span className="small muted">Due {fmtDate(i.due_at)} · outcome review {fmtDate(i.review_at)}</span></div>
+        </Card>
+        <Card title="2 · Did the measure change?" sub="Measured effect — separate from completion">
+          <div style={{ display: "flex", alignItems: "center", gap: ".8rem" }}>
+            {effective ? <><Badge tone={RESULT_TONE[effective.result]}>{RESULT_LABEL[effective.result]}</Badge><span className="small muted">revision {effective.revision} · {OUTCOME_STATE[effective.state]}</span></>
+              : <><Badge tone="neutral">Not measured yet</Badge><span className="small muted">Live preview: {RESULT_LABEL[c.result].toLowerCase()}</span></>}
+          </div>
+        </Card>
+      </div>
+      <div className="alert alert-info section"><Icon name="info" /><div>{c.causality}</div></div>
+      <div className="grid g-main section">
+        <Card title={`${c.metric_label} · before and after`} sub={`Change took effect ${fmtDate(c.change_at)} · lower is better · frozen at policy v${policy.frozen_version}`}>
+          <BarChart label={`${c.metric_label} before and after`} height={180} format={(v) => `${Math.round(v * 100)}%`}
+            data={[{ label: `Before · n=${c.before.eligible}`, value: c.before.rate, color: "#94a3b8" }, { label: `After · n=${c.after.eligible}`, value: c.after.rate, color: RESULT_TONE[c.result] === "ok" ? "#0f9d8a" : RESULT_TONE[c.result] === "bad" ? "#e11d48" : "#d97706" }]} />
+          <div className="grid g2" style={{ marginTop: ".8rem" }}><W w={c.before} name="Before" /><W w={c.after} name="After" /></div>
+          <p className="small" style={{ marginBottom: 0 }}>Change: <b>{c.delta === null ? "—" : `${c.delta > 0 ? "+" : ""}${(c.delta * 100).toFixed(1)} points`}</b> · priority mix shift {c.mix_shift === null ? "—" : `${Math.round(c.mix_shift * 100)} points`} ·
+            {" "}<Badge tone={RESULT_TONE[c.result]}>{RESULT_LABEL[c.result]}</Badge></p>
+        </Card>
+        <div className="stack">
+          <Card title="Limitations" sub={c.reasons.length ? "Why this comparison is not conclusive" : "No validity problems detected"}>
+            {c.reasons.length === 0 ? <p className="small muted" style={{ margin: 0 }}>Samples, event coverage and case mix meet the frozen criteria.</p> :
+              <ul className="list">{c.reasons.map((r: any) => <li key={r.code}><span className="small"><Icon name="alert" size={14} /> {r.message}</span></li>)}</ul>}
+          </Card>
+          <Card title="Frozen plan" sub={`Frozen ${fmtDate(plan.frozen_at, true)}`}>
+            <dl className="kv">
+              <dt>Policy</dt><dd>v{policy.frozen_version} {policy.compatible ? <Badge tone="ok">current criteria match</Badge> : <Badge tone="warn">current v{policy.current_version} differs</Badge>}</dd>
+              <dt>Windows</dt><dd>{plan.criteria.outcome_before_days} days before · {plan.criteria.outcome_after_days} days after</dd>
+              <dt>Minimum sample</dt><dd>{plan.criteria.outcome_min_sample} per window</dd>
+              <dt>Eligible</dt><dd>{plan.criteria.outcome_eligible_priorities.join(", ")}{plan.criteria.outcome_require_event_coverage ? " with event history" : ""}</dd>
+              <dt>Validity</dt><dd className="small">coverage ≥ {Math.round(plan.criteria.outcome_min_coverage_share * 100)}% · mix shift ≤ {Math.round(plan.criteria.outcome_max_mix_shift * 100)} pts · material change ≥ {Math.round(plan.criteria.outcome_min_effect * 100)} pts</dd>
+            </dl>
+          </Card>
+        </div>
+      </div>
+      <div className="grid g-main">
+        <Card title="Outcome revisions" sub="One effective result; corrections supersede, approvals publish">
+          {outcomes.length === 0 ? <p className="small muted">No outcome recorded yet.{i.intervention_status !== "completed" && " An outcome can be recorded once the intervention is completed."}</p> : (
+            <ol className="timeline">{outcomes.map((o: any) => (
+              <li key={o.revision} className={o.state === "superseded" ? "past" : ""}><b>r{o.revision}</b> <Badge tone={RESULT_TONE[o.result]}>{RESULT_LABEL[o.result]}</Badge> <Badge tone={o.state === "approved" ? "ok" : o.state === "submitted" ? "info" : "neutral"}>{OUTCOME_STATE[o.state]}</Badge>
+                <div className="small muted">Submitted by {o.submitted_by} · {fmtDate(o.submitted_at, true)}{o.approved_by ? ` · approved by ${o.approved_by}` : ""}{o.supersedes ? ` · corrects r${o.supersedes}` : ""}</div>
+                <div className="small">{o.comparison.before.numerator}/{o.comparison.before.eligible} → {o.comparison.after.numerator}/{o.comparison.after.eligible}{o.note ? ` · “${o.note}”` : ""}</div>
+                {o.state === "submitted" && can_approve && <form action={approve} style={{ marginTop: ".4rem" }}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="revision" value={o.revision} /><button className="btn btn-sm btn-primary" type="submit">Approve and publish r{o.revision}</button></form>}
+              </li>))}</ol>
+          )}
+          {can_manage && i.intervention_status === "completed" && (
+            <form action={submitOutcome} className="form" style={{ marginTop: ".8rem" }}>
+              <input type="hidden" name="id" value={i.id} /><input type="hidden" name="intervention_id" value={i.intervention_id} /><input type="hidden" name="key" value={key} />
+              {effective && <input type="hidden" name="corrects_revision" value={effective.revision} />}
+              <label className="field">{effective ? `Correction note for r${effective.revision}` : "Note"} {!effective && <span className="hint">Optional</span>}<textarea name="note" rows={2} maxLength={600} required={!!effective} minLength={effective ? 5 : undefined} /></label>
+              <button className="btn" type="submit">{effective ? "Record correction" : "Record outcome from the frozen plan"}</button>
+            </form>
+          )}
+        </Card>
+        <Card title="Knowledge gaps" sub="Guidance that was missing or wrong">
+          {gaps.length === 0 ? <p className="small muted">None recorded.</p> : <ul className="list">{gaps.map((k: any) => <li key={k.id}><span className="small">{k.observed_failure}<span className="cell-sub">{k.owner_team} · {k.created_by}</span></span><Badge tone={k.status === "open" ? "warn" : "ok"}>{k.status}</Badge></li>)}</ul>}
+          {can_manage && (
+            <form action={addGap} className="form" style={{ marginTop: ".8rem" }}>
+              <input type="hidden" name="id" value={i.id} />
+              <label className="field">Observed failure<textarea name="observed_failure" rows={2} required minLength={10} maxLength={600} /></label>
+              <label className="field">Owner team<select name="owner_team" defaultValue={teams.find((t: any) => t.key === i.offering_key)?.key}>{teams.map((t: any) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></label>
+              <button className="btn btn-sm" type="submit">Add knowledge gap</button>
+            </form>
+          )}
+        </Card>
       </div>
     </>
   );
@@ -17286,187 +17462,6 @@ P04,P04-REG,regression,"BR-007, BR-008, BR-009, BR-010, BR-023",p04-agentic-inve
 P04,P04-BASELINE,closure,"BR-007, BR-008, BR-009, BR-010, BR-023",p04-agentic-investigation,3ab38ef15a296a7770a5d3a3465a3b907e9c22c4,P04 accepted (PASS WITH ACCEPTED LIMITATIONS),Regenerate the submitted Repomix from the tested commit; merge PR #5 pinned to evidence head 495779e; compare merged runtime source and tree; check queue response consumers,Submitted checksum reproduces; merged runtime identical to the tested commit; existing queue response fields unchanged,"Regenerated SHA-256 36423f1d...472e identical to submitted; merged as 3ab38ef; git diff 9ef06a6 3ab38ef outside docs empty; tree identical to 495779e; queue keeps items, counts, can_start, can_review (start_offerings additive; sole consumer the investigations page); accepted-baseline Repomix f4d373bf...b0df (176 files)",PASS,docs/p04/P04_BASELINE_CLOSURE.md; docs/evidence/p04/accepted-baseline/,FDE engineer
 </file>
 
-<file path="docs/p06/P06_PHASE_REPORT.md">
-# P06 · Continuous Improvement Centre · Phase report
-
-| Field | Value |
-|---|---|
-| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
-| Phase | P06 · Continuous Improvement Centre |
-| Status | Implemented and validated offline. **Submitted for review; depends on P00–P05 acceptance** (stacked branch). |
-| Branch / base | `p06-improvement-tracking` → base `p05-management-decisions` |
-| **Tested commit** | `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` |
-| Repomix | `docs/evidence/p06/repomix-p06-977fde0.xml` · SHA-256 `d2ee9b4c30c24a8228234d7d8a55ad9fac9ad0da11c88cade6da5dfb3ea9776a` (181 files, security check clean) |
-| Migration head | `0007_p06` |
-
-
-## Submission checklist
-
-These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
-
-| # | Required content | Where |
-|---|---|---|
-| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
-| 2 | Phase and implementation status | Table above (Phase, Status) |
-| 3 | Branch and exact tested commit | `p06-improvement-tracking` · `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` (`docs/evidence/p06/TESTED_COMMIT`) |
-| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
-| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
-| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
-| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
-| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
-| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
-| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
-| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P06_ACCEPTANCE_LEDGER.csv` |
-| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
-
-## Implementation summary
-
-* **Configurable outcome measurement (Product Lead decision).** The synthetic measurement policy now carries these keys:
-  * `outcome_before_days` / `outcome_after_days`: follow-up windows.
-  * `outcome_min_sample`.
-  * Evidence eligibility: `outcome_eligible_priorities`, `outcome_require_event_coverage` and `outcome_min_coverage_share`.
-  * Validity: `outcome_max_mix_shift` and `outcome_min_effect`.
-  * Recurrence settings: `recurrence_window_days` and `recurrence_min_members`.
-  * They are versioned through the existing P03 policy workflow.
-* **Recurring issues.**
-  * Records are grouped when their normalized title signature (versioned `title-v1`) repeats within an offering and record type, with at least the minimum number of records in the window.
-  * Members are stored with a reason and a weight.
-  * Each group has an evidence view with a weekly occurrence chart.
-  * Managers can refresh the groups.
-* **Improvements** link one P05 intervention (unique) and optionally a recurring issue in the same offering.
-  * Creating one **freezes a baseline plan**: metric (reassignment rate or SLA breach rate), policy id and version, a full snapshot of the criteria, the change date and the windows.
-  * The plan is immutable (trigger). The comparison always recomputes as of the original follow-up cut-off under the frozen criteria, so later policy versions do not change it. The UI shows whether the current policy still matches.
-* **The comparison is observational and never causal.** Both windows show the numerator, the eligible denominator, exclusions by reason, event-coverage share and the priority mix.
-  * **Inconclusive** is reported, with reasons, when any of these hold:
-    * the follow-up window is incomplete;
-    * a sample is below the minimum;
-    * event coverage is below the threshold;
-    * the priority mix shifted beyond the limit.
-  * Otherwise the result is improved, no material change or worsened, using the minimum-effect threshold.
-  * A fixed causality disclaimer is shown and stored with every outcome.
-* **Outcomes.** `POST /interventions/{id}/outcomes`:
-  * is allowed only after the intervention is **completed**, which keeps execution separate from effect;
-  * is idempotent through `Idempotency-Key`;
-  * a correction (`corrects_revision`, with a note) supersedes the previous revision;
-  * a partial unique index guarantees **one effective result** per plan;
-  * a trigger makes outcome content immutable.
-* **Publication** requires `outcomes.approve` (operations managers) through `POST /improvements/{id}/outcomes/{rev}/approve`, and applies only to the current submitted revision.
-* **Knowledge gaps** record an observed failure and an owner team, linked to the improvement and its recurring issue.
-* **UI:**
-  * **Recurring issues**: KPIs, a ranked bar list and a table.
-  * **Recurring issue detail**: weekly chart, member evidence, knowledge gaps and linked improvements.
-  * **Improvement register**: separate *Work* and *Measured effect* columns, plus the track-an-intervention form.
-  * **Improvement detail**: "1 · Work done?" next to "2 · Did the measure change?", the causality notice, a before/after bar chart, denominators, priority-mix bars, limitations, the frozen plan, outcome revisions with correction and approval, and knowledge gaps.
-
-## Acceptance coverage
-
-| Check | Evidence | Result |
-|---|---|---|
-| P06-F01 4/10 vs 2/10 transfers | `test_f01_*`: 4/10 = 0.40 and 2/10 = 0.20 reconcile, with delta −0.20 → improved and the causality text present. Seeded demo: 16/39 (41.0%) → 16/46 (34.8%), rendered and checked in `p06-measured` | **PASS** |
-| P06-F02 removed after-window coverage or shifted severity mix | `test_f02_*`: 5 after-window records without coverage are excluded and counted → `incomplete_event_coverage` → inconclusive; a 50-point priority-mix shift → `case_mix_shift` → inconclusive; samples below the minimum and incomplete follow-up are also inconclusive. Browser: `p06-inconclusive` | **PASS** |
-| P06-I01 retry and later correction | `test_i01_*`: an outcome before completion → `NOT_COMPLETED`; a retry with the same key replays revision 1; a second submission without a correction → `OUTCOME_EXISTS`; a correction creates r2 superseding r1; a stale correction → `STALE_REVISION`; exactly one effective row; database triggers block edits to the outcome content and the plan. Browser: `p06-correct-outcome` | **PASS** |
-| P06-S01 approval without authority | `test_s01_*`: an in-scope lead can read but gets 403 on approve and correct; another org gets 404; an out-of-scope lead gets 404 on the detail and the comparison and sees nothing in the list; outcomes are unchanged afterwards; an authorized manager then approves | **PASS** |
-| P06-U01 completion and effect are separate | `test_u01_*` and browser `p06-register` / `p06-measured` / `p06-inconclusive`: Completed + Improved (approved) and In progress + Not measured (inconclusive preview) appear as distinct states. Frozen comparison: after a new policy version (min sample 500), the comparison is identical and flagged "current version differs" | **PASS** |
-| Regression | P00–P05 suites passing | **PASS** |
-
-Totals: backend **38/38 tests OK**, web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
-
-## Outstanding limitations
-
-* The recurrence signature uses normalized titles only (`title-v1`). Semantic clustering is a future signature version.
-* The seeded measured improvement uses a retrospective change date (cut-off − 28 days) so the synthetic data covers a complete follow-up window. This is stated in the seed.
-* Knowledge-gap status changes (open → addressed) are not yet exposed in the UI.
-
-
-## Phase closure details
-
-| Item | Value |
-|---|---|
-| Phase ID and date | P06 · tested 2026-12-16 |
-| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
-| Branch | `p06-improvement-tracking` |
-| Predecessor commit | `d16aa0d5f93651eed32240117e796fd40f1c3291` (P05 tested commit; submitted, awaiting formal acceptance) |
-| Current tested commit | `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` |
-| Business requirements covered | BR-015, BR-016 |
-| Parent validations | VA-08 |
-| Result ledger | [`docs/p06/P06_ACCEPTANCE_LEDGER.csv`](P06_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
-| Explicit exclusions | No defaults presented as approved production thresholds; windows, sample sizes and eligibility are policy configuration. |
-| Open decisions | Approved production measurement thresholds. |
-| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
-
-**Changed paths.** 14 source and documentation paths changed between the predecessor tested commit `d16aa0d` and `977fde0` (evidence excluded):
-
-* `backend/app`: 2
-* `backend/app/modules`: 2
-* `backend/migrations/versions`: 1
-* `backend/tests`: 1
-* `docs/p05`: 1
-* `scripts/ui/specs`: 1
-* `web/app/(app)`: 4
-* `web/app/_components`: 1
-* `web/app/_lib`: 1
-
-## Actual validation results
-
-These were run against the tested commit `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` on a fresh database with synthetic data (`docs/evidence/p06/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`).
-
-| Check | Result | Evidence |
-|---|---|---|
-| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 38 tests in 6.933 s | `docs/evidence/p06/backend-tests.txt` |
-| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p06/web-typecheck.txt` |
-| Web production build | **PASS** | `docs/evidence/p06/web-build.txt` |
-| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0007_p06"}` | `docs/evidence/p06/stack-start.txt` |
-| Browser journey | **PASS**: 9 of 9 steps | `docs/evidence/p06/ui-journey.txt` |
-
-## Runtime and UI evidence
-
-Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
-
-| Step | Persona and path | Result |
-|---|---|---|
-| `p06-recurrences` | manager@demo /improvement | PASS |
-| `p06-recurrence-evidence` | manager@demo /improvement | PASS |
-| `p06-register` | manager@demo /improvements | PASS |
-| `p06-measured` | manager@demo /improvements | PASS |
-| `p06-inconclusive` | manager@demo /improvements | PASS |
-| `p06-correct-outcome` | manager@demo /improvements | PASS |
-| `p06-approve` | manager2@demo /improvements | PASS |
-| `p06-lead-readonly` | lead.identity@demo /improvements | PASS |
-| `p06-other-org` | manager@other /improvement | PASS |
-
-**Screenshots** (`docs/evidence/p06/screenshots/`, 18 files): `p06-approve-desktop.png`, `p06-approve-narrow.png`, `p06-correct-outcome-desktop.png`, `p06-correct-outcome-narrow.png`, `p06-inconclusive-desktop.png`, `p06-inconclusive-narrow.png`, `p06-lead-readonly-desktop.png`, `p06-lead-readonly-narrow.png`, `p06-measured-desktop.png`, `p06-measured-narrow.png`, `p06-other-org-desktop.png`, `p06-other-org-narrow.png`, `p06-recurrence-evidence-desktop.png`, `p06-recurrence-evidence-narrow.png`, `p06-recurrences-desktop.png`, `p06-recurrences-narrow.png`, `p06-register-desktop.png`, `p06-register-narrow.png`
-
-## Repomix
-
-| Item | Value |
-|---|---|
-| File | `docs/evidence/p06/repomix-p06-977fde0.xml` |
-| SHA-256 | `d2ee9b4c30c24a8228234d7d8a55ad9fac9ad0da11c88cade6da5dfb3ea9776a` (`repomix-p06-977fde0.xml.sha256`) |
-| Source | Tested commit `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` |
-| Files packed | 181 |
-| Security scan | clean (no suspicious files) |
-| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
-
-## Requested reviewer disposition
-
-* **Phase acceptance:** please review P06 at tested commit `977fde03ab6467b39544dd8f9aeddc81a8de3ba2` and record a formal accept or reject at the phase acceptance gate.
-* **Outstanding limitations:** please confirm each item under *Outstanding limitations* is acceptable as recorded (non-blocking).
-* **Merge:** the PR for `p06-improvement-tracking` is stacked on the preceding phase. It stays unmerged until that phase and this one are formally accepted.
-
-## PHASE ACCEPTANCE
-
-* **Acceptance blockers:** none known. All required checks above pass.
-* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
-
-## GAP-ANALYSIS RECORDS
-
-NO_NEW_NONBLOCKING_GAPS. No functional, security or data-integrity defects are open for this phase.
-
-## CONTINUITY
-
-next is P07 (stacked branch `p07-workforce-intelligence`).
-</file>
-
 <file path="scripts/ui/journey.cjs">
 // Browser journey runner for phase UI evidence (synthetic local runtime only).
 // Usage: node journey.cjs <spec.json> <outDir>
@@ -19266,6 +19261,249 @@ P05,P05-REG,regression,"BR-013, BR-014",p05-management-decisions,6d279f6fd6557c8
 P05,P05-BASELINE,closure,"BR-013, BR-014",p05-management-decisions,9b7c8e346743ebc90f410d38a826168370884d90,P05 accepted (PASS WITH ACCEPTED LIMITATIONS),Regenerate the submitted Repomix from the tested commit; merge PR #6 pinned to evidence head 6873908; compare merged runtime source and tree; check intervention.measure_plan_id against the approved data model and migration sequence,Submitted checksum reproduces; merged runtime identical to the tested commit; schema addition covered by the approved design,"Regenerated SHA-256 7da11474...9711 identical to submitted; merged as 9b7c8e3; git diff 6d279f6 9b7c8e3 outside docs empty; tree identical to 6873908; measure_plan_id is in the approved P05 intervention entity (Set 02 Feeder Documents v2.0.0, phase-feeders/P05_IMPLEMENTATION_FEEDER.md (Domain entities: intervention(org_id,decision_id,owner_id,scope,due_at,review_at,status,version,measure_plan_id))), nullable in migration 0006_p05 (head of the P05 sequence), no further schema change; accepted-baseline Repomix 4fe3af51...7389 (201 files)",PASS,docs/p05/P05_BASELINE_CLOSURE.md; docs/evidence/p05/accepted-baseline/,FDE engineer
 </file>
 
+<file path="docs/p06/P06_PHASE_REPORT.md">
+# P06 · Continuous Improvement Centre · Phase report
+
+| Field | Value |
+|---|---|
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Phase | P06 · Continuous Improvement Centre |
+| Phase post | [Discussion #7](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7) |
+| Authorization | P06 **AUTHORIZED** in the [P05 acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6#discussioncomment-20623732), following P05 baseline closure (completed: [`P05_BASELINE_CLOSURE.md`](../p05/P05_BASELINE_CLOSURE.md)) |
+| Status | Reconciled against the accepted P05 baseline, implemented and validated offline. **Submitted for review.** |
+| Branch / base | `p06-improvement-tracking` → base `main` (accepted P05 baseline `4734c03`) |
+| **Tested commit** | `240950f4f28ea9d46272c4838675519d79dfa9bd` (see `docs/evidence/p06/TESTED_COMMIT`): a merge of the accepted baseline into P06 together with the authorization and historical-attribution carry-forward. It supersedes the prepared commit `977fde0`. |
+| Repomix | `docs/evidence/p06/repomix-p06-240950f.xml` · SHA-256 `ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072` (222 files, security check clean) |
+| Migration head | `0007_p06` |
+
+
+## Submission checklist
+
+These are the required contents of a phase completion submission (Product Lead clarifications · RealRails FDE v1.3.4).
+
+| # | Required content | Where |
+|---|---|---|
+| 1 | Repository URL | Table above: https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| 2 | Phase and implementation status | Table above (Phase, Status) |
+| 3 | Branch and exact tested commit | `p06-improvement-tracking` · `240950f4f28ea9d46272c4838675519d79dfa9bd` (`docs/evidence/p06/TESTED_COMMIT`) |
+| 4 | Implementation summary | [Implementation summary](#implementation-summary) |
+| 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
+| 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
+| 7 | Runtime and UI evidence | [Runtime and UI evidence](#runtime-and-ui-evidence) |
+| 8 | Fresh sanitized Repomix and its checksum | [Repomix](#repomix) |
+| 9 | Outstanding limitations and requested reviewer disposition | [Outstanding limitations](#outstanding-limitations) · [Requested reviewer disposition](#requested-reviewer-disposition) |
+| — | Synthetic data only | All data is synthetic; no customer information, enterprise credentials or confidential operational records |
+| — | Result ledger and closure details | [Phase closure details](#phase-closure-details) · `P06_ACCEPTANCE_LEDGER.csv` |
+| — | Gap-analysis records | [GAP-ANALYSIS RECORDS](#gap-analysis-records) (`docs/gap-analysis/`) |
+
+## Previous-phase Repomix gate and reconciliation
+
+* **Gate.** The prepared P06 branch was based on the pre-acceptance P05 commit `d16aa0d`. P05 then changed during reconciliation (authorization carry-forward and the decision-page evidence context), so the accepted baseline **differs** from the base P06 was built on.
+  * The submitted P05 Repomix was first verified: regenerated from `6d279f6` with the identical SHA-256 `7da11474…9711`.
+  * PR #6 was merged as `9b7c8e3`, and the closure record was merged as `4734c03` ([`P05_BASELINE_CLOSURE.md`](../p05/P05_BASELINE_CLOSURE.md)).
+* **Merge.** The accepted baseline `4734c03` was merged into P06. Git merged it without conflicts. The P06 code depends on accepted P03 functions (`load_facts`, `load_policy`, `clock`, `covered`), which keep their accepted as-of-cut-off attribution.
+* **Accepted controls carried forward:**
+  * capability-and-scope authorization (P01-FIND-001/002 through P05-AUTHZ);
+  * bounded parsing and fenced worker denial (P02-FIND-001/002);
+  * historical attribution at the cut-off (P02-FIND-003, P03-FIND-001, P04-FIND-001);
+  * the read-only agentic layer (P04);
+  * decision accountability and intervention lifecycle integrity (P05).
+  * P06 adds no background job.
+* **Accepted limitations carried forward, not passed:** P00-L1 through P05-L11.
+
+## Authorization and historical-attribution carry-forward
+
+`backend/app/modules/improvement.py` was reviewed endpoint by endpoint:
+
+| P06 area | Before (prepared P06 on the accepted baseline) | Now |
+|---|---|---|
+| Recurrences, recurrence evidence, improvements, detail, comparison | `improvement.read` held anywhere, with visibility from the union of all grants. An organization-level grant without improvement capabilities plus `improvement.read` on one offering exposed every offering's improvements and recurring issues | Only offerings where the caller holds `improvement.read` |
+| Tracking an intervention, knowledge gaps, outcome submission and correction | `improvement.manage` held anywhere | `improvement.manage` **for the offering** (404 otherwise). The intervention candidates list follows the same scope. An outcome `Idempotency-Key` replays only for the same intervention (409 otherwise) |
+| Outcome approval (P06-S01) | `outcomes.approve` held anywhere | `outcomes.approve` **for the improvement's offering**. `can_manage` and `can_approve` in the detail follow the same rule |
+| Recurrence refresh | Any `improvement.manage` grant, including an offering-scoped one, recomputed recurring issues for **every** offering | **Organization-level** `improvement.manage` (403 otherwise), like `policy.manage` (P03 authorization) |
+| Recurrence membership: historical attribution | Grouped by each record's **current** offering, so a record that moved after the recurrence cut-off was counted in its later offering | Grouped by the offering in the record's **as-of observation** (P03-FIND-001 principle) |
+
+**Confirmed by execution.** The new `tests/test_p06_authz_scope.py` (3 tests) was run on the merged code before the carry-forward, and **all 3 failed** (`docs/evidence/p06/authz-carry-forward/before-uncorrected-merge.txt`). For example, a developer improvement appeared to an identity-scoped reader, and a moved record dropped out of its original recurring issue. All 3 pass on `240950f`. The existing P06 tests (F01, F02, I01, S01, U01, recurrences) pass unchanged.
+
+**No change** to API fields, the comparison or outcome rules, the schema, metrics or any write path. Comparisons remain observational and never assert causation, and completion is never treated as improvement.
+
+## Data-model alignment: `intervention.measure_plan_id`
+
+As the P05 acceptance asked, the column was checked against the approved design. It is part of the approved P05 intervention entity (Set 02 v2.0.0 `phase-feeders/P05_IMPLEMENTATION_FEEDER.md`). The approved P06 model (`phase-feeders/P06_IMPLEMENTATION_FEEDER.md`) defines `improvement linked to intervention` and `baseline_plan(...)`.
+
+**Disclosed deviation, for your disposition (P06-DEV-001).** The prepared P06 links each plan through `improvement.intervention_id` (UNIQUE) and `baseline_plan.improvement_id` (UNIQUE): one plan per intervention, reachable both ways. It does **not** fill `intervention.measure_plan_id`. Filling it would require updating the intervention row. The accepted P05 terminal-state trigger forbids any update to a completed or cancelled intervention, and improvements are usually created after completion. I did not weaken an accepted integrity control, and I did not add a schema change. The options are:
+
+* (a) accept the 1:1 link through `improvement` as the implementation of the approved relationship, with `measure_plan_id` left unused; or
+* (b) authorize either a narrowly scoped trigger exception that permits setting `measure_plan_id` once on any intervention, or a later migration that drops the column.
+
+No further speculative schema change is introduced.
+
+## Implementation summary
+
+* **Configurable outcome measurement (Product Lead decision).** The synthetic measurement policy now carries these keys:
+  * `outcome_before_days` / `outcome_after_days`: follow-up windows.
+  * `outcome_min_sample`.
+  * Evidence eligibility: `outcome_eligible_priorities`, `outcome_require_event_coverage` and `outcome_min_coverage_share`.
+  * Validity: `outcome_max_mix_shift` and `outcome_min_effect`.
+  * Recurrence settings: `recurrence_window_days` and `recurrence_min_members`.
+  * They are versioned through the existing P03 policy workflow.
+* **Recurring issues.**
+  * Records are grouped when their normalized title signature (versioned `title-v1`) repeats within an offering and record type, with at least the minimum number of records in the window.
+  * Members are stored with a reason and a weight.
+  * Each group has an evidence view with a weekly occurrence chart.
+  * Managers with organization-level `improvement.manage` can refresh the groups.
+  * Membership is attributed to each record's offering as of the recurrence cut-off.
+* **Improvements** link one P05 intervention (unique) and optionally a recurring issue in the same offering.
+  * Creating one **freezes a baseline plan**: metric (reassignment rate or SLA breach rate), policy id and version, a full snapshot of the criteria, the change date and the windows.
+  * The plan is immutable (trigger). The comparison always recomputes as of the original follow-up cut-off under the frozen criteria, so later policy versions do not change it. The UI shows whether the current policy still matches.
+* **The comparison is observational and never causal.** Both windows show the numerator, the eligible denominator, exclusions by reason, event-coverage share and the priority mix.
+  * **Inconclusive** is reported, with reasons, when any of these hold:
+    * the follow-up window is incomplete;
+    * a sample is below the minimum;
+    * event coverage is below the threshold;
+    * the priority mix shifted beyond the limit.
+  * Otherwise the result is improved, no material change or worsened, using the minimum-effect threshold.
+  * A fixed causality disclaimer is shown and stored with every outcome.
+* **Outcomes.** `POST /interventions/{id}/outcomes`:
+  * is allowed only after the intervention is **completed**, which keeps execution separate from effect;
+  * is idempotent through `Idempotency-Key`;
+  * a correction (`corrects_revision`, with a note) supersedes the previous revision;
+  * a partial unique index guarantees **one effective result** per plan;
+  * a trigger makes outcome content immutable.
+* **Publication** requires `outcomes.approve` for the improvement's offering (operations managers) through `POST /improvements/{id}/outcomes/{rev}/approve`, and applies only to the current submitted revision.
+* **Knowledge gaps** record an observed failure and an owner team (default: the offering's own team), linked to the improvement and its recurring issue.
+* **Bounded presentation refinements** (no API, rule or permission change): the trail above reads existing endpoints; priority-mix legends show percentages; limitation messages show readable dates instead of raw timestamps.
+* **UI:**
+  * **Recurring issues**: KPIs, a ranked bar list and a table.
+  * **Recurring issue detail**: weekly chart, member evidence, knowledge gaps and linked improvements.
+  * **Improvement register**: separate *Work* and *Measured effect* columns, plus the track-an-intervention form.
+  * **Improvement detail**: a four-step trail (reviewed finding with its revision → management decision with its maker and date → intervention and its work status → outcome and its review state); "1 · Work done?" next to "2 · Did the measure change?", the causality notice, a before/after bar chart, denominators, priority-mix bars, limitations, the frozen plan, outcome revisions with correction and approval, and knowledge gaps.
+
+## Acceptance coverage
+
+| Check | Evidence | Result |
+|---|---|---|
+| P06-F01 4/10 vs 2/10 transfers | `test_f01_*`: 4/10 = 0.40 and 2/10 = 0.20 reconcile, with delta −0.20 → improved and the causality text present. Seeded demo: 16/39 (41.0%) → 16/46 (34.8%), rendered and checked in `p06-measured` | **PASS** |
+| P06-F02 removed after-window coverage or shifted severity mix | `test_f02_*`: 5 after-window records without coverage are excluded and counted → `incomplete_event_coverage` → inconclusive; a 50-point priority-mix shift → `case_mix_shift` → inconclusive; samples below the minimum and incomplete follow-up are also inconclusive. Browser: `p06-inconclusive` | **PASS** |
+| P06-I01 retry and later correction | `test_i01_*`: an outcome before completion → `NOT_COMPLETED`; a retry with the same key replays revision 1; a second submission without a correction → `OUTCOME_EXISTS`; a correction creates r2 superseding r1; a stale correction → `STALE_REVISION`; exactly one effective row; database triggers block edits to the outcome content and the plan. Browser: `p06-correct-outcome` | **PASS** |
+| P06-S01 approval without authority | `test_s01_*`: an in-scope lead can read but gets 403 on approve and correct; another org gets 404; an out-of-scope lead gets 404 on the detail and the comparison and sees nothing in the list; outcomes are unchanged afterwards; an authorized manager then approves | **PASS** |
+| P06-U01 completion and effect are separate | `test_u01_*` and browser `p06-register` / `p06-measured` / `p06-inconclusive`: Completed + Improved (approved) and In progress + Not measured (inconclusive preview) appear as distinct states. Frozen comparison: after a new policy version (min sample 500), the comparison is identical and flagged "current version differs" | **PASS** |
+| P06-AUTHZ capability-scoped reads, changes, approval and refresh; as-of recurrence attribution | `test_reads_follow_improvement_read_scope`, `test_changes_follow_manage_and_approve_scope`, `test_recurrence_membership_follows_the_as_of_offering`: out-of-scope improvement and recurrences not listed, 404 for detail, comparison and evidence; 404 to track, submit an outcome, approve and add a knowledge gap (nothing changed); 403 to refresh; a moved record stays in its original offering's recurring issue | **PASS** |
+| Regression | P00–P05 suites passing unchanged on the merged code | **PASS** |
+
+Totals: backend **69/69 tests OK** (P00 2, P01 14, P02 18, P03 7, P04 10, P05 9, P06 9: improvement 6 + carry-forward 3), web typecheck and production build OK, UI journey **9/9 PASS** at 1440 px and 390 px.
+
+## Outstanding limitations
+
+Proposed for reviewer disposition (recorded OPEN in the gap register; not represented as accepted):
+
+* **P06-L12** · The recurrence signature uses normalized titles only (`title-v1`). Semantic clustering would be a future signature version and is not implemented.
+* **P06-L13** · The seeded measured improvement uses a retrospective change date (cut-off − 28 days) so the synthetic data covers a complete follow-up window. This is stated in the seed and is synthetic demonstration data only.
+* **P06-L14** · Knowledge-gap status changes (open → addressed) are not exposed in the UI or API.
+* **P06-DEV-001** · `intervention.measure_plan_id` is not filled (see *Data-model alignment*); awaiting your disposition.
+
+Thresholds are synthetic: the outcome criteria are labelled synthetic policy values, not approved production measurement thresholds.
+
+Carried forward and still open: P00-L1, P00-L2, P01-L3, P01-L4, P02-L5, P03-L6, P03-L7, P04-L8, P04-L9, P05-L10, P05-L11.
+
+
+## Phase closure details
+
+| Item | Value |
+|---|---|
+| Phase ID and date | P06 · tested 2026-12-24 |
+| Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
+| Branch | `p06-improvement-tracking` |
+| Predecessor commit | `4734c0310149735593f046c1a3eafbaa0ae7fcfd` (accepted P05 main `9b7c8e3` plus its closure record) |
+| Current tested commit | `240950f4f28ea9d46272c4838675519d79dfa9bd` |
+| Business requirements covered | BR-015, BR-016 |
+| Parent validations | VA-08 |
+| Result ledger | [`docs/p06/P06_ACCEPTANCE_LEDGER.csv`](P06_ACCEPTANCE_LEDGER.csv): one row per acceptance check; status PASS / FAIL / BLOCKED / NOT_RUN |
+| Explicit exclusions | No defaults presented as approved production thresholds; windows, sample sizes and eligibility are policy configuration. |
+| Open decisions | Approved production measurement thresholds; disposition of P06-L12..L14 and P06-DEV-001. |
+| UI and adapter paths | UI in phase (captured). No adapter path in this phase. |
+
+**Changed paths.** 18 source and documentation paths changed between the accepted baseline `4734c03` and `240950f` (evidence excluded):
+
+* `backend/app`: 2
+* `backend/app/modules`: 2
+* `backend/migrations/versions`: 1
+* `backend/tests`: 2
+* `docs/p06`: 2
+* `scripts/ui/specs`: 1
+* `web/app`: 1
+* `web/app/(app)`: 4
+* `web/app/_components`: 2
+* `web/app/_lib`: 1
+
+## Actual validation results
+
+These were run against the tested commit `240950f4f28ea9d46272c4838675519d79dfa9bd` on a fresh database with synthetic data (`docs/evidence/p06/summary.txt`: `RESULT tests=0 typecheck=0 stack=0 journey=0`). They are developer-executed and not independently verified.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend test suite (cumulative regression of all earlier phases included) | **PASS**: 69 tests in 41.296 s | `docs/evidence/p06/backend-tests.txt` |
+| Carry-forward reproduction before correction | 3 of 3 failed on the merged, uncorrected code | `docs/evidence/p06/authz-carry-forward/before-uncorrected-merge.txt` |
+| Web typecheck (TypeScript strict) | **PASS** | `docs/evidence/p06/web-typecheck.txt` |
+| Web production build | **PASS** | `docs/evidence/p06/web-build.txt` |
+| Fresh stack start (migrate, seed, API, worker, web) | **PASS**: `stack up: db=p15_dev ready={"status":"ready","schema_revision":"0007_p06"}` | `docs/evidence/p06/stack-start.txt` |
+| Browser journey | **PASS**: 9 of 9 steps | `docs/evidence/p06/ui-journey.txt` |
+
+## Runtime and UI evidence
+
+Each journey step is captured at desktop (1440 px) and narrow (390 px) width, with the page state recorded beside it.
+
+| Step | Persona and path | Result |
+|---|---|---|
+| `p06-recurrences` | manager@demo /improvement | PASS |
+| `p06-recurrence-evidence` | manager@demo /improvement | PASS |
+| `p06-register` | manager@demo /improvements | PASS |
+| `p06-measured` | manager@demo /improvements | PASS |
+| `p06-inconclusive` | manager@demo /improvements | PASS |
+| `p06-correct-outcome` | manager@demo /improvements | PASS |
+| `p06-approve` | manager2@demo /improvements | PASS |
+| `p06-lead-readonly` | lead.identity@demo /improvements | PASS |
+| `p06-other-org` | manager@other /improvement | PASS |
+
+**Screenshots** (`docs/evidence/p06/screenshots/`, 18 files): `p06-approve-desktop.png`, `p06-approve-narrow.png`, `p06-correct-outcome-desktop.png`, `p06-correct-outcome-narrow.png`, `p06-inconclusive-desktop.png`, `p06-inconclusive-narrow.png`, `p06-lead-readonly-desktop.png`, `p06-lead-readonly-narrow.png`, `p06-measured-desktop.png`, `p06-measured-narrow.png`, `p06-other-org-desktop.png`, `p06-other-org-narrow.png`, `p06-recurrence-evidence-desktop.png`, `p06-recurrence-evidence-narrow.png`, `p06-recurrences-desktop.png`, `p06-recurrences-narrow.png`, `p06-register-desktop.png`, `p06-register-narrow.png`
+
+## Repomix
+
+| Item | Value |
+|---|---|
+| File | `docs/evidence/p06/repomix-p06-240950f.xml` |
+| SHA-256 | `ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072` (`repomix-p06-240950f.xml.sha256`) |
+| Source | Tested commit `240950f4f28ea9d46272c4838675519d79dfa9bd` (clean worktree) |
+| Files packed | 222 |
+| Security scan | clean (no suspicious files) |
+| Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
+
+The prepared Repomix `repomix-p06-977fde0.xml` (`d2ee9b4c…776a`) stays in history.
+
+## Requested reviewer disposition
+
+* **Phase acceptance:** please review P06 at tested commit `240950f4f28ea9d46272c4838675519d79dfa9bd` and record a formal accept or reject at the phase acceptance gate.
+* **P06-DEV-001:** please choose option (a) or (b) under *Data-model alignment*.
+* **Outstanding limitations:** please confirm whether P06-L12, P06-L13 and P06-L14 are acceptable as recorded (non-blocking).
+* **Merge:** the PR for `p06-improvement-tracking` targets `main` and stays unmerged until P06 is formally accepted.
+
+## PHASE ACCEPTANCE
+
+* **Acceptance blockers:** none known. All required checks above pass.
+* **Phase gate:** awaiting the Product Lead's formal acceptance. Approval in this report is not assumed.
+
+## GAP-ANALYSIS RECORDS
+
+* No new current-phase defect. The authorization and attribution carry-forward is recorded as P06-AUTHZ in the ledger, reproduced before correction and validated.
+* **P06-DEV-001** · Data-model deviation (`intervention.measure_plan_id` not filled), awaiting change-control disposition.
+* **P06-L12**, **P06-L13**, **P06-L14** · Proposed limitations, OPEN, awaiting reviewer disposition.
+* Retained: P15-GAP-0001..0006 (final-stage review); P00-L1 through P05-L11 (OPEN).
+
+## CONTINUITY
+
+Next is P07 · Workforce Intelligence, after formal P06 acceptance. P10 and live AI provider execution remain unauthorized, and external write-back stays disabled.
+</file>
+
 <file path="web/app/styles.css">
 /* Operations Intelligence design system — project-owned, no third-party UI kit. */
 :root {
@@ -21035,6 +21273,10 @@ P04-L8,Project 15 Operations Intelligence,P04,2026-12-22,https://github.com/ARYA
 P04-L9,Project 15 Operations Intelligence,P04,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,9ef06a609aee12cacf41f32c61fecf556d309284,36423f1d9eafcc36808bdb951cb89d50754b1fbd5ab26510e92e986bce4f472e,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5,Finding reviewers assessing reasoning quality,"The offline fixture investigator applies fixed rules; it demonstrates guardrails and the contract, not model reasoning quality.",Target milestone: evaluate a live model against a manual baseline over the identity and developer fixtures during authorized live validation.,"P04 (VA-04, VA-05)",ACCEPTED_LIMITATION,Reasoning quality of a live model is unmeasured.,None.,docs/p04/P04_PHASE_REPORT.md (Outstanding limitations). Closure evidence: pending (live evaluation),ACCEPTED_LIMITATION_TRACKED,YES,FDE (Arya),OPEN,"ACCEPTED LIMITATION, OPEN, in P04 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5#discussioncomment-20622724: retain the distinction between deterministic fixture validation and actual model reasoning quality in all documentation and demonstrations"
 P05-L10,Project 15 Operations Intelligence,P05,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,6d279f6fd6557c8987eebf4668b9c571389ca055,7da11474fa9640c1e09dbc045c9ad7f629539d900760cdf77c23083882479711,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6,Manager who deferred a decision,Deferred findings reappear as actionable in the decision inbox after their date; there is no notification channel.,"Target milestone: a notification mechanism, if authorized in a later phase.","P05 (BR-013, BR-014; VA-07)",ACCEPTED_LIMITATION,Low: a manager must open the inbox to see returned deferrals.,None.,docs/p05/P05_PHASE_REPORT.md (Outstanding limitations). Closure evidence: pending,ACCEPTED_LIMITATION_TRACKED,YES,FDE (Arya),OPEN,"ACCEPTED LIMITATION, OPEN, in P05 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6#discussioncomment-20623732: inbox-based rediscovery accepted within the approved scope; no notification infrastructure or external messaging without authorization"
 P05-L11,Project 15 Operations Intelligence,P05,2026-12-22,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,6d279f6fd6557c8987eebf4668b9c571389ca055,7da11474fa9640c1e09dbc045c9ad7f629539d900760cdf77c23083882479711,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6,Managers of a finding delegated to a manager who later loses decisions.make for its offering,"The finding stays delegated: the former delegate is denied and other managers receive 409 DELEGATED_ELSEWHERE, so no one can decide it until the delegate authority is restored. No re-delegation or recall rule is in the approved P05 scope, so none was implemented.","Target milestone: an authorized recall or re-delegation rule (for example, a manager with decisions.make for the offering may recall a delegation whose delegate no longer holds authority).","P05 (BR-013, BR-014; VA-07)",ACCEPTED_LIMITATION,Low to medium: a decision can stall after a grant change; administrators can restore the grant.,Fails safe: no unauthorized decision is possible; liveness only.,backend/app/modules/decisions.py (decide: DELEGATED_ELSEWHERE); backend/tests/test_p05_decisions.py (revoked delegate denied). Closure evidence: pending,ACCEPTED_LIMITATION_TRACKED,YES,FDE (Arya),OPEN,"ACCEPTED LIMITATION, OPEN, in P05 acceptance https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6#discussioncomment-20623732: fail-safe behaviour accepted; business-policy review required before production qualification; an authorized recall, reassignment or re-delegation mechanism must be considered before production qualification; no delegation recovery policy to be introduced independently"
+P06-DEV-001,Project 15 Operations Intelligence,P06,2026-12-24,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,240950f4f28ea9d46272c4838675519d79dfa9bd,ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7,Data model: intervention-to-measurement-plan link,"The approved P05 intervention entity includes measure_plan_id (Set 02 P05 feeder); P06 links the plan through improvement.intervention_id (UNIQUE) and baseline_plan.improvement_id (UNIQUE) and does not fill intervention.measure_plan_id, because the accepted P05 terminal-state trigger forbids updating a completed intervention and improvements are normally created after completion.","Disposition through change control: (a) accept the 1:1 improvement link as the implementation of the approved relationship, or (b) authorize a narrowly scoped trigger exception to set measure_plan_id once, or a migration removing the unused column.","P06 (BR-015, BR-016; VA-08)",DATA_MODEL_DEVIATION,None functionally: each intervention reaches its single plan through improvement.,Accepted terminal-state integrity preserved; no schema change made.,docs/p06/P06_PHASE_REPORT.md (Data-model alignment); backend/migrations/versions/0006_p05.py; backend/migrations/versions/0007_p06.py,PENDING_REVIEWER_DISPOSITION,NO,Product Lead,OPEN,Raised in response to the P05 acceptance schema clarification https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6#discussioncomment-20623732; awaiting change-control disposition
+P06-L12,Project 15 Operations Intelligence,P06,2026-12-24,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,240950f4f28ea9d46272c4838675519d79dfa9bd,ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7,Improvement analyst reviewing recurring issues,Recurrence signature uses normalized titles only (title-v1); semantic clustering not implemented.,Target milestone: a future signature version if authorized.,"P06 (BR-015, BR-016; VA-08)",ACCEPTED_LIMITATION,Low: differently worded repeats are not grouped.,None.,docs/p06/P06_PHASE_REPORT.md (Outstanding limitations),PENDING_REVIEWER_DISPOSITION,YES,FDE (Arya),OPEN,Proposed in the P06 submission; awaiting Product Lead disposition. Not represented as accepted.
+P06-L13,Project 15 Operations Intelligence,P06,2026-12-24,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,240950f4f28ea9d46272c4838675519d79dfa9bd,ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7,Reviewer of the seeded measured improvement,The seeded measured improvement uses a retrospective change date (cut-off minus 28 days) so synthetic data covers a full follow-up window; stated in the seed.,Synthetic demonstration only; real improvements use their actual change date.,"P06 (BR-015, BR-016; VA-08)",ACCEPTED_LIMITATION,None for real use; demonstration data disclosure.,None.,backend/app/seed_demo.py; docs/p06/P06_PHASE_REPORT.md,PENDING_REVIEWER_DISPOSITION,YES,FDE (Arya),OPEN,Proposed in the P06 submission; awaiting Product Lead disposition. Not represented as accepted.
+P06-L14,Project 15 Operations Intelligence,P06,2026-12-24,https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence,240950f4f28ea9d46272c4838675519d79dfa9bd,ea18bc867a2590d4ec8e4879a0496e7b0306dfa06a3ef82ef8fd0232a73b9072,https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7,Owner of a knowledge gap,Knowledge-gap status changes (open to addressed) are not exposed in the UI or API.,Target milestone: a governed status change if authorized.,"P06 (BR-015, BR-016; VA-08)",ACCEPTED_LIMITATION,Low: gaps stay open until a status workflow exists.,None.,docs/p06/P06_PHASE_REPORT.md (Outstanding limitations),PENDING_REVIEWER_DISPOSITION,YES,FDE (Arya),OPEN,Proposed in the P06 submission; awaiting Product Lead disposition. Not represented as accepted.
 </file>
 
 </files>

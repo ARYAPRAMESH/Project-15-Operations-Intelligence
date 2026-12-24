@@ -25,58 +25,67 @@ You can add a config file for additional settings. Please check https://github.c
 [?25l⠦ Collecting files...
 
 
-[?25l⠧ Collect file... (95/234) docs/evidence/p03/stack-start.txt
+[?25l⠧ Collect file... (96/235) docs/evidence/p03/summary.txt
 
 
-[?25l⠇ Collect file... (124/234) docs/evidence/p06/screenshots/journey-results.json
+[?25l⠇ Collect file... (136/235) docs/p00/P00_ACCEPTANCE_LEDGER.csv
 
 
-[?25l⠏ Processing file... (222/222) SOURCE_MANIFEST.sha256
+[?25l⠏ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠋ Processing file... (222/222) SOURCE_MANIFEST.sha256
+[?25l⠋ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠙ Processing file... (222/222) SOURCE_MANIFEST.sha256
+[?25l⠙ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠹ Processing file... (222/222) SOURCE_MANIFEST.sha256
+[?25l⠹ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠸ Processing file... (222/222) SOURCE_MANIFEST.sha256
+[?25l⠸ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠼ Processing file... (222/222) SOURCE_MANIFEST.sha256
+[?25l⠼ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠴ Processing file... (222/222) SOURCE_MANIFEST.sha256
+[?25l⠴ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠦ Running security check... (50/222) docs/evidence/p04/repomix-run.txt
+[?25l⠦ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠧ Writing output file...
+[?25l⠧ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠇ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+[?25l⠇ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠏ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+[?25l⠏ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠋ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+[?25l⠋ Processing file... (223/223) SOURCE_MANIFEST.sha256
 
 
-[?25l⠙ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+[?25l⠙ Processing file... (223/223) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (223/223) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Running security check... (100/223) backend/requirements.lock.txt
+
+
+[?25l⠼ Writing output file...
 
 
 [?25l✔ Packing completed successfully!
 [?25h
 📈 Top 5 Files by Token Count:
 ──────────────────────────────
-1.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 3.5%)
-2.  docs/gap-analysis/GAP_REGISTER.csv (11,534 tokens, 45,564 chars, 3.3%)
-3.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 2.8%)
+1.  docs/gap-analysis/GAP_REGISTER.csv (12,680 tokens, 49,715 chars, 3.5%)
+2.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 3.4%)
+3.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 2.7%)
 4.  backend/app/modules/portfolio.py (8,610 tokens, 33,757 chars, 2.4%)
 5.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 2.2%)
 
@@ -105,10 +114,10 @@ Please review these files if you expected them to contain text content.
 
 📊 Pack Summary:
 ────────────────
-  Total Files: 222 files
- Total Tokens: 3,53,949 tokens
-  Total Chars: 13,24,384 chars
-       Output: <RUNTIME>\evidence\p06\repomix-p06-240950f.xml
+  Total Files: 223 files
+ Total Tokens: 3,63,289 tokens
+  Total Chars: 13,56,201 chars
+       Output: <RUNTIME>\evidence\p06\repomix-p06-e52ab62.xml
      Security: ✔ No suspicious files detected
 
 🎉 All Done!
