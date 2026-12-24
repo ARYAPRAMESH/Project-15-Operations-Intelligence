@@ -96,15 +96,15 @@ export function Donut({ value, total, label, color = "#0f9d8a", size = 120, cent
   );
 }
 
-export function StackedBar({ segments, label }: { segments: { label: string; value: number; color: string }[]; label: string }) {
+export function StackedBar({ segments, label, unit = "" }: { segments: { label: string; value: number; color: string }[]; label: string; unit?: string }) {
   const total = segments.reduce((a, s) => a + s.value, 0);
   return (
     <div>
-      <div role="img" aria-label={`${label}: ${segments.map((s) => `${s.label} ${s.value}`).join(", ")}`}
+      <div role="img" aria-label={`${label}: ${segments.map((s) => `${s.label} ${s.value}${unit}`).join(", ")}`}
         style={{ display: "flex", height: 14, borderRadius: 999, overflow: "hidden", background: "#eef2f6" }}>
-        {total > 0 && segments.map((s) => s.value > 0 && <span key={s.label} title={`${s.label}: ${s.value}`} style={{ width: `${(100 * s.value) / total}%`, background: s.color }} />)}
+        {total > 0 && segments.map((s) => s.value > 0 && <span key={s.label} title={`${s.label}: ${s.value}${unit}`} style={{ width: `${(100 * s.value) / total}%`, background: s.color }} />)}
       </div>
-      <div className="legend">{segments.map((s) => <span key={s.label}><i style={{ background: s.color }} />{s.label} · {s.value}</span>)}</div>
+      <div className="legend">{segments.map((s) => <span key={s.label}><i style={{ background: s.color }} />{s.label} · {s.value}{unit}</span>)}</div>
     </div>
   );
 }

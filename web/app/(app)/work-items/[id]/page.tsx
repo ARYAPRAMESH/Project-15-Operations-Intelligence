@@ -13,16 +13,20 @@ export default async function WorkItem({ params }: { params: Promise<{ id: strin
   const res = await load(`/api/v1/work-items/${id}/history`);
   if (!res.ok) return <><PageHeader eyebrow="Operational data" title="Work item" /><Unavailable error={res.error} /></>;
   const { record: r, observations, events } = res.data;
+  const current = res.data.current_visible !== false;
   const kind = r.record_type === "incident" ? "incidents" : "cases";
   const held = observations.filter((o: any) => o.disposition === "conflict_held");
-  const ageH = ((r.closed_at ? new Date(r.closed_at) : new Date()).getTime() - new Date(r.opened_at).getTime()) / 36e5;
+  const ageH = !current ? null : ((r.closed_at ? new Date(r.closed_at) : new Date()).getTime() - new Date(r.opened_at).getTime()) / 36e5;
   return (
     <>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href={`/${kind}`}>{kind === "incidents" ? "Incidents" : "Cases"}</Link> / <span className="mono">{r.source_id}</span></nav>
-      <PageHeader eyebrow={`${r.record_type} · ${r.offering}`} title={`${r.source_id} · ${r.title ?? "Untitled"}`}
-        actions={<><Badge tone={r.state_class === "open" ? "info" : "ok"}>{r.status.replace(/_/g, " ")}</Badge> {r.priority && <Badge tone={r.priority === "P1" ? "bad" : "neutral"}>{r.priority}</Badge>}</>}>
-        Source identity <span className="mono">{r.namespace}/{r.record_type}/{r.source_id}</span> · accepted provider version {fmtDate(r.provider_version, true)}
+      <PageHeader eyebrow={current ? `${r.record_type} · ${r.offering}` : r.record_type} title={current ? `${r.source_id} · ${r.title ?? "Untitled"}` : r.source_id}
+        actions={current ? <><Badge tone={r.state_class === "open" ? "info" : "ok"}>{r.status.replace(/_/g, " ")}</Badge> {r.priority && <Badge tone={r.priority === "P1" ? "bad" : "neutral"}>{r.priority}</Badge>}</> : <Badge tone="neutral">historical view</Badge>}>
+        Source identity <span className="mono">{r.namespace}/{r.record_type}/{r.source_id}</span>{current && <> · accepted provider version {fmtDate(r.provider_version, true)}</>}
       </PageHeader>
+      {!current && <div className="alert section" role="note"><div>
+        <b>This record now belongs to an offering outside your scope.</b> You see only the observations and events from the period when an offering in your scope owned it. The current state is not shown.
+      </div></div>}
       {held.length > 0 && <div className="alert alert-warn section" role="note"><div>
         <b>{held.length} equal-version conflict{held.length > 1 ? "s" : ""} held for steward review.</b> A later delivery carried the same provider version
         but different content. It is preserved below and does <em>not</em> override the accepted projection; the next newer source version resolves it.
@@ -50,7 +54,7 @@ export default async function WorkItem({ params }: { params: Promise<{ id: strin
             )}
           </Card>
         </div>
-        <Card title="Accepted projection">
+        {current ? <Card title="Accepted projection">
           <dl className="kv">
             <dt>Offering</dt><dd>{r.offering_key ? <Link href={`/services/${r.offering_key}`}>{r.offering}</Link> : "—"}</dd>
             <dt>Category</dt><dd>{r.category ?? "—"}</dd>
@@ -58,11 +62,11 @@ export default async function WorkItem({ params }: { params: Promise<{ id: strin
             <dt>Resolver</dt><dd>{r.resolver ?? <>{r.resolver_raw ?? "—"} {r.resolver_raw && <Badge tone="warn">unmapped</Badge>}</>}</dd>
             <dt>Opened</dt><dd>{fmtDate(r.opened_at, true)}</dd>
             <dt>Closed</dt><dd>{r.closed_at ? fmtDate(r.closed_at, true) : "—"}</dd>
-            <dt>{r.closed_at ? "Elapsed" : "Age"}</dt><dd>{fmtHours(ageH)}</dd>
+            <dt>{r.closed_at ? "Elapsed" : "Age"}</dt><dd>{fmtHours(ageH ?? 0)}</dd>
             <dt>Connection</dt><dd>{r.connection_name}</dd>
             <dt>Observations</dt><dd>{observations.length}</dd>
           </dl>
-        </Card>
+        </Card> : <Card title="Accepted projection"><Empty title="Current state outside your scope" icon="shield">Shown only to viewers with access to the record's current offering.</Empty></Card>}
       </div>
     </>
   );

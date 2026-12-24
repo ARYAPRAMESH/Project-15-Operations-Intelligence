@@ -10,54 +10,98 @@ You can add a config file for additional settings. Please check https://github.c
 [?25l⠙ Searching for files...
 
 
-[?25l⠹ Collecting files...
+[?25l⠹ Searching for files...
 
 
-[?25l⠸ Collect file... (73/74) SOURCE_MANIFEST.sha256
+[?25l⠸ Searching for files...
 
 
-[?25l⠼ Processing file... (74/74) SOURCE_MANIFEST.sha256
+[?25l⠼ Searching for files...
 
 
-[?25l⠴ Processing file... (74/74) SOURCE_MANIFEST.sha256
+[?25l⠴ Collecting files...
 
 
-[?25l⠦ Processing file... (74/74) SOURCE_MANIFEST.sha256
+[?25l⠦ Processing file... (88/88) SOURCE_MANIFEST.sha256
 
 
-[?25l⠧ Processing file... (74/74) SOURCE_MANIFEST.sha256
+[?25l⠧ Processing file... (88/88) SOURCE_MANIFEST.sha256
 
 
-[?25l⠇ Running security check... (74/74) SOURCE_MANIFEST.sha256
+[?25l⠇ Processing file... (88/88) SOURCE_MANIFEST.sha256
 
 
-[?25l⠏ Generating output...
+[?25l⠏ Processing file... (88/88) SOURCE_MANIFEST.sha256
 
 
-[?25l⠋ Calculating metrics... (74/74) compose.yaml
+[?25l⠋ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠙ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠧ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠇ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠏ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠋ Processing file... (88/88) SOURCE_MANIFEST.sha256
+
+
+[?25l⠙ Running security check... (50/88) docs/p00/P00_BASELINE_CLOSURE.md
+
+
+[?25l⠹ Writing output file...
 
 
 [?25l✔ Packing completed successfully!
 [?25h
 📈 Top 5 Files by Token Count:
 ──────────────────────────────
-1.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 9.1%)
-2.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 7.8%)
-3.  backend/app/modules/identity.py (6,691 tokens, 26,678 chars, 7.8%)
-4.  web/app/styles.css (5,624 tokens, 17,004 chars, 6.5%)
-5.  web/app/_components/ui.tsx (4,077 tokens, 9,637 chars, 4.7%)
+1.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 7.4%)
+2.  backend/app/modules/identity.py (7,461 tokens, 29,808 chars, 7%)
+3.  scripts/p00/validate_native.py (6,698 tokens, 26,585 chars, 6.3%)
+4.  docs/p01/P01_PHASE_REPORT.md (5,636 tokens, 21,682 chars, 5.3%)
+5.  web/app/styles.css (5,624 tokens, 17,004 chars, 5.3%)
 
 🔎 Security Check:
 ──────────────────
 ✔ No suspicious files detected.
 
+📄 Binary Files Detected:
+─────────────────────────
+2 files detected as binary by content inspection:
+1. docs/evidence/p01/web-build.txt
+2. docs/evidence/p01/web-typecheck.txt
+
+These files have been excluded from the output.
+Please review these files if you expected them to contain text content.
 
 📊 Pack Summary:
 ────────────────
-  Total Files: 74 files
- Total Tokens: 86,113 tokens
-  Total Chars: 3,07,542 chars
-       Output: <RUNTIME>\evidence\p01\repomix-p01-ed1a335.xml
+  Total Files: 88 files
+ Total Tokens: 1,06,271 tokens
+  Total Chars: 3,83,417 chars
+       Output: <RUNTIME>\evidence\p01\repomix-p01-ca10b3c.xml
      Security: ✔ No suspicious files detected
 
 🎉 All Done!

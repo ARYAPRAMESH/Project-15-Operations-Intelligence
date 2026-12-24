@@ -70,6 +70,8 @@ export function cutoffParam(date?: string): string | undefined {
 }
 
 export const SIGNAL_ICON: Record<string, string> = { demand_increase: "trend", sla_deterioration: "clock", aged_backlog: "inbox", reassignment_high: "refresh" };
+/* Display names for rule kinds; the same wording the API uses for raised signals. */
+export const SIGNAL_LABEL: Record<string, string> = { demand_increase: "Demand increase", sla_deterioration: "SLA compliance deterioration", aged_backlog: "Aged backlog", reassignment_high: "High reassignment rate" };
 
 export function signalText(s: { kind: string; detail: any }): string {
   const d = s.detail;
