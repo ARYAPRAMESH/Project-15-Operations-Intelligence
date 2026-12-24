@@ -10,30 +10,75 @@ You can add a config file for additional settings. Please check https://github.c
 [?25l⠙ Searching for files...
 
 
-[?25l⠹ Collect file... (143/191) web/app/_lib/api.ts
+[?25l⠹ Searching for files...
 
 
-[?25l⠸ Processing file... (181/181) SOURCE_MANIFEST.sha256
+[?25l⠸ Searching for files...
 
 
-[?25l⠼ Running security check... (181/181) web/app/(app)/interventions/escalations/page.tsx
+[?25l⠼ Searching for files...
 
 
-[?25l⠴ Writing output file...
+[?25l⠴ Searching for files...
 
 
-[?25l⠦ Calculating metrics... (181/181) web/app/_lib/navigation.ts
+[?25l⠦ Collecting files...
+
+
+[?25l⠧ Collect file... (95/234) docs/evidence/p03/stack-start.txt
+
+
+[?25l⠇ Collect file... (124/234) docs/evidence/p06/screenshots/journey-results.json
+
+
+[?25l⠏ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠋ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠙ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (222/222) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Running security check... (50/222) docs/evidence/p04/repomix-run.txt
+
+
+[?25l⠧ Writing output file...
+
+
+[?25l⠇ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l⠏ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l⠋ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
+
+
+[?25l⠙ Calculating metrics... (222/222) docs/gap-analysis/GAP_REGISTER.csv
 
 
 [?25l✔ Packing completed successfully!
 [?25h
 📈 Top 5 Files by Token Count:
 ──────────────────────────────
-1.  backend/app/modules/intake.py (10,707 tokens, 42,632 chars, 4.4%)
-2.  backend/app/modules/investigation.py (8,944 tokens, 35,744 chars, 3.6%)
-3.  backend/app/modules/portfolio.py (8,325 tokens, 32,495 chars, 3.4%)
-4.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 3.2%)
-5.  backend/app/modules/improvement.py (7,450 tokens, 29,306 chars, 3%)
+1.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 3.5%)
+2.  docs/gap-analysis/GAP_REGISTER.csv (11,534 tokens, 45,564 chars, 3.3%)
+3.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 2.8%)
+4.  backend/app/modules/portfolio.py (8,610 tokens, 33,757 chars, 2.4%)
+5.  docs/evidence/p00/p00-native-transcript.txt (7,874 tokens, 22,700 chars, 2.2%)
 
 🔎 Security Check:
 ──────────────────
@@ -41,7 +86,7 @@ You can add a config file for additional settings. Please check https://github.c
 
 📄 Binary Files Detected:
 ─────────────────────────
-10 files detected as binary by content inspection:
+12 files detected as binary by content inspection:
 1. docs/evidence/p01/web-build.txt
 2. docs/evidence/p01/web-typecheck.txt
 3. docs/evidence/p02/web-build.txt
@@ -52,16 +97,18 @@ You can add a config file for additional settings. Please check https://github.c
 8. docs/evidence/p04/web-typecheck.txt
 9. docs/evidence/p05/web-build.txt
 10.docs/evidence/p05/web-typecheck.txt
+11.docs/evidence/p06/web-build.txt
+12.docs/evidence/p06/web-typecheck.txt
 
 These files have been excluded from the output.
 Please review these files if you expected them to contain text content.
 
 📊 Pack Summary:
 ────────────────
-  Total Files: 181 files
- Total Tokens: 2,45,101 tokens
-  Total Chars: 9,11,390 chars
-       Output: <RUNTIME>\evidence\p06\repomix-p06-977fde0.xml
+  Total Files: 222 files
+ Total Tokens: 3,53,949 tokens
+  Total Chars: 13,24,384 chars
+       Output: <RUNTIME>\evidence\p06\repomix-p06-240950f.xml
      Security: ✔ No suspicious files detected
 
 🎉 All Done!
