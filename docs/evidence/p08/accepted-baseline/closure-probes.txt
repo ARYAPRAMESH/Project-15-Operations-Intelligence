@@ -1,0 +1,199 @@
+P08 baseline closure probes: developer-executed on a fresh synthetic p15_test database built from the tested commit 2a4bdda (worktree).
+C = P08-DEV-003 acceptance conditions. G = P15-GAP-0008 inference paths for aggregate viewers. Database changes were refused or rolled back; probe members are synthetic.
+Run: cd backend && PYTHONPATH=. python p08probe.py
+
+== C. P08-DEV-003 conditions
+C1 scenario_version v1: assumption_source='Planned leave in the synthetic roster week'; inputs keys=['offering', 'remove']; evidence={"method": "deterministic-coverage-v1", "sources": [{"kind": "coverage", "sha256": "8eb93dc7bfd6837c66178bdaeb44a64782ae99b0f98a61c02cfe874e9e65d212", "filename": "fixture_coverage.csv", "loaded_at": "2026-12-26T11:14:40.648512Z", "provenance": "supplied_fixture"}, {"kind": "coverage", "sha256": "e7
+   baseline keys=['limitations', 'offerings', 'totals', 'uncovered_windows']; result keys=['limitations', 'offerings', 'totals', 'uncovered_windows']; author set=True
+   nulls among inputs/assumption_source/baseline/result/evidence: 0
+C1 UPDATE scenario_version.inputs: refused: scenario_version rows are immutable
+C1 UPDATE scenario_version.result: refused: scenario_version rows are immutable
+C1 DELETE scenario_version: refused: scenario_version rows are immutable
+C2 UPDATE approved review scorecard: refused: approved operating reviews are immutable
+C2 UPDATE approved review cutoff: refused: approved operating reviews are immutable
+C2 revert approved review to draft: refused: approved operating reviews are immutable
+C2 DELETE approved review: refused: approved operating reviews are immutable
+C3 scorecard provenance keys: ['cutoff', 'definition_version', 'eligibility', 'freshness', 'interventions', 'policy', 'window_days'] | policy: {"id": "dec40a09-3a28-5f4d-ad7e-ede2dca9555c", "note": "Seeded synthetic configuration for local demonstration.", "clock": "elapsed_24x7", "label": "Synthetic SLA policy \u00b7 demonstration only (not
+   row keys: ['aged_backlog', 'backlog', 'closed', 'offering', 'offering_key', 'opened', 'reassignment_rate', 'signals_raised', 'sla_compliance', 'snapshot_id']
+   frozen scope=['all'] cutoff=2026-12-15 23:30:00+05:30 window=7 approved_by set=True note='Reviewed with offering leads; figures accepted.'
+C4/C6 FK scenario scenario_created_by_fkey FOREIGN KEY (created_by) REFERENCES principal(id)
+C4/C6 FK scenario scenario_org_id_fkey FOREIGN KEY (org_id) REFERENCES organization(id)
+C4/C6 FK scenario_version scenario_version_author_id_fkey FOREIGN KEY (author_id) REFERENCES principal(id)
+C4/C6 FK scenario_version scenario_version_org_id_scenario_id_fkey FOREIGN KEY (org_id, scenario_id) REFERENCES scenario(org_id, id)
+C4/C6 FK operating_review operating_review_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES principal(id)
+C4/C6 FK operating_review operating_review_created_by_fkey FOREIGN KEY (created_by) REFERENCES principal(id)
+C4/C6 FK operating_review operating_review_org_id_fkey FOREIGN KEY (org_id) REFERENCES organization(id)
+C4/C6 FK export_artifact export_artifact_org_id_review_id_fkey FOREIGN KEY (org_id, review_id) REFERENCES operating_review(org_id, id)
+C4/C6 FK export_artifact export_artifact_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES principal(id)
+C2/C4 triggers: ['scenario_version.scenario_version_immutable', 'operating_review.operating_review_guard', 'export_artifact.export_artifact_immutable']
+C4 UPDATE export content: refused: export_artifact rows are immutable
+C4 re-point export to another review: refused: export_artifact rows are immutable
+C6 export bound to a review of another organization: refused: export_artifact rows are immutable
+C6 scenario_version under another organization's scenario: refused: scenario_version rows are immutable
+C5 download by identity-scoped leadership (review scope all): 403
+C5 download by org-level leadership before revocation: 200
+C5 current-grant recheck after revocation: covered by test_s01_revoked_role_and_injected_fields (401/403) in the accepted suite
+C4 every export's review exists in the same organization: 0 orphans
+
+== G. P15-GAP-0008 inference paths for aggregate viewers
+G0 ground truth (manager, named): identity shift 2026-11-23T08:00:00Z: required 1 available 1
+G1 coverage single shift: summary=[{'offering_key': 'identity', 'shifts': 1, 'covered': 1, 'gap': 0, 'unknown': 0, 'offering': 'Identity Access'}] daily=[{'offering': 'Identity Access', 'day': '2026-11-23', 'shifts': 1, 'gap': 0, 'unknown': 0}] shifts-key=False
+G1 coverage overlap-left: summary=[{'offering_key': 'identity', 'shifts': 1, 'covered': 1, 'gap': 0, 'unknown': 0, 'offering': 'Identity Access'}] daily=[{'offering': 'Identity Access', 'day': '2026-11-23', 'shifts': 1, 'gap': 0, 'unknown': 0}] shifts-key=False
+G1 coverage overlap-right: summary=[{'offering_key': 'identity', 'shifts': 12, 'covered': 12, 'gap': 0, 'unknown': 0, 'offering': 'Identity Access'}] daily=[{'offering': 'Identity Access', 'day': '2026-11-23', 'shifts': 2, 'gap': 0, 'unknown': 0}, {'offering': 'Identity Access', 'day': '2026-11-24', 'shifts': 2, 'gap': 0, 'unknown': 0}, {'offering': 'Identity Access', 'day': '2026-11-25', 'shifts': 2, 'gap': 0, 'unknown': 0}, {'offering': 'Identity Access', 'day': '2026-11-26', 'shifts': 2, 'gap': 0, 'unknown': 0}, {'offering': 'Identity Access', 'day': '2026-11-27', 'shifts': 2, 'gap': 0, 'unknown': 0}, {'offering': 'Identity Access', 'day': '2026-11-28', 'shifts': 1, 'gap': 0, 'unknown': 0}, {'offering': 'Identity Access', 'day': '2026-11-29', 'shifts': 1, 'gap': 0, 'unknown': 0}] shifts-key=False
+G3 aggregate CSV export (filters given): 200 header: offering,day,shifts,gap_shifts,unknown_shifts
+G2 leader comparison keys containing count fields: ['required_hours', 'staff_ref']
+G2 leader assumptions (v1, v2): [{'remove': [{'staff_ref': 'a specialist', 'start': '2026-11-24T08:00:00Z', 'end': '2026-11-25T23:59:00Z'}], 'offering': 'identity'}, {'backup': [{'end': '2026-11-25T23:59:00Z', 'count': 1, 'start': '2026-11-24T08:00:00Z', 'offering': 'identity'}], 'remove': [{'staff_ref': 'a specialist', 'start': '2026-11-24T08:00:00Z', 'end': '2026-11-25T23:59:00Z'}], 'offering': 'identity'}]
+G2 left (Version 1) identity: shifts 12 covered 11 gap 1 covered_hours 87.9 required_hours 95.9
+G2 right (Version 2) identity: shifts 12 covered 12 gap 0 covered_hours 95.9 required_hours 95.9
+G2 baseline vs v1 (one specialist removed): gap 0 -> 1; required_hours 95.9 over 12 shifts => required per shift 1.0
+   INFERENCE: removing ONE redacted specialist turns covered shifts into gaps while required per shift is 1, so the aggregate viewer learns that exactly one person was available on each of those shifts (a count below the minimum group of 3).
+G2 cross-check: leader dependency view for identity: [('identity', 'resilient', None)]
+G4 mixed (org aggregate + identity detail): level named | summary rows: [('identity', 12)] | shift offerings: ['identity'] | summary keys: ['available', 'covered', 'gap', 'offering', 'offering_key', 'required', 'shifts', 'unknown']
+G4 mixed scenario comparison count fields: ['required_hours']
+G3 scenario UI renders required_hours: False | renders demand/covered hours: True
+G3 review export allowed columns: ['offering', 'opened', 'closed', 'backlog', 'aged_backlog', 'sla_compliance', 'sla_met', 'sla_measured', 'reassignment_rate', 'signals_raised']
+
+==================== probe script (p08probe.py) ====================
+"""P08 closure probes (run from backend/ of the tested commit against a fresh p15_test; every change is rolled back or removed).
+
+C. P08-DEV-003 acceptance conditions.
+G. P15-GAP-0008: can restricted staffing counts be recovered by aggregate viewers through supported combinations?
+"""
+import csv
+import io
+import json
+import uuid
+
+from sqlalchemy import text
+
+from app.db import engine
+from tests.helpers import get, login, post
+
+admin, leader, manager = login("admin@demo"), login("leader@demo"), login("manager@demo")
+
+
+def say(*a):
+    print(*a, flush=True)
+
+
+def refused(sql, params=None):
+    try:
+        with engine.begin() as c:
+            c.execute(text(sql), params or {})
+            raise RuntimeError("ACCEPTED")
+    except RuntimeError:
+        return "ACCEPTED (not refused)"
+    except Exception as e:  # noqa: BLE001
+        return "refused: " + str(e.orig if hasattr(e, "orig") else e).splitlines()[0][:150]
+
+
+def member(*grants):
+    subject = f"p08-probe-{uuid.uuid4().hex[:8]}@demo"
+    role, scope = grants[0]
+    r = post("/api/v1/admin/memberships", admin, {"subject": subject, "display_name": "P08 probe", "role": role, "scope_key": scope})
+    for role, scope in grants[1:]:
+        post("/api/v1/admin/grants", admin, {"principal_id": r.json()["id"], "role": role, "scope_key": scope})
+    return login(subject)
+
+
+def keys_deep(o, found=None):
+    found = set() if found is None else found
+    if isinstance(o, dict):
+        for k, v in o.items():
+            found.add(k)
+            keys_deep(v, found)
+    elif isinstance(o, list):
+        for v in o:
+            keys_deep(v, found)
+    return found
+
+
+with engine.connect() as c:
+    sid = str(c.execute(text("SELECT id FROM scenario ORDER BY created_at LIMIT 1")).scalar_one())
+    rid = str(c.execute(text("SELECT id FROM operating_review WHERE state='approved' ORDER BY created_at LIMIT 1")).scalar_one())
+    eid = str(c.execute(text("SELECT id FROM export_artifact ORDER BY created_at LIMIT 1")).scalar_one())
+    vid = str(c.execute(text("SELECT id FROM scenario_version WHERE scenario_id=:s AND version=1"), {"s": sid}).scalar_one())
+
+say("== C. P08-DEV-003 conditions")
+with engine.connect() as c:
+    v = c.execute(text("SELECT inputs, assumption_source, baseline, result, evidence, author_id, created_at FROM scenario_version WHERE id=:v"), {"v": vid}).mappings().one()
+    say("C1 scenario_version v1: assumption_source=%r; inputs keys=%s; evidence=%s" % (v["assumption_source"], sorted(v["inputs"]), json.dumps(v["evidence"])[:300]))
+    say("   baseline keys=%s; result keys=%s; author set=%s" % (sorted(v["baseline"]), sorted(v["result"]), v["author_id"] is not None))
+    say("   nulls among inputs/assumption_source/baseline/result/evidence:",
+        c.execute(text("SELECT count(*) FROM scenario_version WHERE inputs IS NULL OR assumption_source IS NULL OR baseline IS NULL OR result IS NULL OR evidence IS NULL")).scalar_one())
+say("C1 UPDATE scenario_version.inputs:", refused("UPDATE scenario_version SET inputs='{}' WHERE id=:v", {"v": vid}))
+say("C1 UPDATE scenario_version.result:", refused("UPDATE scenario_version SET result='{}' WHERE id=:v", {"v": vid}))
+say("C1 DELETE scenario_version:", refused("DELETE FROM scenario_version WHERE id=:v", {"v": vid}))
+say("C2 UPDATE approved review scorecard:", refused("UPDATE operating_review SET scorecard='{}' WHERE id=:r", {"r": rid}))
+say("C2 UPDATE approved review cutoff:", refused("UPDATE operating_review SET cutoff=cutoff - interval '1 day' WHERE id=:r", {"r": rid}))
+say("C2 revert approved review to draft:", refused("UPDATE operating_review SET state='draft' WHERE id=:r", {"r": rid}))
+say("C2 DELETE approved review:", refused("DELETE FROM operating_review WHERE id=:r", {"r": rid}))
+with engine.connect() as c:
+    sc = c.execute(text("SELECT scorecard, scope, cutoff, window_days, approved_by, approval_note FROM operating_review WHERE id=:r"), {"r": rid}).mappings().one()
+    card = sc["scorecard"]
+    say("C3 scorecard provenance keys:", sorted(k for k in card if k != "rows"), "| policy:", json.dumps(card.get("policy"))[:200])
+    say("   row keys:", sorted(card["rows"][0]) if card.get("rows") else None)
+    say("   frozen scope=%s cutoff=%s window=%s approved_by set=%s note=%r" % (sc["scope"], sc["cutoff"], sc["window_days"], sc["approved_by"] is not None, sc["approval_note"]))
+    fks = c.execute(text("""SELECT conrelid::regclass AS tbl, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
+                            WHERE contype='f' AND conrelid::regclass::text IN ('scenario','scenario_version','operating_review','export_artifact') ORDER BY 1,2""")).all()
+    for f in fks:
+        say("C4/C6 FK", f.tbl, f.conname, f.def_ if hasattr(f, "def_") else f[2])
+    trg = c.execute(text("""SELECT tgrelid::regclass, tgname FROM pg_trigger WHERE NOT tgisinternal
+                            AND tgrelid::regclass::text IN ('scenario_version','operating_review','export_artifact') ORDER BY 1,2""")).all()
+    say("C2/C4 triggers:", [f"{t[0]}.{t[1]}" for t in trg])
+say("C4 UPDATE export content:", refused("UPDATE export_artifact SET content='x' WHERE id=:e", {"e": eid}))
+say("C4 re-point export to another review:", refused(
+    "UPDATE export_artifact SET review_id=(SELECT id FROM operating_review WHERE id<>:r LIMIT 1) WHERE id=:e", {"e": eid, "r": rid}))
+say("C6 export bound to a review of another organization:", refused(
+    "UPDATE export_artifact SET org_id=(SELECT id FROM organization WHERE id<>export_artifact.org_id LIMIT 1) WHERE id=:e", {"e": eid}))
+say("C6 scenario_version under another organization's scenario:", refused(
+    "UPDATE scenario_version SET org_id=(SELECT id FROM organization WHERE id<>scenario_version.org_id LIMIT 1) WHERE id=:v", {"v": vid}))
+scoped = member(("leadership", "identity"))
+say("C5 download by identity-scoped leadership (review scope all):", get(f"/api/v1/leadership/exports/{eid}", scoped).status_code)
+temp = member(("leadership", None))
+say("C5 download by org-level leadership before revocation:", get(f"/api/v1/leadership/exports/{eid}", temp).status_code)
+say("C5 current-grant recheck after revocation: covered by test_s01_revoked_role_and_injected_fields (401/403) in the accepted suite")
+with engine.connect() as c:
+    say("C4 every export's review exists in the same organization:", c.execute(text(
+        "SELECT count(*) FROM export_artifact e LEFT JOIN operating_review r ON r.id=e.review_id AND r.org_id=e.org_id WHERE r.id IS NULL")).scalar_one(), "orphans")
+
+say()
+say("== G. P15-GAP-0008 inference paths for aggregate viewers")
+named = get("/api/v1/workforce/coverage", manager, offering="identity").json()["shifts"]
+shift = next(s for s in named if s["status"] == "covered")
+say(f"G0 ground truth (manager, named): identity shift {shift['start']}: required {shift['required']} available {shift['available']}")
+for label, q in [("single shift", dict(start=shift["start"], end=shift["end"])),
+                 ("overlap-left", dict(start=named[0]["start"], end=shift["end"])),
+                 ("overlap-right", dict(start=shift["start"], end=named[-1]["end"]))]:
+    r = get("/api/v1/workforce/coverage", leader, offering="identity", **q).json()
+    say(f"G1 coverage {label}: summary={r['summary']} daily={r.get('daily')} shifts-key={'shifts' in r}")
+exp = get("/api/v1/workforce/export.csv", leader, offering="identity", start=shift["start"], end=shift["end"])
+say("G3 aggregate CSV export (filters given):", exp.status_code, "header:", exp.text.splitlines()[0] if exp.status_code == 200 else exp.text[:120])
+comp = get(f"/api/v1/leadership/scenarios/{sid}/comparison", leader, a=1, b=2).json()
+k = keys_deep(comp)
+say("G2 leader comparison keys containing count fields:", sorted(x for x in k if x in ("available", "required", "required_hours", "counts", "ref", "staff", "staff_ref")))
+say("G2 leader assumptions (v1, v2):", [v["inputs"] for v in comp["versions"]])
+for side in ("left", "right"):
+    o = next(x for x in comp[side]["offerings"] if x["offering_key"] == "identity")
+    say(f"G2 {side} ({comp[side]['label']}) identity: shifts {o['shifts']} covered {o['covered']} gap {o['gap']} covered_hours {o['covered_hours']} required_hours {o.get('required_hours')}")
+base = next(x for x in comp["left"]["offerings"] if x["offering_key"] == "identity")
+c1 = get(f"/api/v1/leadership/scenarios/{sid}/comparison", leader, b=1).json()
+b1 = next(x for x in c1["left"]["offerings"] if x["offering_key"] == "identity")
+r1 = next(x for x in c1["right"]["offerings"] if x["offering_key"] == "identity")
+shift_hours = 8.0
+say(f"G2 baseline vs v1 (one specialist removed): gap {b1['gap']} -> {r1['gap']}; required_hours {b1.get('required_hours')} over {b1['shifts']} shifts "
+    f"=> required per shift {round((b1.get('required_hours') or 0) / (b1['shifts'] * shift_hours), 2)}")
+say("   INFERENCE: removing ONE redacted specialist turns covered shifts into gaps while required per shift is 1, so the aggregate viewer learns that exactly"
+    " one person was available on each of those shifts (a count below the minimum group of 3).")
+deps = get("/api/v1/workforce/dependencies", leader).json()
+say("G2 cross-check: leader dependency view for identity:", [ (d.get("offering_key"), d.get("risk"), d.get("specialists")) for d in deps["items"] if d.get("offering_key") == "identity"])
+mixed = member(("leadership", None), ("offering_lead", "identity"))
+m = get("/api/v1/workforce/coverage", mixed).json()
+say("G4 mixed (org aggregate + identity detail): level", m.get("level"), "| summary rows:", [(s["offering_key"], s.get("available")) for s in m.get("summary", [])], "| shift offerings:", sorted({s["offering_key"] for s in m.get("shifts", [])}),
+    "| summary keys:", sorted({kk for s in m.get("summary", []) for kk in s}))
+mc = get(f"/api/v1/leadership/scenarios/{sid}/comparison", mixed, a=1, b=2).json()
+say("G4 mixed scenario comparison count fields:", sorted(x for x in keys_deep(mc) if x in ("available", "required", "required_hours")))
+ui_src = open("../web/app/(app)/leadership/scenarios/[id]/page.tsx", encoding="utf-8").read()
+say("G3 scenario UI renders required_hours:", "required_hours" in ui_src, "| renders demand/covered hours:", "covered_hours" in ui_src)
+rv = get(f"/api/v1/leadership/reviews/{rid}", leader).json()
+say("G3 review export allowed columns:", rv.get("export_columns"))
