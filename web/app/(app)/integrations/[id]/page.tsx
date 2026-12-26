@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { api, flash, load } from "../../../_lib/api";
 import { BarChart, StackedBar } from "../../../_components/charts";
-import { ERROR_HELP, SCENARIO_LABEL, StateBadge, segments } from "../../../_components/integrations";
+import { ERROR_HELP, SCENARIO_LABEL, StateBadge, scheduleText, segments } from "../../../_components/integrations";
 import { Card, Flash, Icon, Kpi, PageHeader, Unavailable, fmtDate, fmtNum } from "../../../_components/ui";
 
 export const metadata = { title: "Connection" };
@@ -48,7 +48,7 @@ export default async function Connection({ params, searchParams }: { params: Pro
     <>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/integrations">Integration centre</Link> / {c.name}</nav>
       <PageHeader eyebrow={`Connection · ${c.table_name}`} title={c.name} actions={<StateBadge state={h.state} />}>
-        {c.provider === "scripted" ? `Deterministic synthetic adapter (${SCENARIO_LABEL[c.scenario]})` : `ServiceNow Table API · endpoint ${c.endpoint_ref}`} · namespace <b>{namespace}</b> · configuration v{c.version}
+        {c.provider === "scripted" ? `Deterministic synthetic adapter (${SCENARIO_LABEL[c.scenario]})` : `ServiceNow Table API · endpoint ${c.endpoint_ref}`} · namespace <b>{namespace}</b> · {scheduleText(c.schedule)} · configuration v{c.version}
       </PageHeader>
       <Flash searchParams={searchParams} />
       {err && ERROR_HELP[err] && <div className="alert alert-bad section"><Icon name="alert" /><div><b>{err.replace(/_/g, " ")}</b> — {ERROR_HELP[err]}</div></div>}
@@ -78,7 +78,7 @@ export default async function Connection({ params, searchParams }: { params: Pro
               <BarChart label="Discrepancies by reason" height={140} data={discrepancies.map((x: any) => ({ label: x.reason.replace(/_/g, " ").toLowerCase().slice(0, 18), value: x.n, color: x.kind === "rejected" ? "#e11d48" : "#d97706" }))} />}
           </Card>
           <Card title="Credential">
-            {c.credential ? <p className="small" style={{ margin: 0 }}>Reference <span className="mono">{c.credential.ref}</span> · {c.credential.configured ? "resolves in this environment" : "not set in this environment"}. The secret value is never stored, shown, logged or exported.</p>
+            {c.credential ? <p className="small" style={{ margin: 0 }}>Reference <span className="mono">{c.credential.ref}</span> · {!c.credential.allowed ? "not in the deployment credential allow-list, so it is never resolved" : c.credential.configured ? "allow-listed and resolves in this environment" : "allow-listed but not set in this environment"}. The secret value is never stored, shown, logged or exported.</p>
               : <p className="small muted" style={{ margin: 0 }}>No credential needed for the synthetic adapter.</p>}
           </Card>
           {canManage && <Card title="Actions">
@@ -97,7 +97,7 @@ export default async function Connection({ params, searchParams }: { params: Pro
               <label className="field">Page size<input name="page_size" type="number" min={10} max={500} defaultValue={c.page_size} /></label>
               <label className="field">Overlap (minutes)<input name="overlap_minutes" type="number" min={0} max={1440} defaultValue={c.overlap_minutes} /></label>
               <label className="field">Max retries<input name="max_retries" type="number" min={0} max={5} defaultValue={c.max_retries} /></label>
-              <label className="field">Schedule<select name="schedule" defaultValue={c.schedule}><option>manual</option><option>hourly</option><option>daily</option></select></label>
+              <label className="field">Schedule <span className="hint">Stored; not run automatically in this environment</span><select name="schedule" defaultValue={c.schedule}><option>manual</option><option>hourly</option><option>daily</option></select></label>
             </div>
             {c.provider === "scripted" && <label className="field">Source behaviour<select name="scenario" defaultValue={c.scenario}>{Object.entries(SCENARIO_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
             <label className="field">Credential reference <span className="hint">env:NAME only</span><input name="credential_ref" defaultValue={c.credential?.ref ?? ""} pattern="env:[A-Z][A-Z0-9_]{2,63}" /></label>

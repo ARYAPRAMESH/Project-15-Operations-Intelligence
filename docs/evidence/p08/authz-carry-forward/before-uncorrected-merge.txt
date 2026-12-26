@@ -1,0 +1,110 @@
+P08 reconciliation: developer-executed before-fix evidence
+Code: merge of accepted main 3705953 into prepared P08 head e4a487b, before the carry-forward fixes of tested commit 2a4bdda.
+Section 1 is the merge with no changes; sections 2-3 add only the compute_coverage level argument so the seed runs.
+
+== 1. Merged code (accepted main 3705953 + prepared P08), unchanged: run-tests.sh -k test_p08
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\app\modules\leadership.py", line 186, in create_scenario
+    v = add_version(conn, ctx, sid, body.get("inputs") or {}, body.get("assumption_source") or "")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\app\modules\leadership.py", line 130, in add_version
+    shifts = compute_coverage(conn, ctx)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: compute_coverage() missing 1 required positional argument: 'level'
+
+== 2. Merged code plus only the compatibility change (compute_coverage level argument): run-tests.sh -k test_p08_authz
+test_aggregate_coverage_has_no_isolatable_person_counts (tests.test_p08_authz_scope.P08AuthorizationScope.test_aggregate_coverage_has_no_isolatable_person_counts) ... {"event": "http_request", "correlation_id": "7d403bdf-6b9e-47af-8c53-b2734efd9114", "route": "/api/v1/workforce/coverage", "status": 200, "elapsed_ms": 53}
+FAIL
+test_approval_and_export_follow_review_scope (tests.test_p08_authz_scope.P08AuthorizationScope.test_approval_and_export_follow_review_scope) ... {"event": "http_request", "correlation_id": "22ebd75f-8cd2-4049-95ad-534ec7d5f6ec", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+FAIL
+test_reviews_follow_review_scope (tests.test_p08_authz_scope.P08AuthorizationScope.test_reviews_follow_review_scope) ... {"event": "http_request", "correlation_id": "8db775cd-35df-4a77-b9a6-b24577aa5998", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 8}
+FAIL
+test_scenario_demand_follows_the_as_of_offering (tests.test_p08_authz_scope.P08AuthorizationScope.test_scenario_demand_follows_the_as_of_offering) ... {"event": "http_request", "correlation_id": "df8c948f-267f-4059-9ca2-9a16892450f2", "route": "/api/v1/leadership/scenarios", "status": 201, "elapsed_ms": 27}
+FAIL
+test_scenario_view_respects_workforce_disclosure (tests.test_p08_authz_scope.P08AuthorizationScope.test_scenario_view_respects_workforce_disclosure) ... {"event": "http_request", "correlation_id": "3bbd2d74-d860-4e23-81c5-d87af3781e4a", "route": "/api/v1/leadership/scenarios/{sid}/comparison", "status": 200, "elapsed_ms": 4}
+FAIL
+test_scenarios_need_organization_level_grants (tests.test_p08_authz_scope.P08AuthorizationScope.test_scenarios_need_organization_level_grants) ... {"event": "http_request", "correlation_id": "e832c132-e894-4090-bc47-e099f7ae06d1", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 6}
+FAIL
+test_scorecard_interventions_as_of_cutoff (tests.test_p08_authz_scope.P08AuthorizationScope.test_scorecard_interventions_as_of_cutoff) ... {"event": "http_request", "correlation_id": "9d3b781c-d0d5-4809-b679-cc110353ec4c", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 12}
+ok
+
+======================================================================
+FAIL: test_aggregate_coverage_has_no_isolatable_person_counts (tests.test_p08_authz_scope.P08AuthorizationScope.test_aggregate_coverage_has_no_isolatable_person_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p08_authz_scope.py", line 135, in test_aggregate_coverage_has_no_isolatable_person_counts
+    self.assertNotIn("available", s)
+AssertionError: 'available' unexpectedly found in {'offering_key': 'developer', 'shifts': 1, 'covered': 1, 'gap': 0, 'unknown': 0, 'required': 1, 'available': 1, 'offering': 'Developer Platforms'}
+
+======================================================================
+FAIL: test_approval_and_export_follow_review_scope (tests.test_p08_authz_scope.P08AuthorizationScope.test_approval_and_export_follow_review_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p08_authz_scope.py", line 86, in test_approval_and_export_follow_review_scope
+    self.assertIn(r.status_code, (403, 404), r.text)
+AssertionError: 200 not found in (403, 404) : {"id":"7049735c-c3c0-4bfb-9800-1be401ad386f","state":"approved"}
+
+======================================================================
+FAIL: test_reviews_follow_review_scope (tests.test_p08_authz_scope.P08AuthorizationScope.test_reviews_follow_review_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p08_authz_scope.py", line 69, in test_reviews_follow_review_scope
+    self.assertNotIn(self.review, [i["id"] for i in get("/api/v1/leadership/reviews", who).json()["items"]])
+AssertionError: 'f614b9a8-273c-47dc-987b-b7dcebf57f04' unexpectedly found in ['7049735c-c3c0-4bfb-9800-1be401ad386f', 'f614b9a8-273c-47dc-987b-b7dcebf57f04']
+
+======================================================================
+FAIL: test_scenario_demand_follows_the_as_of_offering (tests.test_p08_authz_scope.P08AuthorizationScope.test_scenario_demand_follows_the_as_of_offering)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p08_authz_scope.py", line 126, in test_scenario_demand_follows_the_as_of_offering
+    self.assertEqual(demand(), before)
+AssertionError: 23.0 != 24.0
+
+======================================================================
+FAIL: test_scenario_view_respects_workforce_disclosure (tests.test_p08_authz_scope.P08AuthorizationScope.test_scenario_view_respects_workforce_disclosure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p08_authz_scope.py", line 61, in test_scenario_view_respects_workforce_disclosure
+    self.assertNotIn("available", w, w)
+AssertionError: 'available' unexpectedly found in {'end': '2026-11-25T16:00:00Z', 'skill': 'Access specialist', 'start': '2026-11-25T08:00:00Z', 'offering': 'Identity Access', 'required': 1, 'available': 0} : {'end': '2026-11-25T16:00:00Z', 'skill': 'Access specialist', 'start': '2026-11-25T08:00:00Z', 'offering': 'Identity Access', 'required': 1, 'available': 0}
+
+======================================================================
+FAIL: test_scenarios_need_organization_level_grants (tests.test_p08_authz_scope.P08AuthorizationScope.test_scenarios_need_organization_level_grants)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p08_authz_scope.py", line 47, in test_scenarios_need_organization_level_grants
+    self.assertEqual(get("/api/v1/leadership/scenarios", who).status_code, 403)
+AssertionError: 200 != 403
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.867s
+
+FAILED (failures=6)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000021ACAECF710> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x0000021ACACFB6B0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+
+== 3. Same code as 2, scorecard test with the cut-off placed after the intervention's creation: run-tests.sh -k test_scorecard_interventions_as_of_cutoff
+test_scorecard_interventions_as_of_cutoff (tests.test_p08_authz_scope.P08AuthorizationScope.test_scorecard_interventions_as_of_cutoff) ... {"event": "http_request", "correlation_id": "4e5ee098-351d-4e67-bd83-ec37f29ff522", "route": "/api/v1/investigations", "status": 202, "elapsed_ms": 41}
+FAIL
+
+======================================================================
+FAIL: test_scorecard_interventions_as_of_cutoff (tests.test_p08_authz_scope.P08AuthorizationScope.test_scorecard_interventions_as_of_cutoff)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p08_authz_scope.py", line 112, in test_scorecard_interventions_as_of_cutoff
+    self.assertEqual(after, before)  # same cut-off, same figures
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'blocked': 1, 'completed': 1, 'in_progress': 2} != {'blocked': 1, 'planned': 1, 'completed': 1, 'in_progress': 1}
+- {'blocked': 1, 'completed': 1, 'in_progress': 2}
+?                                               ^
+
++ {'blocked': 1, 'completed': 1, 'in_progress': 1, 'planned': 1}
+?                                               ^^^^^^^^^^^^^^^
+
+
+----------------------------------------------------------------------
+Ran 1 test in 1.090s
+
+FAILED (failures=1)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000001E4D8656810> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000001E4D85F33B0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly

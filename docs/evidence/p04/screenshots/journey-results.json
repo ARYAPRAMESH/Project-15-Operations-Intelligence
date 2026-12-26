@@ -73,7 +73,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/investigations/3b1f4477-f228-44b6-9e66-31460685130c?ok=Investigation%20queued%20%E2%80%94%20the%20agent%20is%20gathering%20evidence."
+    "url": "/investigations/378200e4-8e34-496b-816e-703da5f88ae8?ok=Investigation%20queued%20%E2%80%94%20the%20agent%20is%20gathering%20evidence."
   },
   {
     "name": "p04-finding",
@@ -117,7 +117,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/findings/899593d7-e690-43db-bfea-d936eea395c0"
+    "url": "/findings/4cad7ed2-b7a5-427d-b9cb-e00d4f632a44"
   },
   {
     "name": "p04-review-correct",
@@ -149,7 +149,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/findings/899593d7-e690-43db-bfea-d936eea395c0?ok=Review%20recorded%20as%20a%20new%20revision."
+    "url": "/findings/4cad7ed2-b7a5-427d-b9cb-e00d4f632a44?ok=Review%20recorded%20as%20a%20new%20revision."
   },
   {
     "name": "p04-request-evidence",
@@ -177,7 +177,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/findings/899593d7-e690-43db-bfea-d936eea395c0?ok=Review%20recorded%20as%20a%20new%20revision."
+    "url": "/findings/4cad7ed2-b7a5-427d-b9cb-e00d4f632a44?ok=Review%20recorded%20as%20a%20new%20revision."
   },
   {
     "name": "p04-findings-list",

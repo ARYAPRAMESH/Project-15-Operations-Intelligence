@@ -52,7 +52,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
         </Kpi>
         <Kpi label="Reassignment rate" value={<RatioValue ratio={t.reassignment_rate} digits={1} />} icon="refresh" tone="amber" foot={`${fmtNum(t.reassignment_rate.numerator)} of ${fmtNum(t.reassignment_rate.denominator)} closed items with event coverage`} />
       </div>
-      <div className="grid g-main section">
+      <div className="grid g-main top section">
         <Card title="Demand and throughput" sub="Weekly opened versus closed, 12 weeks to the cut-off">
           {points.length ? <LineChart label="Weekly opened and closed work items" labels={labels}
             series={[{ name: "Opened", values: points.map((p: any) => p.opened), color: "#2563eb" }, { name: "Closed", values: points.map((p: any) => p.closed), color: "#0f9d8a" },

@@ -16,7 +16,11 @@ export const ERROR_HELP: Record<string, string> = {
   ENDPOINT_NOT_ALLOWED: "The endpoint reference is not in the deployment allowlist.",
   CREDENTIAL_UNAVAILABLE: "The credential reference does not resolve in this environment.",
   CONNECTION_DISABLED: "The connection is disabled; no source call was made.",
+  CREDENTIAL_NOT_ALLOWED: "The credential reference is not in the deployment's credential allow-list, so no source call was made. Ask the platform administrator to list it.",
+  REDIRECT_REFUSED: "The source answered with a redirect. Redirects are never followed, so the credential is not sent anywhere else. Check the approved endpoint.",
 };
+/** Schedules are stored configuration; nothing runs them automatically in this environment (P09 limitation). */
+export const scheduleText = (s: string) => (s === "manual" ? "manual sync" : `${s} (stored; not run automatically here)`);
 export function StateBadge({ state }: { state: string }) {
   const [tone, label] = HEALTH[state] ?? ["neutral", state];
   return <Badge tone={tone}>{label}</Badge>;

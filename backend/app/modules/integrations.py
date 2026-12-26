@@ -9,7 +9,12 @@
   a worker interruption. `servicenow_http`: generic GET client; live use requires separate
   approval (`P15_LIVE_INTEGRATIONS_APPROVED=1`) plus an allow-listed endpoint and env credential.
 * Each page's canonical ingest (shared with P02) and its watermark checkpoint commit in one
-  transaction under the job fence, so the checkpoint advances only for committed records.
+  transaction under the job fence, so the checkpoint advances only for committed records. Every change
+  to the user-visible sync job (start, retries, final state) is also made under the fence (P02-FIND-002).
+* Connections ingest records for every offering of the organization, so reading and managing them needs
+  an ORGANIZATION-level grant, as data intake does (P01-FIND-001/002).
+* A credential reference resolves only names in the deployment allow-list `INTEGRATION_CREDENTIAL_REFS`,
+  and the HTTP adapter never follows redirects, so a secret is sent only to the allow-listed endpoint.
 """
 import json
 import os
@@ -107,6 +112,16 @@ class ScriptedAdapter:
         return [{k: r.get(k, "") for k in self.fields} for r in page]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects: a redirect would carry the Authorization header to a host outside the allow-list."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 class HttpTableAdapter:
     """Generic ServiceNow Table API reader. Only GET requests can be constructed."""
 
@@ -120,8 +135,10 @@ class HttpTableAdapter:
         parsed = urllib.parse.urlparse(base)
         if not (parsed.scheme == "https" or (parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"))):
             raise ConnectorError("ENDPOINT_NOT_ALLOWED", "Only HTTPS endpoints (or loopback for tests) are allowed.")
-        name = (conn_row["credential_ref"] or "")[4:]
-        self.secret = os.getenv(name) if name else None
+        name = credential_name(conn_row["credential_ref"])
+        if not name:
+            raise ConnectorError("CREDENTIAL_NOT_ALLOWED", "The credential reference is not in the deployment credential allow-list.")
+        self.secret = os.getenv(name)
         if not self.secret:
             raise ConnectorError("CREDENTIAL_UNAVAILABLE", "The credential reference does not resolve in this environment.")
         self.base, self.table, self.fields = base.rstrip("/"), conn_row["table_name"], list(conn_row["fields"])
@@ -130,9 +147,11 @@ class HttpTableAdapter:
         req = urllib.request.Request(url, method="GET", headers={"Authorization": f"Bearer {self.secret}", "Accept": "application/json"})
         assert req.get_method() == "GET"
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 - allow-listed endpoint
+            with _OPENER.open(req, timeout=15) as resp:  # allow-listed endpoint; redirects refused
                 return json.loads(resp.read())
         except urllib.error.HTTPError as e:
+            if 300 <= e.code < 400:
+                raise ConnectorError("REDIRECT_REFUSED", f"The source answered HTTP {e.code} (redirect); redirects are not followed.")
             if e.code == 429:
                 raise Throttled(float(e.headers.get("Retry-After") or 1))
             if e.code in (401, 403):
@@ -155,6 +174,13 @@ class HttpTableAdapter:
 ADAPTERS = {"scripted": ScriptedAdapter, "servicenow_http": HttpTableAdapter}
 
 
+def credential_name(ref):
+    """The environment variable a credential reference may resolve, or None if it is not in the deployment allow-list."""
+    name = (ref or "")[4:] if (ref or "").startswith("env:") else ""
+    allowed = {n.strip() for n in (os.getenv("INTEGRATION_CREDENTIAL_REFS") or "").split(",") if n.strip()}
+    return name if name and name in allowed else None
+
+
 def to_raw(row, table):
     pr = (row.get("priority") or "")[:1]
     return {"organization": row.get("u_organization"), "instance": row.get("u_instance"), "record_type": TABLE_TYPES[table],
@@ -171,8 +197,9 @@ def _check_fence(conn, job_id, fence):
         raise jobs.StaleFence(f"job {job_id} fence {fence} is no longer current")
 
 
-def _finish(sync_id, state, code=None, detail=None):
+def _finish(sync_id, state, job_id, fence, code=None, detail=None):
     with engine.begin() as c:
+        _check_fence(c, job_id, fence)  # a stale worker cannot change the user-visible outcome
         c.execute(text("""UPDATE sync_job SET state = :s, error_code = :c, error_detail = :d, finished_at = now(),
                           watermark_end = (SELECT jsonb_build_object('updated_at', updated_at, 'tiebreaker', tiebreaker)
                                            FROM source_watermark w WHERE w.connection_id = sync_job.connection_id)
@@ -191,17 +218,18 @@ def run_sync(sync_id, job_id, fence, attempt):
             JOIN organization o ON o.id = ic.org_id WHERE j.id = :id"""), {"id": sync_id}).mappings().one()
         if s["state"] in ("succeeded", "failed", "blocked"):
             return {"skipped": s["state"]}
+        _check_fence(c, job_id, fence)
         wm = c.execute(text("SELECT updated_at, tiebreaker FROM source_watermark WHERE connection_id = :c"), {"c": s["connection_id"]}).mappings().one_or_none()
         c.execute(text("""UPDATE sync_job SET state = 'running', started_at = coalesce(started_at, now()), attempts = :a,
                           watermark_start = coalesce(watermark_start, CAST(:w AS jsonb)) WHERE id = :id"""),
                   {"a": attempt, "w": json.dumps({"updated_at": iso(wm["updated_at"]), "tiebreaker": wm["tiebreaker"]} if wm else None), "id": sync_id})
     if not s["enabled"]:
-        _finish(sync_id, "blocked", "CONNECTION_DISABLED", "The connection is disabled.")
+        _finish(sync_id, "blocked", job_id, fence, "CONNECTION_DISABLED", "The connection is disabled.")
         return {"state": "blocked"}
     try:
         adapter = ADAPTERS[s["provider"]](s, attempt)
     except ConnectorError as e:
-        _finish(sync_id, "blocked", e.code, e.detail)
+        _finish(sync_id, "blocked", job_id, fence, e.code, e.detail)
         return {"state": "blocked", "code": e.code}
     if wm:
         cursor = ((wm["updated_at"] - timedelta(minutes=s["overlap_minutes"])).strftime("%Y-%m-%dT%H:%M:%SZ"), "")
@@ -220,16 +248,17 @@ def run_sync(sync_id, job_id, fence, attempt):
             except Throttled as t:
                 tries += 1
                 with engine.begin() as c:
+                    _check_fence(c, job_id, fence)
                     c.execute(text("UPDATE sync_job SET retries = retries + 1 WHERE id = :id"), {"id": sync_id})
                 if tries > s["max_retries"]:
-                    _finish(sync_id, "failed", "RATE_LIMITED", f"Still throttled after {s['max_retries']} retries.")
+                    _finish(sync_id, "failed", job_id, fence, "RATE_LIMITED", f"Still throttled after {s['max_retries']} retries.")
                     return {"state": "failed", "code": "RATE_LIMITED"}
                 time.sleep(min(t.retry_after, 2.0) * (2 ** (tries - 1)))
             except AuthExpired:
-                _finish(sync_id, "blocked", "AUTH_EXPIRED", "The source rejected the credential. A steward must renew it; no retry is attempted.")
+                _finish(sync_id, "blocked", job_id, fence, "AUTH_EXPIRED", "The source rejected the credential. A steward must renew it; no retry is attempted.")
                 return {"state": "blocked", "code": "AUTH_EXPIRED"}
             except ConnectorError as e:
-                _finish(sync_id, "failed", e.code, e.detail)
+                _finish(sync_id, "failed", job_id, fence, e.code, e.detail)
                 return {"state": "failed", "code": e.code}
         if not rows:
             break
@@ -272,7 +301,7 @@ def run_sync(sync_id, job_id, fence, attempt):
         cursor = to_cursor
         if len(rows) < s["page_size"]:
             break
-    _finish(sync_id, "succeeded")
+    _finish(sync_id, "succeeded", job_id, fence)
     return {"state": "succeeded", "pages": page_no}
 
 
@@ -283,8 +312,9 @@ def handle_sync(conn, job):
 
 # ------------------------------------------------------------------ API
 def _read(ctx):
-    if not (ctx.can("integrations.read") or ctx.can("integrations.manage")):
-        raise ApiError(403, "FORBIDDEN", "Your role does not permit this action.", capability="integrations.read")
+    """Connections and their results span every offering: an organization-level grant is required."""
+    if not (ctx.can_org("integrations.read") or ctx.can_org("integrations.manage")):
+        raise ApiError(403, "FORBIDDEN", "Integrations need organization-wide integration access.", capability="integrations.read", scope="organization")
 
 
 def _conn(c, ctx, cid, lock=False):
@@ -301,7 +331,8 @@ def _conn(c, ctx, cid, lock=False):
 
 def _public(row):
     out = jsonable(row)
-    out["credential"] = {"ref": row["credential_ref"], "configured": bool(row["credential_ref"] and os.getenv(row["credential_ref"][4:]))} if row["credential_ref"] else None
+    name = credential_name(row["credential_ref"])
+    out["credential"] = {"ref": row["credential_ref"], "allowed": bool(name), "configured": bool(name and os.getenv(name))} if row["credential_ref"] else None
     out.pop("credential_ref", None)
     return out
 
@@ -346,13 +377,13 @@ def connections(ctx=CurrentCtx):
             LEFT JOIN source_watermark w ON w.connection_id = ic.id WHERE ic.org_id = :o ORDER BY ic.name"""), {"o": ctx.org_id}).mappings().all()
         namespaces = c.execute(text("SELECT namespace, name, kind FROM source_connection WHERE org_id = :o ORDER BY namespace"), {"o": ctx.org_id}).mappings().all()
     return {"items": [_public(r) for r in rows], "namespaces": [dict(n) for n in namespaces], "allowed_fields": ALLOWED_FIELDS,
-            "required_fields": sorted(REQUIRED_FIELDS), "can_manage": ctx.can("integrations.manage"),
+            "required_fields": sorted(REQUIRED_FIELDS), "can_manage": ctx.can_org("integrations.manage"),
             "live_approved": os.getenv("P15_LIVE_INTEGRATIONS_APPROVED") == "1", "write_back": "disabled (P10 not authorized)"}
 
 
 @router.post("/integrations/connections", status_code=201)
 def create_connection(body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("integrations.manage")
+    ctx.require_org("integrations.manage")
     cfg = _validate_config({"page_size": 200, "table_name": "incident", "provider": "scripted", **body})
     if len((cfg.get("name") or "").strip()) < 3:
         raise ApiError(422, "NAME_REQUIRED", "Name the connection.", field="name")
@@ -377,7 +408,7 @@ def create_connection(body: dict = Body(...), ctx=CurrentCtx):
 
 @router.put("/integrations/connections/{cid}/configuration")
 def configure(cid: str, body: dict = Body(...), ctx=CurrentCtx):
-    ctx.require("integrations.manage")
+    ctx.require_org("integrations.manage")
     with engine.begin() as c:
         cur = _conn(c, ctx, cid, lock=True)
         if body.get("expected_version") != cur["version"]:
@@ -395,7 +426,7 @@ def configure(cid: str, body: dict = Body(...), ctx=CurrentCtx):
 
 @router.post("/integrations/connections/{cid}/test")
 def test_connection(cid: str, ctx=CurrentCtx):
-    ctx.require("integrations.manage")
+    ctx.require_org("integrations.manage")
     with engine.connect() as c:
         row = _conn(c, ctx, cid)
     try:
@@ -428,7 +459,7 @@ def start_sync(c, ctx, cid, trigger="manual"):
 
 @router.post("/integrations/connections/{cid}/sync", status_code=202)
 def sync(cid: str, ctx=CurrentCtx):
-    ctx.require("integrations.manage")
+    ctx.require_org("integrations.manage")
     with engine.begin() as c:
         return {"sync_job_id": start_sync(c, ctx, cid)}
 

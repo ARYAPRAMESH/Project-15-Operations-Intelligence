@@ -113,6 +113,7 @@ class P09Integrations(unittest.TestCase):
         self.assertEqual(put(f"/api/v1/integrations/connections/{cid}/configuration", self.steward, {"expected_version": ver - 1}).status_code, 409)
         # Live provider without separate approval: blocked before any call.
         os.environ[ "SN_SYNTH_TOKEN"] = SECRET
+        os.environ["INTEGRATION_CREDENTIAL_REFS"] = "SN_SYNTH_TOKEN"  # deployment credential allow-list (P09 reconciliation)
         live = self.connect("S01 live", provider="servicenow_http", endpoint_ref="sn-test", credential_ref="env:SN_SYNTH_TOKEN")
         t = post(f"/api/v1/integrations/connections/{live}/test", self.steward).json()
         self.assertEqual(t["code"], "LIVE_NOT_APPROVED")
@@ -185,7 +186,10 @@ class P09Integrations(unittest.TestCase):
         first = self.sync(late)
         self.assertEqual(first["job"]["counts"]["accepted"], 15)
         hl = get(f"/api/v1/integrations/connections/{late}/health", self.steward).json()
-        self.assertEqual(hl["state"], "healthy")
+        # Freshness follows the source lag against the policy threshold, so the expected state depends on today's date
+        # relative to the fixed synthetic history: never "healthy" for a source older than the threshold.
+        self.assertEqual(hl["state"], "stale" if hl["source_lag_hours"] > hl["freshness_threshold_hours"] else "healthy")
+        self.assertEqual(hl["last_job"]["state"], "succeeded")
         self.assertGreater(hl["watermark"], "2026-12-15T18:00:00")
         self.assertIsNotNone(hl["source_lag_hours"])
         # Conflict on a second concurrent request

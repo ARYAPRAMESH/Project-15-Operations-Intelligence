@@ -1,0 +1,224 @@
+test_find001_columns_capped_consistently (tests.test_p02_corrections.P02Corrections.test_find001_columns_capped_consistently)
+Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike. ... ERROR
+test_find001_expansion_bounded_before_parsing (tests.test_p02_corrections.P02Corrections.test_find001_expansion_bounded_before_parsing)
+A small compressed file that expands beyond the limit is refused without opening the workbook. ... ERROR
+test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled) ... {"event": "http_request", "correlation_id": "2409f68d-45e6-459e-b49c-ba9f988ed9ca", "route": "/api/v1/intake/batches", "status": 422, "elapsed_ms": 4}
+ERROR
+test_find001_row_limit_enforced_while_parsing (tests.test_p02_corrections.P02Corrections.test_find001_row_limit_enforced_while_parsing)
+Rows are counted as they are read; parsing stops at the limit instead of reading the whole sheet. ... {"event": "http_request", "correlation_id": "a0084ada-5fa4-4edc-b0ec-9f39ccf8e947", "route": "/api/v1/intake/batches", "status": 413, "elapsed_ms": 63}
+FAIL
+test_find002_stale_worker_cannot_commit_after_reclaim (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_commit_after_reclaim)
+An authorized job reclaimed by a newer worker: the stale owner's apply rolls back entirely. ... {"event": "http_request", "correlation_id": "07710f40-0312-4878-bfcf-a274fcdaf214", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 10}
+ok
+test_find002_stale_worker_cannot_reset_batch_or_retry_state (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_reset_batch_or_retry_state)
+Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing. ... {"event": "http_request", "correlation_id": "401a7c5b-c65d-4e7d-b7da-aaadbaf6d34a", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 6}
+FAIL
+test_history_follows_offering_at_each_observation (tests.test_p02_corrections.P02Corrections.test_history_follows_offering_at_each_observation) ... {"event": "http_request", "correlation_id": "c8d2160e-647e-4645-a3ac-fd55bb1b7d8c", "route": "/api/v1/intake/batches", "status": 201, "elapsed_ms": 9}
+FAIL
+
+======================================================================
+ERROR: test_find001_columns_capped_consistently (tests.test_p02_corrections.P02Corrections.test_find001_columns_capped_consistently)
+Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 121, in test_find001_columns_capped_consistently
+    wide = [f"c{i}" for i in range(intake.MAX_COLUMNS + 6)]
+                                   ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'app.modules.intake' has no attribute 'MAX_COLUMNS'
+
+======================================================================
+ERROR: test_find001_expansion_bounded_before_parsing (tests.test_p02_corrections.P02Corrections.test_find001_expansion_bounded_before_parsing)
+A small compressed file that expands beyond the limit is refused without opening the workbook.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 137, in test_find001_expansion_bounded_before_parsing
+    "xl/worksheets/sheet1.xml": "<sheetData>" + " " * (intake.MAX_XLSX_EXPANDED_BYTES + 1) + "</sheetData>"})
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'app.modules.intake' has no attribute 'MAX_XLSX_EXPANDED_BYTES'
+
+======================================================================
+ERROR: test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 157, in test_find001_malformed_spreadsheets_controlled
+    r = self.upload(data, name)
+        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 78, in upload
+    return client.post("/api/v1/intake/batches", headers=headers or self.steward,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 518, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 928, in send
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 922, in send
+    response.read()
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_models.py", line 881, in read
+    self._content = b"".join(self.iter_bytes())
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_models.py", line 897, in iter_bytes
+    for raw_bytes in self.iter_raw():
+                     ^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_models.py", line 951, in iter_raw
+    for raw_stream_bytes in self.stream:
+                            ^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 153, in __iter__
+    for chunk in self._stream:
+                 ^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 384, in iter_body
+    exit_stack.close()
+  File "<RUNTIME>\py312\Lib\contextlib.py", line 618, in close
+    self.__exit__(None, None, None)
+  File "<RUNTIME>\py312\Lib\contextlib.py", line 610, in __exit__
+    raise exc_details[1]
+  File "<RUNTIME>\py312\Lib\contextlib.py", line 595, in __exit__
+    if cb(*exc_details):
+       ^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 399, in close_app
+    raise exception
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\from_thread.py", line 272, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 366, in run_app
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\applications.py", line 1224, in __call__
+    await super().__call__(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\errors.py", line 186, in __call__
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\telemetry\_asgi.py", line 151, in __call__
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\base.py", line 203, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\app\main.py", line 37, in correlation
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 383, in run_endpoint_function
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\telemetry\_api.py", line 244, in _run_sync_endpoint
+    return function(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\app\modules\intake.py", line 393, in upload
+    _, rows = parse_upload(data, file.filename)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\app\modules\intake.py", line 56, in parse_upload
+    rows = list(wb.worksheets[0].iter_rows(values_only=True))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\openpyxl\worksheet\_read_only.py", line 85, in _cells_by_row
+    for idx, row in parser.parse():
+                    ^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\openpyxl\worksheet\_reader.py", line 156, in parse
+    for _, element in it:
+                      ^^
+  File "<RUNTIME>\py312\Lib\xml\etree\ElementTree.py", line 1242, in iterator
+    root = pullparser._close_and_return_root()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\py312\Lib\xml\etree\ElementTree.py", line 1290, in _close_and_return_root
+    root = self._parser.close()
+           ^^^^^^^^^^^^^^^^^^^^
+xml.etree.ElementTree.ParseError: unclosed token: line 1, column 1422
+
+======================================================================
+FAIL: test_find001_row_limit_enforced_while_parsing (tests.test_p02_corrections.P02Corrections.test_find001_row_limit_enforced_while_parsing)
+Rows are counted as they are read; parsing stops at the limit instead of reading the whole sheet.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 111, in test_find001_row_limit_enforced_while_parsing
+    self.assertLessEqual(consumed["n"], 52)  # header + limit + the one row that proves the excess
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 401 not less than or equal to 52
+
+======================================================================
+FAIL: test_find002_stale_worker_cannot_reset_batch_or_retry_state (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_reset_batch_or_retry_state)
+Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 210, in test_find002_stale_worker_cannot_reset_batch_or_retry_state
+    self.assertEqual(self.batch_state(bid), "committing")
+AssertionError: 'staged' != 'committing'
+- staged
++ committing
+
+
+======================================================================
+FAIL: test_history_follows_offering_at_each_observation (tests.test_p02_corrections.P02Corrections.test_history_follows_offering_at_each_observation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p02_corrections.py", line 280, in test_history_follows_offering_at_each_observation
+    self.assertEqual([o["payload"]["offering_key"] for o in dev.json()["observations"]], ["developer"])
+AssertionError: Lists differ: ['developer', 'identity'] != ['developer']
+
+First list contains 1 additional elements.
+First extra element 1:
+'identity'
+
+- ['developer', 'identity']
++ ['developer']
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.834s
+
+FAILED (failures=3, errors=3)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x00000284EC4427B0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x00000284EC913AD0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly

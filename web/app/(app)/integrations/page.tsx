@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { api, flash, load } from "../../_lib/api";
 import { StackedBar } from "../../_components/charts";
-import { SCENARIO_LABEL, StateBadge, segments } from "../../_components/integrations";
+import { SCENARIO_LABEL, StateBadge, scheduleText, segments } from "../../_components/integrations";
 import { Card, Empty, Flash, Icon, Kpi, PageHeader, Unavailable, fmtDate, fmtNum } from "../../_components/ui";
 
 export const metadata = { title: "Integration centre" };
@@ -48,7 +48,7 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
               <thead><tr><th>Connection</th><th>Status</th><th>Watermark</th><th style={{ minWidth: 200 }}>Last sync</th></tr></thead>
               <tbody>{d.items.map((c: any) => (
                 <tr key={c.id}><th scope="row"><Link href={`/integrations/${c.id}`}>{c.name}</Link>
-                  <span className="cell-sub">{c.table_name} · {c.provider === "scripted" ? `synthetic adapter · ${SCENARIO_LABEL[c.scenario]}` : "ServiceNow Table API"} · {c.schedule}</span></th>
+                  <span className="cell-sub">{c.table_name} · {c.provider === "scripted" ? `synthetic adapter · ${SCENARIO_LABEL[c.scenario]}` : "ServiceNow Table API"} · {scheduleText(c.schedule)}</span></th>
                   <td><StateBadge state={stateOf(c)} />{c.last_job?.error_code && <span className="cell-sub">{c.last_job.error_code.replace(/_/g, " ").toLowerCase()}</span>}</td>
                   <td className="small nowrap">{c.watermark ? fmtDate(c.watermark, true) : "—"}</td>
                   <td>{c.last_job ? <><StackedBar label="Last sync dispositions" segments={segments(c.last_job.counts)} />
@@ -64,7 +64,7 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
               <label className="field">Source table<select name="table_name"><option value="incident">incident</option><option value="sn_customerservice_case">sn_customerservice_case</option></select></label>
               <label className="field">Source namespace<select name="namespace">{d.namespaces.map((n: any) => <option key={n.namespace} value={n.namespace}>{n.namespace} · {n.name}</option>)}</select></label>
               <div className="grid g2"><label className="field">Page size<input name="page_size" type="number" min={10} max={500} defaultValue={250} /></label>
-                <label className="field">Schedule<select name="schedule"><option>manual</option><option>hourly</option><option>daily</option></select></label></div>
+                <label className="field">Schedule <span className="hint">Stored; not run automatically here</span><select name="schedule"><option>manual</option><option>hourly</option><option>daily</option></select></label></div>
               <label className="field">Source behaviour <span className="hint">Synthetic scenario</span><select name="scenario">{Object.entries(SCENARIO_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label className="field">Credential reference <span className="hint">Optional · env:NAME, never the secret</span><input name="credential_ref" placeholder="env:SN_READ_TOKEN" pattern="env:[A-Z][A-Z0-9_]{2,63}" /></label>
               <button className="btn btn-primary" type="submit">Create connection</button>

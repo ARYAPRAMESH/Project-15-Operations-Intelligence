@@ -11,7 +11,7 @@
   "expect":["Version 3","Two backups from Shared Platform Services","None — every rostered shift is covered"]},
  {"name":"p08-leader-scenario","persona":"leader@demo","org":"demo","path":"/leadership/scenarios",
   "actions":[{"click":"table a:has-text(\"Identity specialist absent\")"},{"waitFor":"Versions and assumptions"}],
-  "expect":["Remove a specialist","Hypothetical schedule"],"forbid":["S-ID-1","Try another version","Alex Moreno"]},
+  "expect":["Specialist availability reduced","Hypothetical schedule"],"forbid":["S-ID-1","Try another version","Alex Moreno","Remove a specialist"]},
  {"name":"p08-prepare-review","persona":"manager@demo","org":"demo","path":"/leadership/reviews",
   "actions":[{"select":"select[name=\"cadence\"]","value":"monthly"},{"fill":"input[name=\"title\"]","value":"Monthly operating review December 2026"},{"click":"button:has-text(\"Prepare and freeze\")"},{"waitFor":"scorecard are frozen"}],
   "expect":["Monthly operating review December 2026","Draft","28-day window","Scorecard","Waiting for leadership approval","unavailable","Measures are shown only with their numerators"]},
@@ -19,6 +19,8 @@
   "actions":[{"click":"table a:has-text(\"Monthly operating review December 2026\")"},{"waitFor":"Approve review"},{"fill":"textarea[name=\"note\"]","value":"Reviewed with the service owners"},
              {"click":"button:has-text(\"Approve\")"},{"waitFor":"can no longer change"},{"click":"button:has-text(\"Create export\")"},{"waitFor":"Export ready"}],
   "expect":["Approved by","Jordan Blake","Reviewed with the service owners","Export CSV","Download","sha256","re-checks your current authorization"]},
+ {"name":"p08-leadership-centre","persona":"leader@demo","org":"demo","path":"/leadership","expect":["Leadership centre","Measured fact","Planning assumption","Human decision","Operating reviews","Staffing scenarios","Workforce coverage","Specialist dependency","Small group, detail withheld"],"forbid":["Alex Moreno","Femi","Elif"]},
+ {"name":"p08-centre-restricted","persona":"lead.identity@demo","org":"demo","path":"/leadership","expect":["Leadership centre","not available to your role"],"forbid":["Weekly operating review","Identity specialist absent"]},
  {"name":"p08-weekly-history","persona":"auditor@demo","org":"demo","path":"/leadership/reviews","expect":["Review history","Weekly operating review","approved","Jordan Blake"],"forbid":["Prepare and freeze"]},
  {"name":"p08-lead-denied","persona":"lead.identity@demo","org":"demo","path":"/leadership/reviews","expect":["Unable to load","does not permit"],"forbid":["Weekly operating review"]},
  {"name":"p08-other-org","persona":"manager@other","org":"other","path":"/leadership/reviews","expect":["Operating reviews"],"forbid":["Weekly operating review · w/e 15 Dec 2026","Developer Platforms"]}
