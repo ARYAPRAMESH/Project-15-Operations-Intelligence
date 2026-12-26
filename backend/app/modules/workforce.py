@@ -227,6 +227,9 @@ def coverage(offering: str | None = None, start: str | None = None, end: str | N
             s["available"] += r["available"]
     body = {"level": level, "summary": [{"offering_key": k, **v} for k, v in sorted(summary.items())], "sources": [jsonable(s) for s in sources]}
     if level == "aggregate":  # leadership: daily aggregates only, no shift-level staffing detail
+        for s in body["summary"]:  # person counts could be isolated with narrow filters (P15-GAP-0008)
+            s.pop("required", None)
+            s.pop("available", None)
         body["daily"] = _daily(rows)
         return body
     body["shifts"] = _strip(rows, level)

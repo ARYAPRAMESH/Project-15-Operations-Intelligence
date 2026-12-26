@@ -1,0 +1,422 @@
+[
+  {
+    "name": "p08-scenarios",
+    "persona": "manager@demo",
+    "path": "/leadership/scenarios",
+    "checks": [
+      {
+        "expect": "Staffing scenarios",
+        "ok": true
+      },
+      {
+        "expect": "Hypothetical, not a plan",
+        "ok": true
+      },
+      {
+        "expect": "Identity specialist absent Tue-Wed",
+        "ok": true
+      },
+      {
+        "expect": "New scenario",
+        "ok": true
+      },
+      {
+        "expect": "Calculate scenario",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/scenarios"
+  },
+  {
+    "name": "p08-author-scenario",
+    "persona": "manager@demo",
+    "path": "/leadership/scenarios",
+    "checks": [
+      {
+        "expect": "Hypothetical schedule",
+        "ok": true
+      },
+      {
+        "expect": "Coverage: before and after",
+        "ok": true
+      },
+      {
+        "expect": "Unserved windows",
+        "ok": true
+      },
+      {
+        "expect": "Demand per covered hour",
+        "ok": true
+      },
+      {
+        "expect": "Versions and assumptions",
+        "ok": true
+      },
+      {
+        "expect": "Training day in the synthetic roster",
+        "ok": true
+      },
+      {
+        "expect": "Remove S-DV-1",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/scenarios/72b443f4-9bf9-4a44-8949-41601b36abd7?ok=Scenario%20calculated.%20Nothing%20in%20staffing%20or%20tickets%20was%20changed."
+  },
+  {
+    "name": "p08-scenario-backup-version",
+    "persona": "manager@demo",
+    "path": "/leadership/scenarios",
+    "checks": [
+      {
+        "expect": "Version 3",
+        "ok": true
+      },
+      {
+        "expect": "Two backups from Shared Platform Services",
+        "ok": true
+      },
+      {
+        "expect": "None — every rostered shift is covered",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/scenarios/3b1b8891-0648-43f1-b318-9aaa9db2d494?b=3&ok=Version%203%20calculated."
+  },
+  {
+    "name": "p08-leader-scenario",
+    "persona": "leader@demo",
+    "path": "/leadership/scenarios",
+    "checks": [
+      {
+        "expect": "Remove a specialist",
+        "ok": true
+      },
+      {
+        "expect": "Hypothetical schedule",
+        "ok": true
+      },
+      {
+        "forbid": "S-ID-1",
+        "ok": true
+      },
+      {
+        "forbid": "Try another version",
+        "ok": true
+      },
+      {
+        "forbid": "Alex Moreno",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/scenarios/3b1b8891-0648-43f1-b318-9aaa9db2d494"
+  },
+  {
+    "name": "p08-prepare-review",
+    "persona": "manager@demo",
+    "path": "/leadership/reviews",
+    "checks": [
+      {
+        "expect": "Monthly operating review December 2026",
+        "ok": true
+      },
+      {
+        "expect": "Draft",
+        "ok": true
+      },
+      {
+        "expect": "28-day window",
+        "ok": true
+      },
+      {
+        "expect": "Scorecard",
+        "ok": true
+      },
+      {
+        "expect": "Waiting for leadership approval",
+        "ok": true
+      },
+      {
+        "expect": "unavailable",
+        "ok": true
+      },
+      {
+        "expect": "Measures are shown only with their numerators",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/reviews/c4c6066b-b202-4b79-92b7-7b6bf1350af2?ok=Review%20prepared%3B%20scope%2C%20cut-off%20and%20scorecard%20are%20frozen."
+  },
+  {
+    "name": "p08-approve-review",
+    "persona": "leader@demo",
+    "path": "/leadership/reviews",
+    "checks": [
+      {
+        "expect": "Approved by",
+        "ok": true
+      },
+      {
+        "expect": "Jordan Blake",
+        "ok": true
+      },
+      {
+        "expect": "Reviewed with the service owners",
+        "ok": true
+      },
+      {
+        "expect": "Export CSV",
+        "ok": true
+      },
+      {
+        "expect": "Download",
+        "ok": true
+      },
+      {
+        "expect": "sha256",
+        "ok": true
+      },
+      {
+        "expect": "re-checks your current authorization",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/reviews/c4c6066b-b202-4b79-92b7-7b6bf1350af2?ok=Export%20ready%20(10%20columns)."
+  },
+  {
+    "name": "p08-leadership-centre",
+    "persona": "leader@demo",
+    "path": "/leadership",
+    "checks": [
+      {
+        "expect": "Leadership centre",
+        "ok": true
+      },
+      {
+        "expect": "Measured fact",
+        "ok": true
+      },
+      {
+        "expect": "Planning assumption",
+        "ok": true
+      },
+      {
+        "expect": "Human decision",
+        "ok": true
+      },
+      {
+        "expect": "Operating reviews",
+        "ok": true
+      },
+      {
+        "expect": "Staffing scenarios",
+        "ok": true
+      },
+      {
+        "expect": "Workforce coverage",
+        "ok": true
+      },
+      {
+        "expect": "Specialist dependency",
+        "ok": true
+      },
+      {
+        "expect": "Small group, detail withheld",
+        "ok": true
+      },
+      {
+        "forbid": "Alex Moreno",
+        "ok": true
+      },
+      {
+        "forbid": "Femi",
+        "ok": true
+      },
+      {
+        "forbid": "Elif",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership"
+  },
+  {
+    "name": "p08-centre-restricted",
+    "persona": "lead.identity@demo",
+    "path": "/leadership",
+    "checks": [
+      {
+        "expect": "Leadership centre",
+        "ok": true
+      },
+      {
+        "expect": "not available to your role",
+        "ok": true
+      },
+      {
+        "forbid": "Weekly operating review",
+        "ok": true
+      },
+      {
+        "forbid": "Identity specialist absent",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership"
+  },
+  {
+    "name": "p08-weekly-history",
+    "persona": "auditor@demo",
+    "path": "/leadership/reviews",
+    "checks": [
+      {
+        "expect": "Review history",
+        "ok": true
+      },
+      {
+        "expect": "Weekly operating review",
+        "ok": true
+      },
+      {
+        "expect": "approved",
+        "ok": true
+      },
+      {
+        "expect": "Jordan Blake",
+        "ok": true
+      },
+      {
+        "forbid": "Prepare and freeze",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/reviews"
+  },
+  {
+    "name": "p08-lead-denied",
+    "persona": "lead.identity@demo",
+    "path": "/leadership/reviews",
+    "checks": [
+      {
+        "expect": "Unable to load",
+        "ok": true
+      },
+      {
+        "expect": "does not permit",
+        "ok": true
+      },
+      {
+        "forbid": "Weekly operating review",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/reviews"
+  },
+  {
+    "name": "p08-other-org",
+    "persona": "manager@other",
+    "path": "/leadership/reviews",
+    "checks": [
+      {
+        "expect": "Operating reviews",
+        "ok": true
+      },
+      {
+        "forbid": "Weekly operating review · w/e 15 Dec 2026",
+        "ok": true
+      },
+      {
+        "forbid": "Developer Platforms",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/leadership/reviews"
+  }
+]

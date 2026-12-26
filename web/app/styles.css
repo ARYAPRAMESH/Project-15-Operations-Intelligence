@@ -248,3 +248,6 @@ details.disclose summary { cursor: pointer; font-weight: 600; color: var(--brand
 @media (max-width: 900px) { .provenance.four { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .provenance.four { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: .15rem; } .kv dd { margin-bottom: .45rem; } }
+.section-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.section-head .btn { margin-left: auto; }
+.h3 { font-size: 1.05rem; margin: 0; }
