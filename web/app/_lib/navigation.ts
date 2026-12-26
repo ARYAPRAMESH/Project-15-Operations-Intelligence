@@ -29,6 +29,7 @@ const ENTRIES: Entry[] = [
   { phase: "P02", href: "/incidents", label: "Incidents", icon: "alert", group: "Operational data", anyOf: ["records.read"] },
   { phase: "P02", href: "/cases", label: "Cases", icon: "ticket", group: "Operational data", anyOf: ["records.read"] },
   { phase: "P02", href: "/intake", label: "Data intake", icon: "upload", group: "Operational data", anyOf: ["intake.manage"], org: true },
+  { phase: "P09", href: "/integrations", label: "Integration centre", icon: "plug", group: "Operational data", anyOf: ["integrations.read", "integrations.manage"], org: true },
   { phase: "P02", href: "/quality", label: "Data quality", icon: "target", group: "Operational data", anyOf: ["quality.read"] },
   { phase: "P01", href: "/admin", label: "Administration", icon: "users", group: "Governance", anyOf: ["admin.manage"], org: true },
   { phase: "P01", href: "/audit", label: "Audit trail", icon: "shield", group: "Governance", anyOf: ["audit.read"] },

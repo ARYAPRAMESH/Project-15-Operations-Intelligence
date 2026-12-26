@@ -1,0 +1,186 @@
+[
+  {
+    "name": "p09-centre",
+    "persona": "steward@demo",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Integration centre",
+        "ok": true
+      },
+      {
+        "expect": "Read-only by design",
+        "ok": true
+      },
+      {
+        "expect": "Synthetic ServiceNow · incidents",
+        "ok": true
+      },
+      {
+        "expect": "Synthetic ServiceNow · cases",
+        "ok": true
+      },
+      {
+        "expect": "New connection",
+        "ok": true
+      },
+      {
+        "expect": "hourly (stored; not run automatically here)",
+        "ok": true
+      },
+      {
+        "forbid": "synthetic-test-token",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations"
+  },
+  {
+    "name": "p09-blocked-auth",
+    "persona": "steward@demo",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Blocked",
+        "ok": true
+      },
+      {
+        "expect": "AUTH EXPIRED",
+        "ok": true
+      },
+      {
+        "expect": "never retried",
+        "ok": true
+      },
+      {
+        "expect": "env:SYNTHETIC_SN_TOKEN",
+        "ok": true
+      },
+      {
+        "expect": "secret value is never stored",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations/ce37d67e-7320-44c0-83de-969478b0fee7"
+  },
+  {
+    "name": "p09-sync-run",
+    "persona": "steward@demo",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Sync run",
+        "ok": true
+      },
+      {
+        "expect": "Dispositions",
+        "ok": true
+      },
+      {
+        "expect": "Checkpointed pages",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations/jobs/9a38b619-68ac-4f15-aa24-e2d89420a09c?ok=Sync%20queued.%20Pages%20commit%20with%20their%20checkpoint."
+  },
+  {
+    "name": "p09-manager-readonly",
+    "persona": "manager@demo",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Integration centre",
+        "ok": true
+      },
+      {
+        "expect": "Data stewards configure",
+        "ok": true
+      },
+      {
+        "forbid": "New connection",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations"
+  },
+  {
+    "name": "p09-lead-denied",
+    "persona": "lead.identity@demo",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Unable to load",
+        "ok": true
+      },
+      {
+        "forbid": "Synthetic ServiceNow",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations"
+  },
+  {
+    "name": "p09-other-org",
+    "persona": "steward@other",
+    "path": "/integrations",
+    "checks": [
+      {
+        "expect": "Integration centre",
+        "ok": true
+      },
+      {
+        "forbid": "Synthetic ServiceNow · incidents",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/integrations"
+  }
+]

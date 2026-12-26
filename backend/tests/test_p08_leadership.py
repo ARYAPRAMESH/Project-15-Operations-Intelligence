@@ -142,7 +142,9 @@ class P08Leadership(unittest.TestCase):
         seeded = next(s for s in sc["items"] if s["title"] == "Identity specialist absent Tue-Wed")
         comp = get(f"/api/v1/leadership/scenarios/{seeded['id']}/comparison", self.leader, a=1, b=2).json()
         self.assertNotIn("S-ID-1", str(comp))  # leadership sees assumptions without named staff
-        self.assertEqual(comp["right"]["inputs"]["remove"][0]["staff_ref"], "a specialist")
+        # P08 closure containment (P15-GAP-0008 residual path): removals are shown as affected windows, without one entry per person.
+        self.assertEqual(comp["right"]["inputs"]["remove"], [])
+        self.assertEqual(comp["right"]["inputs"]["availability_reduced"], [{"start": "2026-11-24T08:00:00Z", "end": "2026-11-25T23:59:00Z"}])
         self.assertIn("S-ID-1", str(get(f"/api/v1/leadership/scenarios/{seeded['id']}/comparison", self.manager, a=1, b=2).json()))
         reviews = get("/api/v1/leadership/reviews", self.auditor).json()["items"]
         self.assertTrue(any(r["state"] == "approved" and r["exports"] >= 1 for r in reviews))

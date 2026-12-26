@@ -155,8 +155,15 @@ def add_version(conn, ctx, scenario_id, inputs, assumption_source):
 
 
 def _public_inputs(inputs, ctx):
+    """Assumptions as the viewer may see them. Without organization-wide workforce detail, removals are shown as the
+    affected windows only: one entry per removed person would disclose how many people were removed, which with the
+    gap delta reveals shift staffing counts (P15-GAP-0008 residual path, P08 closure)."""
     out = dict(inputs)
-    if not ctx.can_org("workforce.named"):
+    if not ctx.can_org("workforce.read"):
+        windows = sorted({(r["start"], r["end"]) for r in inputs.get("remove", [])})
+        out["remove"] = []
+        out["availability_reduced"] = [{"start": a, "end": b} for a, b in windows]
+    elif not ctx.can_org("workforce.named"):
         out["remove"] = [{"staff_ref": "a specialist", "start": r["start"], "end": r["end"]} for r in inputs.get("remove", [])]
     return out
 
@@ -173,6 +180,7 @@ def _disclosed(result, ctx):
         return result
     out = dict(result)
     out["uncovered_windows"] = [{k: v for k, v in w.items() if k not in ("available", "required")} for w in result.get("uncovered_windows", [])]
+    out["offerings"] = [{k: v for k, v in o.items() if k != "required_hours"} for o in result.get("offerings", [])]  # required staffing per shift
     return out
 
 

@@ -69,6 +69,7 @@ export default async function Scenario({ params, searchParams }: { params: Promi
                 {v.version > 1 && <> · <Link className="small" href={`/leadership/scenarios/${id}?a=${v.version - 1}&b=${v.version}`}>vs v{v.version - 1}</Link></>}
                 <div className="small muted">{v.author} · {fmtDate(v.created_at, true)} · source: {v.assumption_source}</div>
                 <div className="small">{v.inputs.offering ? `Offering ${v.inputs.offering}. ` : ""}{(v.inputs.remove ?? []).map((r: any) => `Remove ${r.staff_ref} ${dt(r.start)}–${dt(r.end)}. `)}
+                  {(v.inputs.availability_reduced ?? []).map((w: any) => `Specialist availability reduced ${dt(w.start)}–${dt(w.end)}. `)}
                   {(v.inputs.backup ?? []).map((b: any) => `Add ${b.count} backup. `)}{v.inputs.demand_multiplier && v.inputs.demand_multiplier !== 1 ? `Demand ×${v.inputs.demand_multiplier}.` : ""}</div></li>
             ))}</ol>
           </Card>

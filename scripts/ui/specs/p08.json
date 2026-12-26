@@ -11,7 +11,7 @@
   "expect":["Version 3","Two backups from Shared Platform Services","None — every rostered shift is covered"]},
  {"name":"p08-leader-scenario","persona":"leader@demo","org":"demo","path":"/leadership/scenarios",
   "actions":[{"click":"table a:has-text(\"Identity specialist absent\")"},{"waitFor":"Versions and assumptions"}],
-  "expect":["Remove a specialist","Hypothetical schedule"],"forbid":["S-ID-1","Try another version","Alex Moreno"]},
+  "expect":["Specialist availability reduced","Hypothetical schedule"],"forbid":["S-ID-1","Try another version","Alex Moreno","Remove a specialist"]},
  {"name":"p08-prepare-review","persona":"manager@demo","org":"demo","path":"/leadership/reviews",
   "actions":[{"select":"select[name=\"cadence\"]","value":"monthly"},{"fill":"input[name=\"title\"]","value":"Monthly operating review December 2026"},{"click":"button:has-text(\"Prepare and freeze\")"},{"waitFor":"scorecard are frozen"}],
   "expect":["Monthly operating review December 2026","Draft","28-day window","Scorecard","Waiting for leadership approval","unavailable","Measures are shown only with their numerators"]},
