@@ -25,6 +25,10 @@
         "ok": true
       },
       {
+        "expect": "hourly (stored; not run automatically here)",
+        "ok": true
+      },
+      {
         "forbid": "synthetic-test-token",
         "ok": true
       },
@@ -73,7 +77,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/integrations/24f340dc-54bd-48aa-ace1-a9e855051286"
+    "url": "/integrations/ce37d67e-7320-44c0-83de-969478b0fee7"
   },
   {
     "name": "p09-sync-run",
@@ -101,7 +105,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/integrations/jobs/d515853a-149b-4e1f-b03f-76047dc98c5e?ok=Sync%20queued.%20Pages%20commit%20with%20their%20checkpoint."
+    "url": "/integrations/jobs/9a38b619-68ac-4f15-aa24-e2d89420a09c?ok=Sync%20queued.%20Pages%20commit%20with%20their%20checkpoint."
   },
   {
     "name": "p09-manager-readonly",
