@@ -9,8 +9,8 @@
 | Scope interpretation | The published P10 instructions only, with no expansion from the product research. One governed publication flow, **disabled by default**, exercised only against a **synthetic in-process target**. No live adapter, connection, credential or external write. The exact outbound scenario is submitted for maintainer acceptance: [`P10_OUTBOUND_SCENARIO.md`](P10_OUTBOUND_SCENARIO.md). |
 | Status | Implemented and validated offline (developer-executed). Awaiting phase review and the outbound scenario decision. |
 | Branch / base | `p10-governed-automation` → base `main` `78fb335` |
-| **Tested commit** | `{{TESTED}}` (`docs/evidence/p10/TESTED_COMMIT`) |
-| Repomix | `docs/evidence/p10/repomix-p10-{{SHORT}}.xml` · SHA-256 `{{SHA}}` ({{FILES}} files) |
+| **Tested commit** | `103a25dcf1d1a7b4c9315d25b6b6f174b392a7bb` (`docs/evidence/p10/TESTED_COMMIT`) |
+| Repomix | `docs/evidence/p10/repomix-p10-103a25d.xml` · SHA-256 `eae5dca5b514d124c71d8e89f740b4699b16a265fc355f483b60a0dcc79fd13f` (328 files) |
 | Migration head | `0011_p10` |
 
 ## Submission checklist
@@ -19,7 +19,7 @@
 |---|---|---|
 | 1 | Repository URL | Table above |
 | 2 | Phase and implementation status | Table above |
-| 3 | Branch and exact tested commit | `p10-governed-automation` · `{{TESTED}}` |
+| 3 | Branch and exact tested commit | `p10-governed-automation` · `103a25dcf1d1a7b4c9315d25b6b6f174b392a7bb` |
 | 4 | Implementation summary | [Implementation summary](#implementation-summary) |
 | 5 | Requirement and acceptance coverage | [Acceptance coverage](#acceptance-coverage) |
 | 6 | Actual validation results | [Actual validation results](#actual-validation-results) |
@@ -148,10 +148,10 @@ The test log contains 4 `ResourceWarning: unclosed socket` occurrences. They com
 
 | Item | Value |
 |---|---|
-| File | `docs/evidence/p10/repomix-p10-{{SHORT}}.xml` |
-| SHA-256 | `{{SHA}}` |
-| Source | Tested commit `{{TESTED}}` |
-| Files packed | {{FILES}} · security scan clean |
+| File | `docs/evidence/p10/repomix-p10-103a25d.xml` |
+| SHA-256 | `eae5dca5b514d124c71d8e89f740b4699b16a265fc355f483b60a0dcc79fd13f` |
+| Source | Tested commit `103a25dcf1d1a7b4c9315d25b6b6f174b392a7bb` |
+| Files packed | 328 · security scan clean |
 | Sanitization | Runtime paths and user names replaced in evidence; synthetic data only; no credentials |
 
 ## Outstanding limitations
@@ -162,7 +162,7 @@ The test log contains 4 `ResourceWarning: unclosed socket` occurrences. They com
 
 ## Requested reviewer disposition
 
-1. Review P10 at tested commit `{{TESTED}}`.
+1. Review P10 at tested commit `103a25dcf1d1a7b4c9315d25b6b6f174b392a7bb`.
 2. Decide on the outbound scenario (action, target, content) and source semantics S1 to S5. Until then P10 stays disabled outside the synthetic qualification.
 3. Disposition P10-DEV-005, P10-L22 and P10-L23.
 4. The non-blocking UI/UX refinement proposal ([`P10_UX_REFINEMENT_PROPOSAL.md`](P10_UX_REFINEMENT_PROPOSAL.md)) needs a separate implementation approval. It is not part of P10 scope.
