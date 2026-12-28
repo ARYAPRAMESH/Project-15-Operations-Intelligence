@@ -44,12 +44,22 @@ CANON = {"version": {"mapping": {f: f for f in ("organization", "instance", "rec
                                                 "status", "resolver", "priority", "closed_at", "title", "category")}, "status_map": {}, "priority_map": {}}}
 PRIORITY_DISPLAY = {"P1": "1 - Critical", "P2": "2 - High", "P3": "3 - Moderate", "P4": "4 - Low"}
 TABLE_TYPES = {"incident": "incident", "sn_customerservice_case": "case"}
+HTTP_TIMEOUT = 15.0  # seconds per source request
+BACKOFF_SECONDS = 1.0  # base of the bounded exponential back-off for transient source failures
+TRANSIENT_HTTP = (500, 502, 503, 504)
 
 
-class Throttled(Exception):
+class Transient(Exception):
+    """A source failure that may clear by itself (HTTP 5xx, network interruption, timeout): retried with bounded back-off."""
+
+    def __init__(self, code, detail, retry_after=None):
+        super().__init__(code)
+        self.code, self.detail, self.retry_after = code, detail, retry_after
+
+
+class Throttled(Transient):
     def __init__(self, retry_after=1.0):
-        super().__init__("rate limited")
-        self.retry_after = retry_after
+        super().__init__("RATE_LIMITED", "The source is throttling requests.", retry_after)
 
 
 class AuthExpired(Exception):
@@ -147,8 +157,8 @@ class HttpTableAdapter:
         req = urllib.request.Request(url, method="GET", headers={"Authorization": f"Bearer {self.secret}", "Accept": "application/json"})
         assert req.get_method() == "GET"
         try:
-            with _OPENER.open(req, timeout=15) as resp:  # allow-listed endpoint; redirects refused
-                return json.loads(resp.read())
+            with _OPENER.open(req, timeout=HTTP_TIMEOUT) as resp:  # allow-listed endpoint; redirects refused
+                body = resp.read()
         except urllib.error.HTTPError as e:
             if 300 <= e.code < 400:
                 raise ConnectorError("REDIRECT_REFUSED", f"The source answered HTTP {e.code} (redirect); redirects are not followed.")
@@ -156,9 +166,18 @@ class HttpTableAdapter:
                 raise Throttled(float(e.headers.get("Retry-After") or 1))
             if e.code in (401, 403):
                 raise AuthExpired()
+            if e.code in TRANSIENT_HTTP:
+                raise Transient("SOURCE_UNAVAILABLE", f"The source answered HTTP {e.code}.")
             raise ConnectorError("SOURCE_ERROR", f"HTTP {e.code}")
-        except (urllib.error.URLError, TimeoutError):
-            raise ConnectorError("SOURCE_UNREACHABLE", "The source could not be reached.")
+        except OSError:  # URLError, connection reset or refused, timeout: the request may succeed if repeated
+            raise Transient("SOURCE_UNREACHABLE", "The source could not be reached or did not answer in time.")
+        try:
+            data = json.loads(body)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            raise ConnectorError("MALFORMED_RESPONSE", "The source answered with something other than a Table API JSON object.")
+        return data
 
     def describe(self):
         meta = self._get(f"{self.base}/{self.table}?sysparm_limit=1&sysparm_fields=sys_id")
@@ -166,9 +185,14 @@ class HttpTableAdapter:
 
     def fetch(self, after, limit):
         ts, tid = after
-        q = f"sys_updated_on>{ts}^ORsys_updated_on={ts}^sys_id>{tid}^ORDERBYsys_updated_on^ORDERBYsys_id"
+        # (updated > ts) OR (updated = ts AND sys_id > tid). "^OR" binds before "^" (AND) in an encoded query, so the
+        # second branch is a separate query joined with "^NQ"; otherwise rows equal to ts with a smaller sys_id are skipped.
+        q = f"sys_updated_on>{ts}^NQsys_updated_on={ts}^sys_id>{tid}^ORDERBYsys_updated_on^ORDERBYsys_id"
         params = urllib.parse.urlencode({"sysparm_query": q, "sysparm_fields": ",".join(self.fields), "sysparm_limit": limit, "sysparm_display_value": "true"})
-        return self._get(f"{self.base}/{self.table}?{params}").get("result", [])
+        result = self._get(f"{self.base}/{self.table}?{params}").get("result")
+        if not isinstance(result, list) or not all(isinstance(r, dict) for r in result):
+            raise ConnectorError("MALFORMED_RESPONSE", "The source response has no list of records.")
+        return result
 
 
 ADAPTERS = {"scripted": ScriptedAdapter, "servicenow_http": HttpTableAdapter}
@@ -197,6 +221,30 @@ def _check_fence(conn, job_id, fence):
         raise jobs.StaleFence(f"job {job_id} fence {fence} is no longer current")
 
 
+def _cursor_key(ts, tid):
+    try:
+        return parse_time(ts), tid
+    except Exception:
+        return None, tid
+
+
+def _page_problem(rows, cursor):
+    """Why a fetched page cannot be committed, or None. Every row needs a parseable sys_updated_on and a sys_id; the
+    page must be strictly ordered by (sys_updated_on, sys_id) and start after the cursor, so every page progresses."""
+    keys = []
+    for r in rows:
+        ts, tid = r.get("sys_updated_on"), r.get("sys_id")
+        key = _cursor_key(ts, tid) if isinstance(ts, str) and isinstance(tid, str) and tid else (None, None)
+        if key[0] is None:
+            return "MALFORMED_SOURCE_RECORD", f"Record {r.get('number') or '?'} has a missing or malformed sys_updated_on or sys_id."
+        keys.append(key)
+    if any(a >= b for a, b in zip(keys, keys[1:])):
+        return "UNORDERED_PAGE", "The source returned a page that is not ordered by (sys_updated_on, sys_id)."
+    if keys[0] <= _cursor_key(*cursor):
+        return "NON_PROGRESSING_SOURCE", "The source returned records at or before the current cursor; the sync stopped instead of looping."
+    return None
+
+
 def _finish(sync_id, state, job_id, fence, code=None, detail=None):
     with engine.begin() as c:
         _check_fence(c, job_id, fence)  # a stale worker cannot change the user-visible outcome
@@ -213,7 +261,7 @@ def _finish(sync_id, state, job_id, fence, code=None, detail=None):
 def run_sync(sync_id, job_id, fence, attempt):
     with engine.begin() as c:
         s = c.execute(text("""SELECT j.*, ic.org_id AS ic_org, ic.provider, ic.table_name, ic.fields, ic.page_size, ic.overlap_minutes, ic.max_retries,
-                   ic.scenario, ic.enabled, ic.endpoint_ref, ic.credential_ref, ic.source_connection_id, sc.namespace, o.key AS org_key
+                   ic.scenario, ic.enabled, ic.endpoint_ref, ic.credential_ref, ic.source_connection_id, ic.version AS ic_version, sc.namespace, o.key AS org_key
             FROM sync_job j JOIN integration_connection ic ON ic.id = j.connection_id JOIN source_connection sc ON sc.id = ic.source_connection_id
             JOIN organization o ON o.id = ic.org_id WHERE j.id = :id"""), {"id": sync_id}).mappings().one()
         if s["state"] in ("succeeded", "failed", "blocked"):
@@ -223,6 +271,10 @@ def run_sync(sync_id, job_id, fence, attempt):
         c.execute(text("""UPDATE sync_job SET state = 'running', started_at = coalesce(started_at, now()), attempts = :a,
                           watermark_start = coalesce(watermark_start, CAST(:w AS jsonb)) WHERE id = :id"""),
                   {"a": attempt, "w": json.dumps({"updated_at": iso(wm["updated_at"]), "tiebreaker": wm["tiebreaker"]} if wm else None), "id": sync_id})
+    if s["connection_version"] is not None and s["ic_version"] != s["connection_version"]:
+        _finish(sync_id, "blocked", job_id, fence, "CONFIGURATION_CHANGED",
+                f"The connection changed from version {s['connection_version']} to {s['ic_version']} after this sync was requested. Request a new sync.")
+        return {"state": "blocked", "code": "CONFIGURATION_CHANGED"}
     if not s["enabled"]:
         _finish(sync_id, "blocked", job_id, fence, "CONNECTION_DISABLED", "The connection is disabled.")
         return {"state": "blocked"}
@@ -232,7 +284,7 @@ def run_sync(sync_id, job_id, fence, attempt):
         _finish(sync_id, "blocked", job_id, fence, e.code, e.detail)
         return {"state": "blocked", "code": e.code}
     if wm:
-        cursor = ((wm["updated_at"] - timedelta(minutes=s["overlap_minutes"])).strftime("%Y-%m-%dT%H:%M:%SZ"), "")
+        cursor = ((wm["updated_at"] - timedelta(minutes=s["overlap_minutes"])).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "")
     else:
         cursor = ("1970-01-01T00:00:00Z", "")
     with engine.connect() as c:
@@ -245,15 +297,16 @@ def run_sync(sync_id, job_id, fence, attempt):
             try:
                 rows = adapter.fetch(cursor, s["page_size"])
                 break
-            except Throttled as t:
+            except Transient as t:  # throttling, HTTP 5xx, network interruption, timeout: bounded retry
                 tries += 1
                 with engine.begin() as c:
                     _check_fence(c, job_id, fence)
                     c.execute(text("UPDATE sync_job SET retries = retries + 1 WHERE id = :id"), {"id": sync_id})
                 if tries > s["max_retries"]:
-                    _finish(sync_id, "failed", job_id, fence, "RATE_LIMITED", f"Still throttled after {s['max_retries']} retries.")
-                    return {"state": "failed", "code": "RATE_LIMITED"}
-                time.sleep(min(t.retry_after, 2.0) * (2 ** (tries - 1)))
+                    _finish(sync_id, "failed", job_id, fence, t.code, f"{t.detail} Still failing after {s['max_retries']} retries.")
+                    return {"state": "failed", "code": t.code}
+                base = BACKOFF_SECONDS if t.retry_after is None else t.retry_after
+                time.sleep(min(base, 2.0) * (2 ** (tries - 1)))
             except AuthExpired:
                 _finish(sync_id, "blocked", job_id, fence, "AUTH_EXPIRED", "The source rejected the credential. A steward must renew it; no retry is attempted.")
                 return {"state": "blocked", "code": "AUTH_EXPIRED"}
@@ -262,6 +315,10 @@ def run_sync(sync_id, job_id, fence, attempt):
                 return {"state": "failed", "code": e.code}
         if not rows:
             break
+        problem = _page_problem(rows, cursor)
+        if problem:  # nothing from this page is committed; earlier pages and their checkpoint stay valid
+            _finish(sync_id, "failed", job_id, fence, *problem)
+            return {"state": "failed", "code": problem[0]}
         page_no += 1
         counts = {"seen": 0, "accepted": 0, "replayed": 0, "historical": 0, "conflicting": 0, "rejected": 0}
         with engine.begin() as c:  # page ingest + checkpoint: one transaction, under the fence
@@ -292,8 +349,11 @@ def run_sync(sync_id, job_id, fence, attempt):
                        "c": json.dumps(counts), "a": attempt})
             c.execute(text("""INSERT INTO source_watermark(connection_id, org_id, updated_at, tiebreaker, sync_job_id)
                               VALUES (:c, :o, :u, :t, :j)
-                              ON CONFLICT (connection_id) DO UPDATE SET updated_at = GREATEST(source_watermark.updated_at, EXCLUDED.updated_at),
-                                 tiebreaker = CASE WHEN EXCLUDED.updated_at >= source_watermark.updated_at THEN EXCLUDED.tiebreaker ELSE source_watermark.tiebreaker END,
+                              ON CONFLICT (connection_id) DO UPDATE SET
+                                 updated_at = CASE WHEN (EXCLUDED.updated_at, EXCLUDED.tiebreaker) > (source_watermark.updated_at, source_watermark.tiebreaker)
+                                                   THEN EXCLUDED.updated_at ELSE source_watermark.updated_at END,
+                                 tiebreaker = CASE WHEN (EXCLUDED.updated_at, EXCLUDED.tiebreaker) > (source_watermark.updated_at, source_watermark.tiebreaker)
+                                                   THEN EXCLUDED.tiebreaker ELSE source_watermark.tiebreaker END,
                                  sync_job_id = EXCLUDED.sync_job_id, version = source_watermark.version + 1, advanced_at = now()"""),
                       {"c": s["connection_id"], "o": s["org_id"], "u": parse_time(to_cursor[0]), "t": to_cursor[1], "j": sync_id})
             c.execute(text("""UPDATE sync_job SET pages = pages + 1, counts = (SELECT jsonb_object_agg(k, coalesce((counts->>k)::int, 0) + coalesce((CAST(:c AS jsonb)->>k)::int, 0))
@@ -307,7 +367,30 @@ def run_sync(sync_id, job_id, fence, attempt):
 
 @jobs.handler("integration_sync")
 def handle_sync(conn, job):
-    return run_sync(job["input_ref"]["sync_job_id"], job["id"], job["fence"], job["attempt"])
+    sid = job["input_ref"]["sync_job_id"]
+    try:
+        return run_sync(sid, job["id"], job["fence"], job["attempt"])
+    except jobs.StaleFence:
+        raise
+    except Exception as exc:
+        if job["attempt"] >= job["max_attempts"]:  # retry budget exhausted: the sync record must not stay "running"
+            try:
+                _finish(sid, "failed", job["id"], job["fence"], "WORKER_ERROR",
+                        f"Unexpected worker error ({type(exc).__name__}) on the final attempt {job['attempt']} of {job['max_attempts']}.")
+            except jobs.StaleFence:
+                pass
+        raise
+
+
+# A sync whose worker stopped on its final attempt (lease expired, attempts exhausted) is never re-claimed.
+_ABANDONED = """jb.state = 'failed' OR (jb.state = 'running' AND jb.lease_until < now() AND jb.attempt >= jb.max_attempts)"""
+
+
+def _settle_abandoned(c, cid):
+    c.execute(text(f"""UPDATE sync_job j SET state = 'failed', error_code = 'WORKER_LOST', finished_at = now(),
+                          error_detail = 'The worker stopped on its final attempt; committed pages and the checkpoint are kept.'
+                       FROM job jb WHERE jb.id = j.job_id AND j.connection_id = :c AND j.state IN ('queued','running') AND ({_ABANDONED})"""),
+              {"c": cid})
 
 
 # ------------------------------------------------------------------ API
@@ -413,7 +496,13 @@ def configure(cid: str, body: dict = Body(...), ctx=CurrentCtx):
         cur = _conn(c, ctx, cid, lock=True)
         if body.get("expected_version") != cur["version"]:
             raise ApiError(409, "STALE_VERSION", "The configuration changed since you loaded it.", current_version=cur["version"])
+        if "provider" in body and body["provider"] != cur["provider"]:
+            raise ApiError(422, "PROVIDER_IMMUTABLE", "The provider of a connection cannot change. Create a new connection instead.", field="provider")
         cfg = _validate_config(body, dict(cur))
+        moved = [k for k in ("table_name", "endpoint_ref") if cfg.get(k) != cur[k]]
+        if moved and c.execute(text("SELECT 1 FROM source_watermark WHERE connection_id = :c"), {"c": cid}).first():
+            raise ApiError(409, "CHECKPOINT_BOUND", "This connection has a checkpoint for its current table and source. "
+                           "Create a new connection for another table or source.", fields=moved)
         c.execute(text("""UPDATE integration_connection SET endpoint_ref = :e, credential_ref = :cr, table_name = :t, fields = :f, page_size = :ps,
                              overlap_minutes = :ov, max_retries = :mr, schedule = :sch, scenario = :scn, enabled = :en, version = version + 1, updated_at = now()
                           WHERE id = :id"""),
@@ -436,8 +525,8 @@ def test_connection(cid: str, ctx=CurrentCtx):
         result = {"ok": False, "code": e.code, "detail": e.detail}
     except AuthExpired:
         result = {"ok": False, "code": "AUTH_EXPIRED", "detail": "The source rejected the credential."}
-    except Throttled:
-        result = {"ok": False, "code": "RATE_LIMITED", "detail": "The source is throttling requests."}
+    except Transient as e:
+        result = {"ok": False, "code": e.code, "detail": e.detail}
     with engine.begin() as c:
         audit(c, ctx, "integration.connection.test", "integration_connection", cid, result="success" if result["ok"] else "failure",
               after={"code": result.get("code")})
@@ -446,6 +535,7 @@ def test_connection(cid: str, ctx=CurrentCtx):
 
 def start_sync(c, ctx, cid, trigger="manual"):
     row = _conn(c, ctx, cid, lock=True)
+    _settle_abandoned(c, cid)
     if c.execute(text("SELECT 1 FROM sync_job WHERE connection_id = :c AND state IN ('queued','running')"), {"c": cid}).first():
         raise ApiError(409, "SYNC_IN_PROGRESS", "A sync for this connection is already queued or running.")
     sid = str(uuid.uuid4())
@@ -512,7 +602,9 @@ def health(cid: str, ctx=CurrentCtx):
     with engine.connect() as c:
         row = _conn(c, ctx, cid)
         wm = c.execute(text("SELECT updated_at, advanced_at FROM source_watermark WHERE connection_id = :c"), {"c": cid}).mappings().one_or_none()
-        last = c.execute(text("SELECT state, error_code, finished_at, retries FROM sync_job WHERE connection_id = :c ORDER BY created_at DESC LIMIT 1"),
+        last = c.execute(text(f"""SELECT CASE WHEN j.state IN ('queued','running') AND ({_ABANDONED}) THEN 'failed' ELSE j.state END AS state,
+                   CASE WHEN j.state IN ('queued','running') AND ({_ABANDONED}) THEN 'WORKER_LOST' ELSE j.error_code END AS error_code, j.finished_at, j.retries
+            FROM sync_job j LEFT JOIN job jb ON jb.id = j.job_id WHERE j.connection_id = :c ORDER BY j.created_at DESC LIMIT 1"""),
                          {"c": cid}).mappings().one_or_none()
         ok = c.execute(text("SELECT max(finished_at) FROM sync_job WHERE connection_id = :c AND state = 'succeeded'"), {"c": cid}).scalar_one()
         fh = float(load_policy(c, ctx.org_id)["rules"].get("freshness_hours", 48))

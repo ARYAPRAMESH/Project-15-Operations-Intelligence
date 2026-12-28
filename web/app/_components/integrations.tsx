@@ -18,6 +18,16 @@ export const ERROR_HELP: Record<string, string> = {
   CONNECTION_DISABLED: "The connection is disabled; no source call was made.",
   CREDENTIAL_NOT_ALLOWED: "The credential reference is not in the deployment's credential allow-list, so no source call was made. Ask the platform administrator to list it.",
   REDIRECT_REFUSED: "The source answered with a redirect. Redirects are never followed, so the credential is not sent anywhere else. Check the approved endpoint.",
+  SOURCE_UNAVAILABLE: "The source kept answering with a temporary server error after the configured retries. Pages already committed are kept; sync again later.",
+  SOURCE_UNREACHABLE: "The source could not be reached or did not answer in time after the configured retries. Pages already committed are kept; sync again later.",
+  SOURCE_ERROR: "The source refused the request. This is not retried; check the table and field configuration.",
+  MALFORMED_RESPONSE: "The source answered with something other than Table API records. This is not retried; nothing from that answer was stored.",
+  MALFORMED_SOURCE_RECORD: "A source record had no usable update time or ID, so the page could not be checkpointed safely. Nothing from that page was stored.",
+  UNORDERED_PAGE: "The source returned records out of order, so the page could not be checkpointed safely. Nothing from that page was stored.",
+  NON_PROGRESSING_SOURCE: "The source returned records it had already sent. The sync stopped instead of looping; earlier pages are kept.",
+  CONFIGURATION_CHANGED: "The connection was changed after this sync was requested, so it did not run with a configuration other than the one it recorded. Request a new sync.",
+  WORKER_ERROR: "The background worker failed unexpectedly on its last attempt. Pages already committed and the checkpoint are kept; sync again.",
+  WORKER_LOST: "The background worker stopped on its last attempt. Pages already committed and the checkpoint are kept; sync again.",
 };
 /** Schedules are stored configuration; nothing runs them automatically in this environment (P09 limitation). */
 export const scheduleText = (s: string) => (s === "manual" ? "manual sync" : `${s} (stored; not run automatically here)`);
