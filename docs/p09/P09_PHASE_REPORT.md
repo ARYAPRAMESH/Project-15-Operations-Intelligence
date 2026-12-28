@@ -6,7 +6,8 @@
 | Phase | P09 · Enterprise Integration Centre |
 | Phase post | [Discussion #10](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/10) |
 | Authorization | P09 **AUTHORIZED** in the [P08 acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/9), following P08 baseline closure (completed: [`P08_BASELINE_CLOSURE.md`](../p08/P08_BASELINE_CLOSURE.md)) |
-| Status | Reconciled against the accepted P08 baseline, implemented and validated offline. **Submitted for review.** |
+| Status | Reconciled against the accepted P08 baseline, implemented and validated offline. Submitted, then reviewed: FUNCTIONAL DELIVERY SUBSTANTIALLY MET, BOUNDED VERIFICATION REQUIRED ([review](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/10#discussioncomment-20769302)). **Resubmitted with the bounded verification:** [`P09_REVIEW_RESPONSE.md`](P09_REVIEW_RESPONSE.md) and [`P09_PRODUCT_EXPERIENCE_ASSESSMENT.md`](P09_PRODUCT_EXPERIENCE_ASSESSMENT.md). |
+| **Final tested commit** | `3b011453b49bba2edc7f4b1e3ab16cdc452b2679` (FIND-001..004 corrections). Repomix `docs/evidence/p09/repomix-p09-3b01145.xml`, SHA-256 `0bbb02803d6bc4ba17228c289ad1e377e8784b9a9856fd2bf061f141846d2964` (305 files). Cumulative 115/115. The rows below describe the original submission at `e9115d4`; its Repomix is retained. |
 | Branch / base | `p09-integration-hub` → base `main` (accepted P08 baseline `c02288d`) |
 | **Tested commit** | `e9115d440401c19de85e7a3c5fa58fbd77961b16` (see `docs/evidence/p09/TESTED_COMMIT`): a merge of the accepted baseline into P09 together with the integration control carry-forward and the P08 closure containment. It supersedes the prepared commit `bff4c8e`. |
 | Repomix | `docs/evidence/p09/repomix-p09-e9115d4.xml` · SHA-256 `41831512ab13ed66f43e56746b477b6e718883dddb0128ca636cf2d8bcb4e265` (302 files, security check clean) |

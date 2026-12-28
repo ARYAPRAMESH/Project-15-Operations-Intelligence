@@ -10,33 +10,78 @@ You can add a config file for additional settings. Please check https://github.c
 [?25l⠙ Searching for files...
 
 
-[?25l⠹ Collect file... (48/320) backend/tests/test_p03_authz_scope.py
+[?25l⠹ Searching for files...
 
 
-[?25l⠸ Collect file... (134/320) docs/evidence/p05/ui-journey.txt
+[?25l⠸ Searching for files...
 
 
-[?25l⠼ Processing file... (302/302) SOURCE_MANIFEST.sha256
+[?25l⠼ Searching for files...
 
 
-[?25l⠴ Running security check... (50/302) docs/evidence/p02/ui-journey.txt
+[?25l⠴ Searching for files...
 
 
-[?25l⠦ Writing output file...
+[?25l⠦ Searching for files...
 
 
-[?25l⠧ Calculating metrics... (302/302) docs/gap-analysis/GAP_REGISTER.csv
+[?25l⠧ Collecting files...
+
+
+[?25l⠇ Collect file... (50/323) backend/tests/test_p03_authz_scope.py
+
+
+[?25l⠏ Collect file... (133/323) docs/evidence/p05/backend-tests.txt
+
+
+[?25l⠋ Collect file... (237/323) scripts/ui/specs/p03.json
+
+
+[?25l⠙ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠧ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠇ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠏ Running security check... (100/305) docs/evidence/p07/repomix-run.txt
+
+
+[?25l⠋ Running security check... (200/305) docs/evidence/p02/TESTED_COMMIT
+
+
+[?25l⠙ Writing output file...
+
+
+[?25l⠹ Calculating metrics... (305/305) backend/app/modules/integrations.py
 
 
 [?25l✔ Packing completed successfully!
 [?25h
 📈 Top 5 Files by Token Count:
 ──────────────────────────────
-1.  docs/gap-analysis/GAP_REGISTER.csv (18,130 tokens, 71,552 chars, 3.4%)
-2.  docs/evidence/p07/authz-carry-forward/before-uncorrected-merge.txt (16,738 tokens, 51,297 chars, 3.1%)
-3.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 2.3%)
-4.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 1.8%)
-5.  docs/evidence/p08/backend-tests.txt (9,316 tokens, 30,281 chars, 1.7%)
+1.  docs/gap-analysis/GAP_REGISTER.csv (20,361 tokens, 80,046 chars, 3.6%)
+2.  docs/evidence/p07/authz-carry-forward/before-uncorrected-merge.txt (16,738 tokens, 51,297 chars, 3%)
+3.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 2.2%)
+4.  docs/evidence/p09/backend-tests.txt (10,271 tokens, 33,157 chars, 1.8%)
+5.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 1.8%)
 
 🔎 Security Check:
 ──────────────────
@@ -69,10 +114,10 @@ Please review these files if you expected them to contain text content.
 
 📊 Pack Summary:
 ────────────────
-  Total Files: 302 files
- Total Tokens: 5,40,634 tokens
-  Total Chars: 19,99,795 chars
-       Output: <RUNTIME>\evidence\p09\repomix-p09-e9115d4.xml
+  Total Files: 305 files
+ Total Tokens: 5,66,946 tokens
+  Total Chars: 20,98,273 chars
+       Output: <RUNTIME>\evidence\p09\repomix-p09-3b01145.xml
      Security: ✔ No suspicious files detected
 
 🎉 All Done!

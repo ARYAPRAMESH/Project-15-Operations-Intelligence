@@ -1,0 +1,69 @@
+P15-GAP-0008 containment verification (developer-executed) against the synthetic stack started by the P09 gate at tested commit 3b01145
+manager@demo and manager2@demo hold organization-level workforce.read and workforce.named, so full detail is expected for them.
+
+admin@demo             scenarios list -> HTTP 403 (no scenario access)
+steward@demo           scenarios list -> HTTP 403 (no scenario access)
+manager@demo           list+2 comparisons HTTP [200] restricted fields present: ['available', 'display_name', 'remove[1]', 'required', 'required_hours', 'staff_ref']
+manager2@demo          list+2 comparisons HTTP [200] restricted fields present: ['available', 'display_name', 'remove[1]', 'required', 'required_hours', 'staff_ref']
+lead.identity@demo     scenarios list -> HTTP 403 (no scenario access)
+lead.developer@demo    scenarios list -> HTTP 403 (no scenario access)
+leader@demo            list+2 comparisons HTTP [200] restricted fields present: none
+auditor@demo           scenarios list -> HTTP 403 (no scenario access)
+
+----- probe script -----
+"""P15-GAP-0008 containment verification against the running synthetic stack (API on 127.0.0.1:8000).
+For every demo persona: scenario list, and comparison of every scenario (baseline vs latest, and version 1 vs latest when
+there are several). Reports which restricted fields each response carries."""
+import json
+import sys
+import urllib.request
+
+API = "http://127.0.0.1:8000/api/v1"
+PERSONAS = ["admin@demo", "steward@demo", "manager@demo", "manager2@demo", "lead.identity@demo", "lead.developer@demo", "leader@demo", "auditor@demo"]
+RESTRICTED = ("required", "available", "required_hours", "staff_ref", "display_name")
+
+
+def call(path, token=None, body=None):
+    req = urllib.request.Request(API + path, data=json.dumps(body).encode() if body is not None else None, method="POST" if body is not None else "GET",
+                                 headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, None
+
+
+def walk(o, found, path=""):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in RESTRICTED:
+                found.add(k)
+            if k == "remove" and v:
+                found.add(f"remove[{len(v)}]")
+            walk(v, found, f"{path}.{k}")
+    elif isinstance(o, list):
+        for x in o:
+            walk(x, found, path)
+
+
+names = set()
+for p in PERSONAS:
+    _, login = call("/auth/synthetic-login", body={"subject": p, "org": "demo"})
+    tok = login["token"]
+    st, lst = call("/leadership/scenarios", tok)
+    if st != 200:
+        print(f"{p:22} scenarios list -> HTTP {st} (no scenario access)")
+        continue
+    found = set()
+    walk(lst, found)
+    names |= {s["display_name"] for s in lst.get("staff", [])}
+    comps = []
+    for s in lst["items"]:
+        for q in ([""] + ([f"?a=1&b={s['versions']}"] if (s["versions"] or 1) > 1 else [])):
+            cs, comp = call(f"/leadership/scenarios/{s['id']}/comparison{q}", tok)
+            comps.append(cs)
+            if comp:
+                walk(comp, found)
+                text = json.dumps(comp)
+                found |= {f"name:{n}" for n in names if n in text}
+    print(f"{p:22} list+{len(comps)} comparisons HTTP {sorted(set(comps))} restricted fields present: {sorted(found) or 'none'}")

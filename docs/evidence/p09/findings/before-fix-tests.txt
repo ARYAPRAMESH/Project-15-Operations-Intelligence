@@ -1,0 +1,246 @@
+P09 review findings - BEFORE correction (developer-executed)
+Code: e9115d4 (submitted tested commit) + new tests/test_p09_findings.py only; integrations.py unchanged.
+Command: run-tests.sh -k test_find  (the pattern also selects five accepted P02 find tests, which pass)
+
+test_find001_columns_capped_consistently (tests.test_p02_corrections.P02Corrections.test_find001_columns_capped_consistently)
+Only the first MAX_COLUMNS columns are read and kept, for CSV and XLSX alike. ... ok
+test_find001_expansion_bounded_before_parsing (tests.test_p02_corrections.P02Corrections.test_find001_expansion_bounded_before_parsing)
+A small compressed file that expands beyond the limit is refused without opening the workbook. ...
+ok
+test_find001_malformed_spreadsheets_controlled (tests.test_p02_corrections.P02Corrections.test_find001_malformed_spreadsheets_controlled) ...
+ok
+test_find001_row_limit_enforced_while_parsing (tests.test_p02_corrections.P02Corrections.test_find001_row_limit_enforced_while_parsing)
+Rows are counted as they are read; parsing stops at the limit instead of reading the whole sheet. ...
+ok
+test_find002_stale_worker_cannot_commit_after_reclaim (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_commit_after_reclaim)
+An authorized job reclaimed by a newer worker: the stale owner's apply rolls back entirely. ...
+ok
+test_find002_stale_worker_cannot_reset_batch_or_retry_state (tests.test_p02_corrections.P02Corrections.test_find002_stale_worker_cannot_reset_batch_or_retry_state)
+Revocation -> worker A claims -> lease expires -> worker B reclaims -> stale A's denial changes nothing. ...
+ok
+test_find001_configuration_change_after_queueing (tests.test_p09_findings.P09Findings.test_find001_configuration_change_after_queueing) ...
+FAIL
+test_find002_unexpected_failure_exhausts_retries (tests.test_p09_findings.P09Findings.test_find002_unexpected_failure_exhausts_retries) ...
+FAIL
+test_find002_worker_lost_on_final_attempt (tests.test_p09_findings.P09Findings.test_find002_worker_lost_on_final_attempt) ...
+FAIL
+test_find003_equal_timestamps_and_tiebreakers (tests.test_p09_findings.P09Findings.test_find003_equal_timestamps_and_tiebreakers) ...
+FAIL
+test_find003_missing_or_malformed_cursor_fields (tests.test_p09_findings.P09Findings.test_find003_missing_or_malformed_cursor_fields) ...
+FAIL
+test_find003_overlap_never_moves_the_watermark_back (tests.test_p09_findings.P09Findings.test_find003_overlap_never_moves_the_watermark_back) ...
+FAIL
+test_find003_repeated_full_pages_are_bounded (tests.test_p09_findings.P09Findings.test_find003_repeated_full_pages_are_bounded) ...
+FAIL
+test_find003_unordered_page_is_refused (tests.test_p09_findings.P09Findings.test_find003_unordered_page_is_refused) ...
+FAIL
+test_find004_malformed_response_is_not_retried (tests.test_p09_findings.P09Findings.test_find004_malformed_response_is_not_retried) ...
+FAIL
+test_find004_network_interruption_is_retried (tests.test_p09_findings.P09Findings.test_find004_network_interruption_is_retried) ...
+FAIL
+test_find004_persistent_503_ends_after_bounded_retries (tests.test_p09_findings.P09Findings.test_find004_persistent_503_ends_after_bounded_retries) ...
+FAIL
+test_find004_rejected_credential_is_not_retried (tests.test_p09_findings.P09Findings.test_find004_rejected_credential_is_not_retried) ...
+ok
+test_find004_temporary_503_is_retried (tests.test_p09_findings.P09Findings.test_find004_temporary_503_is_retried) ...
+FAIL
+test_find004_timeout_is_retried (tests.test_p09_findings.P09Findings.test_find004_timeout_is_retried) ...
+FAIL
+
+======================================================================
+FAIL: test_find001_configuration_change_after_queueing (tests.test_p09_findings.P09Findings.test_find001_configuration_change_after_queueing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 158, in test_find001_configuration_change_after_queueing
+    self.assertEqual((job["state"], job["error_code"]), ("blocked", "CONFIGURATION_CHANGED"), job)
+AssertionError: Tuples differ: ('succeeded', None) != ('blocked', 'CONFIGURATION_CHANGED')
+
+First differing element 0:
+'succeeded'
+'blocked'
+
+- ('succeeded', None)
++ ('blocked', 'CONFIGURATION_CHANGED') : {'id': 'd85ecd6b-43cd-4d0e-91e3-082b5a8b10d8', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': '5f045ba3-9204-4983-8fb4-2f6764f442c0', 'job_id': '0792534d-8be3-41e6-9abb-467beb4d65b1', 'state': 'succeeded', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:21.094470Z', 'finished_at': '2026-12-28T03:51:22.156710Z', 'attempts': 1, 'pages': 2, 'counts': {'seen': 359, 'accepted': 0, 'rejected': 0, 'replayed': 359, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': None, 'error_detail': None, 'watermark_start': None, 'watermark_end': {'tiebreaker': 'e99f7a52e93051e0a1c11321681b7ba2', 'updated_at': '2026-12-15T23:00:00+05:30'}, 'created_at': '2026-12-28T03:51:20.909495Z', 'connection': 'F001 version check', 'page_size': 250, 'requested_by_name': 'Sam Rivera', 'attempt': 1, 'job_state': 'succeeded', 'reconciles': True}
+
+======================================================================
+FAIL: test_find002_unexpected_failure_exhausts_retries (tests.test_p09_findings.P09Findings.test_find002_unexpected_failure_exhausts_retries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 188, in test_find002_unexpected_failure_exhausts_retries
+    self.assertEqual(job["state"], "failed", job)  # an accurate terminal state, not "running"
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'running' != 'failed'
+- running
++ failed
+ : {'id': '55c138ae-08a9-4bdc-9190-6b25d4fb7d99', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': 'b7ec6eb1-f9e0-4b59-b82c-a8717d09f2f7', 'job_id': 'da9246fc-2c7d-4fdc-bd2d-dc799f0dd896', 'state': 'running', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:22.307609Z', 'finished_at': None, 'attempts': 2, 'pages': 1, 'counts': {'seen': 10, 'accepted': 0, 'rejected': 10, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': None, 'error_detail': None, 'watermark_start': None, 'watermark_end': None, 'created_at': '2026-12-28T03:51:22.279791Z', 'connection': 'F002 terminal failure', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 2, 'job_state': 'failed', 'reconciles': True}
+
+======================================================================
+FAIL: test_find002_worker_lost_on_final_attempt (tests.test_p09_findings.P09Findings.test_find002_worker_lost_on_final_attempt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 210, in test_find002_worker_lost_on_final_attempt
+    self.assertEqual(self.health(cid)["state"], "failed")
+AssertionError: 'syncing' != 'failed'
+- syncing
++ failed
+
+
+======================================================================
+FAIL: test_find003_equal_timestamps_and_tiebreakers (tests.test_p09_findings.P09Findings.test_find003_equal_timestamps_and_tiebreakers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 239, in test_find003_equal_timestamps_and_tiebreakers
+    self.assertEqual(job["counts"]["seen"], 30, "rows after an equal-timestamp page boundary were skipped")
+AssertionError: 15 != 30 : rows after an equal-timestamp page boundary were skipped
+
+======================================================================
+FAIL: test_find003_missing_or_malformed_cursor_fields (tests.test_p09_findings.P09Findings.test_find003_missing_or_malformed_cursor_fields)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 262, in test_find003_missing_or_malformed_cursor_fields
+    self.assertEqual((job["state"], job["error_code"]), ("failed", "MALFORMED_SOURCE_RECORD"), (name, job))
+AssertionError: Tuples differ: ('succeeded', None) != ('failed', 'MALFORMED_SOURCE_RECORD')
+
+First differing element 0:
+'succeeded'
+'failed'
+
+- ('succeeded', None)
++ ('failed', 'MALFORMED_SOURCE_RECORD') : ('F003 missing cursor', {'id': 'e7190af4-574b-488a-9c37-35d084c255e0', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': '13383782-ca9a-43b7-a01e-c2874cda5e74', 'job_id': 'f195be94-8d5b-4431-9331-635c41867bfe', 'state': 'succeeded', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:22.781045Z', 'finished_at': '2026-12-28T03:51:22.849897Z', 'attempts': 2, 'pages': 0, 'counts': {'seen': 0, 'accepted': 0, 'rejected': 0, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': None, 'error_detail': None, 'watermark_start': None, 'watermark_end': None, 'created_at': '2026-12-28T03:51:22.758254Z', 'connection': 'F003 missing cursor', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 2, 'job_state': 'succeeded', 'reconciles': True})
+
+======================================================================
+FAIL: test_find003_overlap_never_moves_the_watermark_back (tests.test_p09_findings.P09Findings.test_find003_overlap_never_moves_the_watermark_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 249, in test_find003_overlap_never_moves_the_watermark_back
+    self.assertEqual((again["state"], again["counts"]["seen"]), ("succeeded", 12))
+AssertionError: Tuples differ: ('succeeded', 0) != ('succeeded', 12)
+
+First differing element 1:
+0
+12
+
+- ('succeeded', 0)
+?               ^
+
++ ('succeeded', 12)
+?               ^^
+
+
+======================================================================
+FAIL: test_find003_repeated_full_pages_are_bounded (tests.test_p09_findings.P09Findings.test_find003_repeated_full_pages_are_bounded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 222, in test_find003_repeated_full_pages_are_bounded
+    self.assertEqual((job["state"], job["error_code"]), ("failed", "NON_PROGRESSING_SOURCE"), job)
+AssertionError: Tuples differ: ('succeeded', None) != ('failed', 'NON_PROGRESSING_SOURCE')
+
+First differing element 0:
+'succeeded'
+'failed'
+
+- ('succeeded', None)
++ ('failed', 'NON_PROGRESSING_SOURCE') : {'id': '8930fe5d-720a-4f4c-b4c2-00819d42427d', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': '34de35db-3455-4d17-8ea2-5b680f0b6715', 'job_id': '2499cc39-32cd-4e8b-a001-a79b09a8ca95', 'state': 'succeeded', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:23.253626Z', 'finished_at': '2026-12-28T03:51:24.149968Z', 'attempts': 1, 'pages': 40, 'counts': {'seen': 400, 'accepted': 0, 'rejected': 400, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': None, 'error_detail': None, 'watermark_start': None, 'watermark_end': {'tiebreaker': 'b009', 'updated_at': '2026-12-02T05:39:00+05:30'}, 'created_at': '2026-12-28T03:51:23.231101Z', 'connection': 'F003 repeated pages', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 1, 'job_state': 'succeeded', 'reconciles': True}
+
+======================================================================
+FAIL: test_find003_unordered_page_is_refused (tests.test_p09_findings.P09Findings.test_find003_unordered_page_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 229, in test_find003_unordered_page_is_refused
+    self.assertEqual((job["state"], job["error_code"]), ("failed", "UNORDERED_PAGE"), job)
+AssertionError: Tuples differ: ('succeeded', None) != ('failed', 'UNORDERED_PAGE')
+
+First differing element 0:
+'succeeded'
+'failed'
+
+- ('succeeded', None)
++ ('failed', 'UNORDERED_PAGE') : {'id': '8251d40c-d300-4f1f-b1d1-7af9140afbc9', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': '032e0dcb-6d20-485c-849b-0e13c36c7010', 'job_id': '6231b558-1ed5-4044-b569-a92469d7847f', 'state': 'succeeded', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:24.286331Z', 'finished_at': '2026-12-28T03:51:24.689337Z', 'attempts': 1, 'pages': 17, 'counts': {'seen': 169, 'accepted': 0, 'rejected': 169, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': None, 'error_detail': None, 'watermark_start': None, 'watermark_end': {'tiebreaker': 'c016', 'updated_at': '2026-12-03T05:46:00+05:30'}, 'created_at': '2026-12-28T03:51:24.257776Z', 'connection': 'F003 unordered', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 1, 'job_state': 'succeeded', 'reconciles': True}
+
+======================================================================
+FAIL: test_find004_malformed_response_is_not_retried (tests.test_p09_findings.P09Findings.test_find004_malformed_response_is_not_retried)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 289, in test_find004_malformed_response_is_not_retried
+    self.assertEqual((job["state"], job["error_code"], job["retries"], job["attempts"]), ("failed", "MALFORMED_RESPONSE", 0, 1), job)
+AssertionError: Tuples differ: ('running', None, 0, 2) != ('failed', 'MALFORMED_RESPONSE', 0, 1)
+
+First differing element 0:
+'running'
+'failed'
+
+- ('running', None, 0, 2)
++ ('failed', 'MALFORMED_RESPONSE', 0, 1) : {'id': '54575d86-3618-4a24-82a3-5ed997dbf22e', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': 'ffda97a1-412b-4156-a198-37a653c3ebf8', 'job_id': 'a85f1cd5-ad5f-4717-8d8c-ba5589a4ec0c', 'state': 'running', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:24.851214Z', 'finished_at': None, 'attempts': 2, 'pages': 0, 'counts': {'seen': 0, 'accepted': 0, 'rejected': 0, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': None, 'error_detail': None, 'watermark_start': None, 'watermark_end': None, 'created_at': '2026-12-28T03:51:24.826548Z', 'connection': 'F004 malformed', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 2, 'job_state': 'failed', 'reconciles': True}
+
+======================================================================
+FAIL: test_find004_network_interruption_is_retried (tests.test_p09_findings.P09Findings.test_find004_network_interruption_is_retried)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 281, in test_find004_network_interruption_is_retried
+    self.assertEqual((job["state"], job["retries"]), ("succeeded", 1), job)
+AssertionError: Tuples differ: ('succeeded', 0) != ('succeeded', 1)
+
+First differing element 1:
+0
+1
+
+- ('succeeded', 0)
+?               ^
+
++ ('succeeded', 1)
+?               ^
+ : {'id': '90b590e4-e03d-402f-a0d8-f25804d6b63c', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': '5e00e412-516b-4223-9a5f-21b22b491aa5', 'job_id': 'f935bfcb-5492-4dc6-b34e-6919b0ed0341', 'state': 'succeeded', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:24.997252Z', 'finished_at': '2026-12-28T03:51:25.096672Z', 'attempts': 2, 'pages': 1, 'counts': {'seen': 3, 'accepted': 0, 'rejected': 3, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': None, 'error_detail': None, 'watermark_start': None, 'watermark_end': {'tiebreaker': 'f002', 'updated_at': '2026-12-07T05:32:00+05:30'}, 'created_at': '2026-12-28T03:51:24.975500Z', 'connection': 'F004 reset once', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 2, 'job_state': 'succeeded', 'reconciles': True}
+
+======================================================================
+FAIL: test_find004_persistent_503_ends_after_bounded_retries (tests.test_p09_findings.P09Findings.test_find004_persistent_503_ends_after_bounded_retries)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 277, in test_find004_persistent_503_ends_after_bounded_retries
+    self.assertEqual((job["state"], job["error_code"], job["retries"], job["attempts"]), ("failed", "SOURCE_UNAVAILABLE", 3, 1), job)
+AssertionError: Tuples differ: ('failed', 'SOURCE_ERROR', 0, 1) != ('failed', 'SOURCE_UNAVAILABLE', 3, 1)
+
+First differing element 1:
+'SOURCE_ERROR'
+'SOURCE_UNAVAILABLE'
+
+- ('failed', 'SOURCE_ERROR', 0, 1)
+?                     ----   ^
+
++ ('failed', 'SOURCE_UNAVAILABLE', 3, 1)
+?                    ++++++++++    ^
+ : {'id': '3ecef9bc-359a-43e4-85b4-d535eeb5f483', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': '3fe4367f-daf1-48e4-8bcd-1530189f8cc1', 'job_id': '2864168b-4657-412a-af8b-bf745e80874b', 'state': 'failed', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:25.201987Z', 'finished_at': '2026-12-28T03:51:25.235242Z', 'attempts': 1, 'pages': 0, 'counts': {'seen': 0, 'accepted': 0, 'rejected': 0, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': 'SOURCE_ERROR', 'error_detail': 'HTTP 503', 'watermark_start': None, 'watermark_end': None, 'created_at': '2026-12-28T03:51:25.180521Z', 'connection': 'F004 503 always', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 1, 'job_state': 'succeeded', 'reconciles': True}
+
+======================================================================
+FAIL: test_find004_temporary_503_is_retried (tests.test_p09_findings.P09Findings.test_find004_temporary_503_is_retried)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 273, in test_find004_temporary_503_is_retried
+    self.assertEqual((job["state"], job["retries"]), ("succeeded", 1), job)
+AssertionError: Tuples differ: ('failed', 0) != ('succeeded', 1)
+
+First differing element 0:
+'failed'
+'succeeded'
+
+- ('failed', 0)
++ ('succeeded', 1) : {'id': 'cee19b9a-0cb2-47e7-8a8e-2eafb6f6cbff', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': 'be5641f1-29ae-45fb-8946-d3523394871a', 'job_id': '797628bf-a158-4b39-b37a-09d88b12dcd7', 'state': 'failed', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:25.483574Z', 'finished_at': '2026-12-28T03:51:25.499243Z', 'attempts': 1, 'pages': 0, 'counts': {'seen': 0, 'accepted': 0, 'rejected': 0, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': 'SOURCE_ERROR', 'error_detail': 'HTTP 503', 'watermark_start': None, 'watermark_end': None, 'created_at': '2026-12-28T03:51:25.459419Z', 'connection': 'F004 503 once', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 1, 'job_state': 'succeeded', 'reconciles': True}
+
+======================================================================
+FAIL: test_find004_timeout_is_retried (tests.test_p09_findings.P09Findings.test_find004_timeout_is_retried)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p09_findings.py", line 285, in test_find004_timeout_is_retried
+    self.assertEqual((job["state"], job["retries"]), ("succeeded", 1), job)
+AssertionError: Tuples differ: ('failed', 0) != ('succeeded', 1)
+
+First differing element 0:
+'failed'
+'succeeded'
+
+- ('failed', 0)
++ ('succeeded', 1) : {'id': '60d28d68-a831-4879-be89-8c802d0a5f75', 'org_id': '48511d31-67c6-5444-91c0-a0e9ad6757b6', 'connection_id': '98745a1f-1b6f-40b2-967d-8c95bcd3a618', 'job_id': '5ed29ba6-bc33-4739-a082-a30df8843877', 'state': 'failed', 'trigger': 'manual', 'requested_by': '5ed4a6e4-4e91-55d7-9387-e91a5ef3c200', 'connection_version': 1, 'started_at': '2026-12-28T03:51:25.603912Z', 'finished_at': '2026-12-28T03:51:40.630646Z', 'attempts': 1, 'pages': 0, 'counts': {'seen': 0, 'accepted': 0, 'rejected': 0, 'replayed': 0, 'historical': 0, 'conflicting': 0}, 'retries': 0, 'error_code': 'SOURCE_UNREACHABLE', 'error_detail': 'The source could not be reached.', 'watermark_start': None, 'watermark_end': None, 'created_at': '2026-12-28T03:51:25.581791Z', 'connection': 'F004 timeout once', 'page_size': 10, 'requested_by_name': 'Sam Rivera', 'attempt': 1, 'job_state': 'succeeded', 'reconciles': True}
+
+----------------------------------------------------------------------
+Ran 20 tests in 23.723s
+
+FAILED (failures=13)
