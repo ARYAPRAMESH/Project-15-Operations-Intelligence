@@ -75,6 +75,8 @@ async function main() {
         if (a.click) await Promise.all([page.waitForLoadState("networkidle"), page.click(a.click)]);
         if (a.waitFor) await page.getByText(a.waitFor).first().waitFor({ timeout: 20000 });
         if (a.wait) await page.waitForTimeout(a.wait);
+        if (a.focus) await page.focus(a.focus);
+        if (a.press) await Promise.all([page.waitForLoadState("networkidle"), page.keyboard.press(a.press)]);
         if (a.goto) await page.goto(spec.base + a.goto, { waitUntil: "networkidle" });
       }
       await page.waitForLoadState("networkidle");

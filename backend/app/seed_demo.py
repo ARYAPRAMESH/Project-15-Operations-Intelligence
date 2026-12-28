@@ -406,7 +406,34 @@ def seed_integrations(conn):
 
 
 
-STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements, seed_workforce, seed_leadership, seed_integrations]
+def seed_publications(conn):
+    """P10: only when the deployment enables governed publication. Synthetic target only: one note verified by
+    read-back and one whose acknowledgement was lost (left UNKNOWN for reconciliation)."""
+    from app.modules import publication as pub
+    if not pub.enabled() or conn.execute(text("SELECT count(*) FROM publication_intent")).scalar_one():
+        return
+    from app import jobs
+    from app.core import principal_ctx
+    o = str(org_id("demo"))
+    with engine.begin() as c:
+        req, appr = principal_ctx(c, o, str(principal_id("manager@demo"))), principal_ctx(c, o, str(principal_id("manager2@demo")))
+        iv = str(c.execute(text("SELECT id FROM intervention WHERE org_id = :o ORDER BY created_at LIMIT 1"), {"o": o}).scalar_one())
+        cid = str(c.execute(text("SELECT id FROM integration_connection WHERE org_id = :o AND table_name = 'incident'"), {"o": o}).scalar_one())
+    for target, note, fault in (("INC4001", "Joint triage rota agreed with Finance Applications; first-line ERP posting errors now route to them.", None),
+                                ("INC4002", "Escalation contact for the identity sync backlog confirmed; follow-up review booked for next week.", "drop_ack")):
+        iid = pub.create_intent({"intervention_id": iv, "connection_id": cid, "target_id": target, "note": note}, ctx=req)["id"]
+        with engine.connect() as c:
+            row = pub._intent(c, o, iid)
+        pub.approve(iid, {"intent_version": row["version"], "payload_hash": row["canonical_payload_hash"], "target_id": target, "expires_in_hours": 72}, ctx=appr)
+        pub.dispatch(iid, {"intent_version": row["version"]}, idempotency_key=f"seed-{target}", ctx=req)
+        pub.FAULT["mode"] = fault
+        try:
+            jobs.drain(["publication_dispatch"])
+        finally:
+            pub.FAULT["mode"] = None
+
+
+STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements, seed_workforce, seed_leadership, seed_integrations, seed_publications]
 
 
 def seed():
