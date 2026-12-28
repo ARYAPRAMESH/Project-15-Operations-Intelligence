@@ -16,10 +16,9 @@ async function create(f: FormData) {
   redirect(flash("/integrations", r, ""));
 }
 
+/** Health as the health view defines it (server-side): a successful last run with stale source data is "stale", not healthy. */
 function stateOf(c: any) {
-  if (!c.enabled) return "disabled";
-  if (!c.last_job) return "never_synced";
-  return c.last_job.state;
+  return c.health?.state ?? (!c.enabled ? "disabled" : c.last_job ? c.last_job.state : "never_synced");
 }
 
 export default async function Integrations({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -37,8 +36,8 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
         {d.live_approved ? " Live access is approved in this deployment." : " Live ServiceNow access is not approved here, so only the deterministic synthetic adapter runs."}</div></div>
       <div className="grid g4 section">
         <Kpi label="Connections" value={d.items.length} icon="plug" foot={`${d.items.filter((c: any) => c.enabled).length} enabled`} />
-        <Kpi label="Healthy" value={d.items.filter((c: any) => stateOf(c) === "succeeded").length} icon="check" tone="teal" foot="Last sync succeeded" />
-        <Kpi label="Needs attention" value={d.items.filter((c: any) => ["blocked", "failed"].includes(stateOf(c))).length} icon="alert" tone="rose" foot="Blocked or failed" />
+        <Kpi label="Healthy" value={d.items.filter((c: any) => stateOf(c) === "healthy").length} icon="check" tone="teal" foot="Last sync succeeded and data is within the freshness policy" />
+        <Kpi label="Needs attention" value={d.items.filter((c: any) => ["blocked", "failed", "stale"].includes(stateOf(c))).length} icon="alert" tone="rose" foot="Blocked, failed or stale" />
         <Kpi label="Rows read (last syncs)" value={fmtNum(records)} icon="activity" tone="violet" foot="Reconciled per page" />
       </div>
       <div className="grid g-main">
@@ -49,7 +48,8 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
               <tbody>{d.items.map((c: any) => (
                 <tr key={c.id}><th scope="row"><Link href={`/integrations/${c.id}`}>{c.name}</Link>
                   <span className="cell-sub">{c.table_name} · {c.provider === "scripted" ? `synthetic adapter · ${SCENARIO_LABEL[c.scenario]}` : "ServiceNow Table API"} · {scheduleText(c.schedule)}</span></th>
-                  <td><StateBadge state={stateOf(c)} />{c.last_job?.error_code && <span className="cell-sub">{c.last_job.error_code.replace(/_/g, " ").toLowerCase()}</span>}</td>
+                  <td><StateBadge state={stateOf(c)} />{c.last_job?.error_code ? <span className="cell-sub">{c.last_job.error_code.replace(/_/g, " ").toLowerCase()}</span>
+                    : stateOf(c) === "stale" && <span className="cell-sub">source data {fmtNum(c.health.source_lag_hours)} h old (policy {fmtNum(c.health.freshness_threshold_hours)} h)</span>}</td>
                   <td className="small nowrap">{c.watermark ? fmtDate(c.watermark, true) : "—"}</td>
                   <td>{c.last_job ? <><StackedBar label="Last sync dispositions" segments={segments(c.last_job.counts)} />
                     <span className="cell-sub">{c.last_job.finished_at ? fmtDate(c.last_job.finished_at, true) : "in progress"}</span></> : <span className="muted small">—</span>}</td></tr>

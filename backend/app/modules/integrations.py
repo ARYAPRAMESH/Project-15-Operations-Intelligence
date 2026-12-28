@@ -459,7 +459,9 @@ def connections(ctx=CurrentCtx):
             FROM integration_connection ic JOIN source_connection sc ON sc.id = ic.source_connection_id
             LEFT JOIN source_watermark w ON w.connection_id = ic.id WHERE ic.org_id = :o ORDER BY ic.name"""), {"o": ctx.org_id}).mappings().all()
         namespaces = c.execute(text("SELECT namespace, name, kind FROM source_connection WHERE org_id = :o ORDER BY namespace"), {"o": ctx.org_id}).mappings().all()
-    return {"items": [_public(r) for r in rows], "namespaces": [dict(n) for n in namespaces], "allowed_fields": ALLOWED_FIELDS,
+        items = [{**_public(r), "health": {k: h[k] for k in ("state", "source_lag_hours", "freshness_threshold_hours")}}
+                 for r in rows for h in [_health(c, ctx.org_id, r)]]
+    return {"items": items, "namespaces": [dict(n) for n in namespaces], "allowed_fields": ALLOWED_FIELDS,
             "required_fields": sorted(REQUIRED_FIELDS), "can_manage": ctx.can_org("integrations.manage"),
             "live_approved": os.getenv("P15_LIVE_INTEGRATIONS_APPROVED") == "1", "write_back": "disabled (P10 not authorized)"}
 
@@ -600,14 +602,19 @@ def reconciliation(cid: str, ctx=CurrentCtx):
 def health(cid: str, ctx=CurrentCtx):
     _read(ctx)
     with engine.connect() as c:
-        row = _conn(c, ctx, cid)
-        wm = c.execute(text("SELECT updated_at, advanced_at FROM source_watermark WHERE connection_id = :c"), {"c": cid}).mappings().one_or_none()
-        last = c.execute(text(f"""SELECT CASE WHEN j.state IN ('queued','running') AND ({_ABANDONED}) THEN 'failed' ELSE j.state END AS state,
-                   CASE WHEN j.state IN ('queued','running') AND ({_ABANDONED}) THEN 'WORKER_LOST' ELSE j.error_code END AS error_code, j.finished_at, j.retries
-            FROM sync_job j LEFT JOIN job jb ON jb.id = j.job_id WHERE j.connection_id = :c ORDER BY j.created_at DESC LIMIT 1"""),
-                         {"c": cid}).mappings().one_or_none()
-        ok = c.execute(text("SELECT max(finished_at) FROM sync_job WHERE connection_id = :c AND state = 'succeeded'"), {"c": cid}).scalar_one()
-        fh = float(load_policy(c, ctx.org_id)["rules"].get("freshness_hours", 48))
+        return _health(c, ctx.org_id, _conn(c, ctx, cid))
+
+
+def _health(c, org_id, row):
+    """One definition of connection health, used by the health view and the connection list."""
+    cid = row["id"]
+    wm = c.execute(text("SELECT updated_at, advanced_at FROM source_watermark WHERE connection_id = :c"), {"c": cid}).mappings().one_or_none()
+    last = c.execute(text(f"""SELECT CASE WHEN j.state IN ('queued','running') AND ({_ABANDONED}) THEN 'failed' ELSE j.state END AS state,
+               CASE WHEN j.state IN ('queued','running') AND ({_ABANDONED}) THEN 'WORKER_LOST' ELSE j.error_code END AS error_code, j.finished_at, j.retries
+        FROM sync_job j LEFT JOIN job jb ON jb.id = j.job_id WHERE j.connection_id = :c ORDER BY j.created_at DESC LIMIT 1"""),
+                     {"c": cid}).mappings().one_or_none()
+    ok = c.execute(text("SELECT max(finished_at) FROM sync_job WHERE connection_id = :c AND state = 'succeeded'"), {"c": cid}).scalar_one()
+    fh = float(load_policy(c, org_id)["rules"].get("freshness_hours", 48))
     lag = round((utcnow() - wm["updated_at"]).total_seconds() / 3600, 1) if wm else None
     if not row["enabled"]:
         state = "disabled"

@@ -215,6 +215,14 @@ class P09Findings(unittest.TestCase):
             lost = c.execute(text("SELECT state, error_code FROM sync_job WHERE id = :s"), {"s": sid}).one()
         self.assertEqual(tuple(lost), ("failed", "WORKER_LOST"))
 
+    def test_find002_connection_list_reports_the_same_health_as_the_health_view(self):
+        # The list must not call a connection healthy when its source is stale or its last run failed or was lost.
+        items = get("/api/v1/integrations/connections", self.steward).json()["items"]
+        self.assertTrue(items)
+        for c in items:
+            h = self.health(c["id"])
+            self.assertEqual(c.get("health", {}).get("state"), h["state"], c["name"])
+
     # ------------------------------------------------------------ P09-FIND-003 pagination and watermark integrity
     def test_find003_repeated_full_pages_are_bounded(self):
         self.source.rows = foreign_rows([(f"2026-12-02T00:{m:02d}:00Z", f"b{m:03d}") for m in range(25)])
