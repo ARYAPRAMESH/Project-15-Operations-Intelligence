@@ -1,0 +1,6 @@
+PASS: p09-centre (steward@demo /integrations)
+PASS: p09-blocked-auth (steward@demo /integrations)
+PASS: p09-sync-run (steward@demo /integrations)
+PASS: p09-manager-readonly (manager@demo /integrations)
+PASS: p09-lead-denied (lead.identity@demo /integrations)
+PASS: p09-other-org (steward@other /integrations)

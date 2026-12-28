@@ -1,0 +1,15 @@
+P08 affected-validation rerun on the P09 tested code e9115d4 (the P15-GAP-0008 containment changes the leadership scenario view).
+phase-check.sh p08 with scripts/ui/specs/p08.json at e9115d4:
+RESULT tests=0 typecheck=0 stack=0 journey=0
+
+PASS: p08-scenarios (manager@demo /leadership/scenarios)
+PASS: p08-author-scenario (manager@demo /leadership/scenarios)
+PASS: p08-scenario-backup-version (manager@demo /leadership/scenarios)
+PASS: p08-leader-scenario (leader@demo /leadership/scenarios)
+PASS: p08-prepare-review (manager@demo /leadership/reviews)
+PASS: p08-approve-review (leader@demo /leadership/reviews)
+PASS: p08-leadership-centre (leader@demo /leadership)
+PASS: p08-centre-restricted (lead.identity@demo /leadership)
+PASS: p08-weekly-history (auditor@demo /leadership/reviews)
+PASS: p08-lead-denied (lead.identity@demo /leadership/reviews)
+PASS: p08-other-org (manager@other /leadership/reviews)

@@ -1,0 +1,76 @@
+P09-DEV-004 tenant-integrity probes (developer-executed) against p15_test after the gate run of tested commit 3b01145
+
+Part A: database constraint probes (rolled back)
+  REJECTED  sync_job with org B for a connection of org A: ForeignKeyViolation
+  ACCEPTED  source_watermark with org B for a connection of org A
+  ACCEPTED  source_watermark of connection A2 pointing at a sync job of connection A
+  ACCEPTED  integration_discrepancy with org B on a sync job of org A
+  REJECTED  sync_page for a sync job that does not exist: ForeignKeyViolation
+Part B: rows written by API and worker paths during the suite (inconsistent rows found)
+     0  sync_job.org_id differs from its connection
+     0  source_watermark.org_id differs from its connection
+     0  source_watermark.sync_job_id belongs to another connection
+     0  integration_discrepancy.org_id differs from its sync job
+  rows audited: {'sync_job': 33, 'sync_page': 50, 'source_watermark': 16, 'integration_discrepancy': 105}
+
+----- probe script -----
+"""P09-DEV-004 tenant-integrity probes. Run after the backend suite, against the test database.
+Part A tries to persist inconsistent tenant relationships inside one transaction that is always rolled back.
+Part B audits every row the API and worker paths actually wrote during the suite."""
+import uuid
+
+from sqlalchemy import text
+
+from app.db import engine
+
+
+def attempt(conn, label, sql, params):
+    sp = conn.begin_nested()
+    try:
+        conn.execute(text(sql), params)
+        sp.rollback()
+        print(f"  ACCEPTED  {label}")
+    except Exception as e:
+        sp.rollback()
+        print(f"  REJECTED  {label}: {type(e.orig).__name__ if hasattr(e, 'orig') else type(e).__name__}")
+
+
+with engine.connect() as c:
+    tx = c.begin()
+    org_a = c.execute(text("SELECT id FROM organization ORDER BY key LIMIT 1")).scalar_one()
+    org_b = str(uuid.uuid4())
+    c.execute(text("INSERT INTO organization(id, key, name) VALUES (:i, 'probe-b', 'Probe org B (synthetic)')"), {"i": org_b})
+    conn_a, conn_a2 = c.execute(text("SELECT id FROM integration_connection WHERE org_id = :o ORDER BY created_at LIMIT 2"), {"o": org_a}).scalars().all()
+    job_a = c.execute(text("SELECT id FROM sync_job WHERE connection_id = :c LIMIT 1"), {"c": conn_a}).scalar_one()
+    job_a2 = c.execute(text("SELECT id FROM sync_job WHERE connection_id = :c LIMIT 1"), {"c": conn_a2}).scalar_one()
+    c.execute(text("DELETE FROM source_watermark WHERE connection_id = :c"), {"c": conn_a2})  # free the slot inside the rolled-back tx
+    print("Part A: database constraint probes (rolled back)")
+    attempt(c, "sync_job with org B for a connection of org A",
+            "INSERT INTO sync_job(id, org_id, connection_id, connection_version) VALUES (:i, :o, :c, 1)",
+            {"i": str(uuid.uuid4()), "o": org_b, "c": conn_a})
+    attempt(c, "source_watermark with org B for a connection of org A",
+            "INSERT INTO source_watermark(connection_id, org_id, updated_at, tiebreaker) VALUES (:c, :o, now(), 'x')",
+            {"c": conn_a2, "o": org_b})
+    attempt(c, "source_watermark of connection A2 pointing at a sync job of connection A",
+            "INSERT INTO source_watermark(connection_id, org_id, updated_at, tiebreaker, sync_job_id) VALUES (:c, :o, now(), 'x', :j)",
+            {"c": conn_a2, "o": org_a, "j": job_a})
+    attempt(c, "integration_discrepancy with org B on a sync job of org A",
+            "INSERT INTO integration_discrepancy(org_id, sync_job_id, kind, reason) VALUES (:o, :j, 'rejected', 'PROBE')",
+            {"o": org_b, "j": job_a2})
+    attempt(c, "sync_page for a sync job that does not exist",
+            "INSERT INTO sync_page(sync_job_id, page_no, from_cursor, to_cursor, rows, counts, attempt) VALUES (:j, 1, '[]', '[]', 0, '{}', 1)",
+            {"j": str(uuid.uuid4())})
+    tx.rollback()
+
+with engine.connect() as c:
+    print("Part B: rows written by API and worker paths during the suite (inconsistent rows found)")
+    checks = {
+        "sync_job.org_id differs from its connection": "SELECT count(*) FROM sync_job j JOIN integration_connection ic ON ic.id = j.connection_id WHERE j.org_id <> ic.org_id",
+        "source_watermark.org_id differs from its connection": "SELECT count(*) FROM source_watermark w JOIN integration_connection ic ON ic.id = w.connection_id WHERE w.org_id <> ic.org_id",
+        "source_watermark.sync_job_id belongs to another connection": "SELECT count(*) FROM source_watermark w JOIN sync_job j ON j.id = w.sync_job_id WHERE j.connection_id <> w.connection_id",
+        "integration_discrepancy.org_id differs from its sync job": "SELECT count(*) FROM integration_discrepancy d JOIN sync_job j ON j.id = d.sync_job_id WHERE d.org_id <> j.org_id",
+    }
+    for label, sql in checks.items():
+        print(f"  {c.execute(text(sql)).scalar_one():>4}  {label}")
+    print("  rows audited:", {t: c.execute(text(f"SELECT count(*) FROM {t}")).scalar_one()
+                             for t in ("sync_job", "sync_page", "source_watermark", "integration_discrepancy")})

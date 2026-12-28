@@ -1,4 +1,4 @@
 """Phase modules. Each exposes an APIRouter under /api/v1."""
-from app.modules import decisions, identity, improvement, intake, investigation, leadership, portfolio, workforce
+from app.modules import decisions, identity, improvement, intake, investigation, integrations, leadership, portfolio, workforce
 
-ROUTERS = [identity.router, intake.router, portfolio.router, investigation.router, decisions.router, improvement.router, workforce.router, leadership.router]
+ROUTERS = [identity.router, intake.router, portfolio.router, investigation.router, decisions.router, improvement.router, workforce.router, leadership.router, integrations.router]

@@ -1,0 +1,7 @@
+P09-FIND-002 (list health) - BEFORE correction (developer-executed) on 19b7ef9 + the new test only
+Command: run-tests.sh -k test_find002_connection_list
+
+FAIL: test_find002_connection_list_reports_the_same_health_as_the_health_view (tests.test_p09_findings.P09Findings.test_find002_connection_list_reports_the_same_health_as_the_health_view)
+AssertionError: None != 'blocked' : Synthetic ServiceNow · cases
+Ran 1 test in 0.734s
+FAILED (failures=1)

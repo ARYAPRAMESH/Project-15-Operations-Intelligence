@@ -385,7 +385,28 @@ def seed_leadership(conn):
     create_export(rid, {}, leader)
 
 
-STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements, seed_workforce, seed_leadership]
+def seed_integrations(conn):
+    """P09: read-only scripted ServiceNow-style connections on the SAME namespace as the uploads."""
+    if conn.execute(text("SELECT count(*) FROM integration_connection")).scalar_one():
+        return
+    from app import jobs
+    from app.core import principal_ctx
+    from app.modules.integrations import create_connection, start_sync
+    o = str(org_id("demo"))
+    with engine.begin() as c:
+        st = principal_ctx(c, o, str(principal_id("steward@demo")))
+    inc = create_connection({"name": "Synthetic ServiceNow · incidents", "provider": "scripted", "table_name": "incident", "page_size": 250,
+                             "schedule": "hourly"}, st)["id"]
+    cas = create_connection({"name": "Synthetic ServiceNow · cases", "provider": "scripted", "table_name": "sn_customerservice_case",
+                             "page_size": 250, "scenario": "expired_auth", "credential_ref": "env:SYNTHETIC_SN_TOKEN"}, st)["id"]
+    for cid in (inc, cas):
+        with engine.begin() as c:
+            start_sync(c, st, cid, trigger="seed")
+        jobs.drain(["integration_sync"])
+
+
+
+STEPS = [seed_identity, seed_operational, seed_policy, seed_agents, seed_decisions, seed_improvements, seed_workforce, seed_leadership, seed_integrations]
 
 
 def seed():

@@ -1,0 +1,126 @@
+
+📦 Repomix v1.19.0
+
+No custom config found at repomix.config.ts, repomix.config.mts, repomix.config.cts, repomix.config.js, repomix.config.mjs, repomix.config.cjs, repomix.config.json5, repomix.config.jsonc, repomix.config.json or global config at <HOME>\AppData\Local\Repomix\repomix.config.ts, <HOME>\AppData\Local\Repomix\repomix.config.mts, <HOME>\AppData\Local\Repomix\repomix.config.cts, <HOME>\AppData\Local\Repomix\repomix.config.js, <HOME>\AppData\Local\Repomix\repomix.config.mjs, <HOME>\AppData\Local\Repomix\repomix.config.cjs, <HOME>\AppData\Local\Repomix\repomix.config.json5, <HOME>\AppData\Local\Repomix\repomix.config.jsonc, <HOME>\AppData\Local\Repomix\repomix.config.json.
+You can add a config file for additional settings. Please check https://github.com/yamadashy/repomix for more information.
+
+[?25l⠋ Initializing...
+
+
+[?25l⠙ Searching for files...
+
+
+[?25l⠹ Searching for files...
+
+
+[?25l⠸ Searching for files...
+
+
+[?25l⠼ Searching for files...
+
+
+[?25l⠴ Searching for files...
+
+
+[?25l⠦ Searching for files...
+
+
+[?25l⠧ Collecting files...
+
+
+[?25l⠇ Collect file... (50/323) backend/tests/test_p03_authz_scope.py
+
+
+[?25l⠏ Collect file... (133/323) docs/evidence/p05/backend-tests.txt
+
+
+[?25l⠋ Collect file... (237/323) scripts/ui/specs/p03.json
+
+
+[?25l⠙ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠹ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠸ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠼ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠴ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠦ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠧ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠇ Processing file... (305/305) SOURCE_MANIFEST.sha256
+
+
+[?25l⠏ Running security check... (100/305) docs/evidence/p07/repomix-run.txt
+
+
+[?25l⠋ Running security check... (200/305) docs/evidence/p02/TESTED_COMMIT
+
+
+[?25l⠙ Writing output file...
+
+
+[?25l⠹ Calculating metrics... (305/305) backend/app/modules/integrations.py
+
+
+[?25l✔ Packing completed successfully!
+[?25h
+📈 Top 5 Files by Token Count:
+──────────────────────────────
+1.  docs/gap-analysis/GAP_REGISTER.csv (20,361 tokens, 80,046 chars, 3.6%)
+2.  docs/evidence/p07/authz-carry-forward/before-uncorrected-merge.txt (16,738 tokens, 51,297 chars, 3%)
+3.  backend/app/modules/intake.py (12,235 tokens, 48,963 chars, 2.2%)
+4.  docs/evidence/p09/backend-tests.txt (10,271 tokens, 33,157 chars, 1.8%)
+5.  backend/app/modules/investigation.py (9,982 tokens, 40,195 chars, 1.8%)
+
+🔎 Security Check:
+──────────────────
+✔ No suspicious files detected.
+
+📄 Binary Files Detected:
+─────────────────────────
+18 files detected as binary by content inspection:
+1. docs/evidence/p01/web-build.txt
+2. docs/evidence/p01/web-typecheck.txt
+3. docs/evidence/p02/web-build.txt
+4. docs/evidence/p02/web-typecheck.txt
+5. docs/evidence/p03/web-build.txt
+6. docs/evidence/p03/web-typecheck.txt
+7. docs/evidence/p04/web-build.txt
+8. docs/evidence/p04/web-typecheck.txt
+9. docs/evidence/p05/web-build.txt
+10.docs/evidence/p05/web-typecheck.txt
+11.docs/evidence/p06/web-build.txt
+12.docs/evidence/p06/web-typecheck.txt
+13.docs/evidence/p07/web-build.txt
+14.docs/evidence/p07/web-typecheck.txt
+15.docs/evidence/p08/web-build.txt
+16.docs/evidence/p08/web-typecheck.txt
+17.docs/evidence/p09/web-build.txt
+18.docs/evidence/p09/web-typecheck.txt
+
+These files have been excluded from the output.
+Please review these files if you expected them to contain text content.
+
+📊 Pack Summary:
+────────────────
+  Total Files: 305 files
+ Total Tokens: 5,66,946 tokens
+  Total Chars: 20,98,273 chars
+       Output: <RUNTIME>\evidence\p09\repomix-p09-3b01145.xml
+     Security: ✔ No suspicious files detected
+
+🎉 All Done!
+Your repository has been successfully packed.
+
+💡 Repomix is now available in your browser! Try it at https://repomix.com
