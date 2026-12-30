@@ -25,18 +25,18 @@ changes, and independent human authority over every decision.
 
 | Phase | Upstream discussion | Scope | Branch | Status |
 |---|---|---|---|---|
-| P00 | [#1](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1) | Enterprise stack foundation and source acceptance | `p00-foundation` | Implemented, submitted for review |
-| P01 | [#2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) | Organization, identity and service management | `p01-identity-service-management` | Not started |
-| P02 | [#3](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/3) | Operational data management | `p02-operational-data` | Not started |
-| P03 | [#4](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/4) | Portfolio Intelligence Centre | `p03-portfolio-intelligence` | Not started |
-| P04 | [#5](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5) | Agentic Investigation Centre | `p04-agentic-investigation` | Not started |
-| P05 | [#6](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6) | Management Decision Centre | `p05-management-decisions` | Not started |
-| P06 | [#7](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7) | Continuous Improvement Centre | `p06-continuous-improvement` | Not started |
-| P07 | [#8](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/8) | Workforce Intelligence | `p07-workforce-intelligence` | Not started |
-| P08 | [#9](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/9) | Leadership and Planning Centre | `p08-leadership-planning` | Not started |
-| P09 | [#10](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/10) | Enterprise Integration Centre | `p09-enterprise-integration` | Not started |
-| P10 | [#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11) | Governed Automation (optional, disabled unless approved) | `p10-governed-automation` | Not started |
-| P11 | [#12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12) | Enterprise Qualification | `p11-enterprise-qualification` | Not started |
+| P00 | [#1](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/1) | Enterprise stack foundation and source acceptance | `p00-foundation` | Accepted |
+| P01 | [#2](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/2) | Organization, identity and service management | `p01-identity-service-management` | Accepted |
+| P02 | [#3](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/3) | Operational data management | `p02-operational-data` | Accepted |
+| P03 | [#4](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/4) | Portfolio Intelligence Centre | `p03-portfolio-intelligence` | Accepted |
+| P04 | [#5](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/5) | Agentic Investigation Centre | `p04-agentic-investigation` | Accepted |
+| P05 | [#6](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/6) | Management Decision Centre | `p05-management-decisions` | Accepted |
+| P06 | [#7](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/7) | Continuous Improvement Centre | `p06-continuous-improvement` | Accepted |
+| P07 | [#8](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/8) | Workforce Intelligence | `p07-workforce-intelligence` | Accepted |
+| P08 | [#9](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/9) | Leadership and Planning Centre | `p08-leadership-planning` | Accepted |
+| P09 | [#10](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/10) | Enterprise Integration Centre | `p09-enterprise-integration` | Accepted |
+| P10 | [#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11) | Governed Automation (optional, disabled unless approved) | `p10-governed-automation` | Accepted (synthetic qualification only; disabled by default) |
+| P11 | [#12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12) | Enterprise Qualification | `p11-enterprise-qualification` | Submitted for review (qualification evidence) |
 
 Phases run strictly in order. Each phase starts from the previous accepted commit and its
 fresh Repomix snapshot, and closes only after maintainer review.
