@@ -5,3 +5,4 @@ POST /api/v1/publication/intents/00000000-0000-0000-0000-000000000001/dispatch -
 POST /api/v1/publication/intents/00000000-0000-0000-0000-000000000001/reconcile -> {"error":{"code":"PUBLICATION_DISABLED","message":"Governed publication is disabled in this deployment. Nothing can be sent to a source system.","correlation_id":"…"}}
 GET /api/v1/publication/intents enabled=false
 publication rows in p15_dev: 0 intents, 0 sink rows
+Note: the setting is read from each process's environment (API and worker) when a request or job runs; changing it requires restarting those processes. It is a deployment setting, not a dynamically synchronized emergency stop.

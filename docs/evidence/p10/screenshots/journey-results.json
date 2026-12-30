@@ -29,7 +29,7 @@
         "ok": true
       },
       {
-        "expect": "INC4002",
+        "expect": "INC4046",
         "ok": true
       },
       {
@@ -69,7 +69,7 @@
         "ok": true
       },
       {
-        "expect": "INC4049",
+        "expect": "INC4032",
         "ok": true
       },
       {
@@ -97,7 +97,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/publications/8a550d54-1b80-4d2c-8161-680d96e6d5ae?ok=Publication%20requested.%20A%20second%20authorized%20person%20must%20approve%20the%20exact%20content%20and%20target."
+    "url": "/publications/1d9b6d99-e088-4d42-8c42-9f667b045209?ok=Publication%20requested.%20A%20second%20authorized%20person%20must%20approve%20the%20exact%20content%20and%20target."
   },
   {
     "name": "p10-approve-keyboard",
@@ -129,7 +129,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/publications/8a550d54-1b80-4d2c-8161-680d96e6d5ae?ok=Approved%20for%20this%20exact%20content%20and%20target.%20It%20is%20revalidated%20again%20when%20sent."
+    "url": "/publications/1d9b6d99-e088-4d42-8c42-9f667b045209?ok=Approved%20for%20this%20exact%20content%20and%20target.%20It%20is%20revalidated%20again%20when%20sent."
   },
   {
     "name": "p10-send-verified",
@@ -169,7 +169,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/publications/8a550d54-1b80-4d2c-8161-680d96e6d5ae"
+    "url": "/publications/1d9b6d99-e088-4d42-8c42-9f667b045209"
   },
   {
     "name": "p10-unknown",
@@ -205,7 +205,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/publications/bee9df34-06cf-49ea-9024-ec2f7d5d6f88"
+    "url": "/publications/23f33abf-bd3d-4070-b834-26f7633cae3c"
   },
   {
     "name": "p10-reconcile",
@@ -241,7 +241,7 @@
     ],
     "ok": true,
     "status": 200,
-    "url": "/publications/bee9df34-06cf-49ea-9024-ec2f7d5d6f88?ok=Reconciliation%20recorded%3A%20verified."
+    "url": "/publications/23f33abf-bd3d-4070-b834-26f7633cae3c?ok=Reconciliation%20recorded%3A%20verified."
   },
   {
     "name": "p10-auditor-readonly",
@@ -341,7 +341,7 @@
         "ok": true
       },
       {
-        "forbid": "INC4049",
+        "forbid": "INC4032",
         "ok": true
       },
       {

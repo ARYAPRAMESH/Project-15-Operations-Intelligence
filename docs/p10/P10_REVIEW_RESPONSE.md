@@ -4,8 +4,8 @@
 |---|---|
 | Phase | P10 — Governed Automation (BR-025; VA-15) |
 | Reviewed submission | tested commit `103a25dcf1d1a7b4c9315d25b6b6f174b392a7bb`, evidence commit `12a2cd6`, Repomix SHA-256 `eae5dca5…d13f` |
-| **Final tested commit** | **`{{TESTED}}`** (branch `p10-governed-automation`, PR #22 → `main`) |
-| Final Repomix | `docs/evidence/p10/repomix-p10-{{SHORT}}.xml`, SHA-256 `{{SHA}}`, {{FILES}} files, no suspicious files |
+| **Final tested commit** | **`1bf5fb0962279f0a30940e744de1556516c59048`** (branch `p10-governed-automation`, PR #22 → `main`) |
+| Final Repomix | `docs/evidence/p10/repomix-p10-1bf5fb0.xml`, SHA-256 `27bb367e1404e9290d77e67f3c33dc2a6275ccf15df882cdc04813515b51a3cf`, 343 files, no suspicious files |
 | Gate | `phase-check p10` (flag on for the qualification stack): RESULT tests=0 typecheck=0 stack=0 journey=0 |
 | Cumulative backend | **152/152 OK**: P00 2, P01 14, P02 18, P03 7, P04 10, P05 9, P06 9, P07 10, P08 12, P09 24, P10 37 (publication 13, bounded verification 24) |
 | P10 browser journey | 10/10 PASS (desktop and narrow, keyboard-only approval); disabled-default stack 1/1 |
@@ -158,4 +158,4 @@ Each probe writes a mismatched row in its own transaction, which is rolled back 
 | Before-fix reproduction | `docs/evidence/p10/findings/before-fix-tests.txt` (at `103a25d`); `before-fix-tenant-probes.txt` |
 | After-fix | `findings/after-fix-tests.txt` (24/24), `after-fix-full.txt` (152/152), `after-fix-tenant-probes.txt` |
 | Gate at the tested commit | `docs/evidence/p10/summary.txt`, `backend-tests.txt`, `ui-journey.txt`, `screenshots/`, `disabled-default/` |
-| Evidence commit | documentation and evidence only; runtime source identical to `{{TESTED}}` (verified with `git diff` excluding `docs/`) |
+| Evidence commit | documentation and evidence only; runtime source identical to `1bf5fb0962279f0a30940e744de1556516c59048` (verified with `git diff` excluding `docs/`) |

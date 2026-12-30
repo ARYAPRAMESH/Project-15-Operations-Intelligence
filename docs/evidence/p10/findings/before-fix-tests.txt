@@ -1,0 +1,455 @@
+test_requester_may_dispatch_and_revoked_authority_cannot_be_reused (tests.test_p10_findings.Dev005AuthorityConditions.test_requester_may_dispatch_and_revoked_authority_cannot_be_reused) ... {"event": "http_request", "correlation_id": "22015165-2bf9-4330-93a6-ee0ad2132fb3", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 254}
+ok
+test_disabled_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_disabled_after_begin_send_sends_nothing) ... {"event": "http_request", "correlation_id": "58f929af-175f-4ed4-93fd-8a7f75b8429a", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 17}
+FAIL
+test_expired_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_expired_after_begin_send_sends_nothing) ... {"event": "http_request", "correlation_id": "a7b0c097-8a30-42d6-9a9d-d759d849bf3e", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 20}
+FAIL
+test_lease_lost_after_begin_send_stale_worker_cannot_send (tests.test_p10_findings.Find001DispatchBoundary.test_lease_lost_after_begin_send_stale_worker_cannot_send) ... {"event": "http_request", "correlation_id": "c4a3bbc8-cf0a-441e-9fa0-1878f64e2d96", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 17}
+FAIL
+test_revocation_after_effect_is_represented_accurately (tests.test_p10_findings.Find001DispatchBoundary.test_revocation_after_effect_is_represented_accurately) ... {"event": "http_request", "correlation_id": "88a4692e-88b7-4bc9-9cd0-f2b3491acf84", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 41}
+ERROR
+test_revoked_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_revoked_after_begin_send_sends_nothing) ... {"event": "http_request", "correlation_id": "8ff6cce0-02b6-49f9-8641-2137c47e98e7", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_acknowledgement_persistence_failure_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_acknowledgement_persistence_failure_on_final_attempt_is_unknown) ... {"event": "http_request", "correlation_id": "a4425414-d7fc-44cb-8816-cba870177e07", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_read_back_persistence_failure_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_read_back_persistence_failure_on_final_attempt_is_unknown) ... {"event": "http_request", "correlation_id": "0f04643e-1a0d-447d-aeeb-136bef172a87", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 19}
+FAIL
+test_retry_budget_exhausted_before_send_is_confirmed_unsent (tests.test_p10_findings.Find002TerminalWorkerLoss.test_retry_budget_exhausted_before_send_is_confirmed_unsent) ... {"event": "http_request", "correlation_id": "e343cba5-a7df-482d-bf90-396ab3f21453", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_worker_lost_after_send_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_worker_lost_after_send_on_final_attempt_is_unknown) ... {"event": "http_request", "correlation_id": "a185d6a6-8886-41cb-8507-058d6ac1c7fe", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_worker_lost_before_send_on_final_attempt_is_confirmed_unsent (tests.test_p10_findings.Find002TerminalWorkerLoss.test_worker_lost_before_send_on_final_attempt_is_confirmed_unsent) ... {"event": "http_request", "correlation_id": "407f150e-cb94-4305-be7d-8ec20225de00", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 22}
+FAIL
+test_absence_cannot_be_recorded_while_a_stale_worker_could_still_send (tests.test_p10_findings.Find003ManualReconciliation.test_absence_cannot_be_recorded_while_a_stale_worker_could_still_send) ... {"event": "http_request", "correlation_id": "21d43977-ed92-4142-99c6-409b16b9f0d9", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 23}
+FAIL
+test_manual_attestation_is_independent_and_qualified (tests.test_p10_findings.Find003ManualReconciliation.test_manual_attestation_is_independent_and_qualified) ... {"event": "http_request", "correlation_id": "0815c232-eabe-4962-af52-ba016c747dfb", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 21}
+FAIL
+test_manual_verified_is_refused_when_read_back_shows_no_effect (tests.test_p10_findings.Find003ManualReconciliation.test_manual_verified_is_refused_when_read_back_shows_no_effect) ... {"event": "http_request", "correlation_id": "17a649b6-9999-44cc-aa09-2dfc260b2368", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 22}
+FAIL
+test_manual_verified_is_refused_when_target_holds_different_content (tests.test_p10_findings.Find003ManualReconciliation.test_manual_verified_is_refused_when_target_holds_different_content) ... {"event": "http_request", "correlation_id": "dbd42e7a-8fc7-451c-848c-ad9ac1649e9e", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 20}
+FAIL
+test_connection_change_between_creation_and_approval_is_not_adopted (tests.test_p10_findings.Find004FreshnessAndEligibility.test_connection_change_between_creation_and_approval_is_not_adopted) ... {"event": "http_request", "correlation_id": "ad0081b7-bbe2-4246-875f-ca08eabeff39", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 22}
+FAIL
+test_connection_stale_after_approval_blocks_dispatch (tests.test_p10_findings.Find004FreshnessAndEligibility.test_connection_stale_after_approval_blocks_dispatch) ... {"event": "http_request", "correlation_id": "2f2e765c-1276-4837-b657-f1e3f04346fd", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_intervention_cancelled_after_approval_blocks_dispatch_and_new_requests (tests.test_p10_findings.Find004FreshnessAndEligibility.test_intervention_cancelled_after_approval_blocks_dispatch_and_new_requests) ... {"event": "http_request", "correlation_id": "d11f07a3-b0dc-4a05-9bba-995916bb0c02", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_source_evidence_changed_after_approval_blocks_dispatch (tests.test_p10_findings.Find004FreshnessAndEligibility.test_source_evidence_changed_after_approval_blocks_dispatch) ... {"event": "http_request", "correlation_id": "9710c136-9165-4adb-a0d7-b0089114b92d", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_target_must_be_covered_by_the_connection_and_match_the_intervention (tests.test_p10_findings.Find004FreshnessAndEligibility.test_target_must_be_covered_by_the_connection_and_match_the_intervention) ... {"event": "http_request", "correlation_id": "4956e3ae-c53a-4603-966a-2f0499188468", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_acknowledgement_with_disagreeing_read_back_is_not_success (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_acknowledgement_with_disagreeing_read_back_is_not_success) ... {"event": "http_request", "correlation_id": "1d4497cd-88c8-46d2-89a2-711034844c69", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 21}
+FAIL
+test_different_keys_same_intent_concurrently_one_attempt (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_different_keys_same_intent_concurrently_one_attempt) ... {"event": "http_request", "correlation_id": "609782f8-20b8-42b1-87d4-cb6f45c875ad", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 23}
+ok
+test_same_key_across_intents_concurrently_conflicts (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_same_key_across_intents_concurrently_conflicts) ... {"event": "http_request", "correlation_id": "bdadd63c-7289-45dc-8375-85e9eef745f6", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 22}
+FAIL
+test_same_key_same_intent_concurrently_replays (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_same_key_same_intent_concurrently_replays) ... {"event": "http_request", "correlation_id": "8735f8fd-e864-4c0d-8483-5665daba6d29", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 20}
+FAIL
+
+======================================================================
+ERROR: test_revocation_after_effect_is_represented_accurately (tests.test_p10_findings.Find001DispatchBoundary.test_revocation_after_effect_is_represented_accurately)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 187, in test_revocation_after_effect_is_represented_accurately
+    r = post(f"/api/v1/publication/intents/{iid}/revoke", self.appr, {"reason": "Too late to stop"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\tests\helpers.py", line 31, in post
+    return client.post(path, headers=headers, json=json, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 1144, in post
+    return self.request(
+           ^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 518, in request
+    return super().request(
+           ^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 928, in send
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 922, in send
+    response.read()
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_models.py", line 881, in read
+    self._content = b"".join(self.iter_bytes())
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_models.py", line 897, in iter_bytes
+    for raw_bytes in self.iter_raw():
+                     ^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_models.py", line 951, in iter_raw
+    for raw_stream_bytes in self.stream:
+                            ^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\httpx\_client.py", line 153, in __iter__
+    for chunk in self._stream:
+                 ^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 384, in iter_body
+    exit_stack.close()
+  File "<RUNTIME>\py312\Lib\contextlib.py", line 618, in close
+    self.__exit__(None, None, None)
+  File "<RUNTIME>\py312\Lib\contextlib.py", line 610, in __exit__
+    raise exc_details[1]
+  File "<RUNTIME>\py312\Lib\contextlib.py", line 595, in __exit__
+    if cb(*exc_details):
+       ^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 399, in close_app
+    raise exception
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\from_thread.py", line 272, in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\testclient.py", line 366, in run_app
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\applications.py", line 1224, in __call__
+    await super().__call__(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\errors.py", line 186, in __call__
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\telemetry\_asgi.py", line 151, in __call__
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\base.py", line 203, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\app\main.py", line 37, in correlation
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\routing.py", line 383, in run_endpoint_function
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\starlette\concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\venv\Lib\site-packages\fastapi\telemetry\_api.py", line 244, in _run_sync_endpoint
+    return function(**arguments)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "<RUNTIME>\src\backend\app\modules\publication.py", line 391, in revoke
+    raise ApiError(409, "INVALID_STATE", f"This publication is {row['status']}; there is nothing to revoke.", status=row["status"])
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: ApiError.__init__() got multiple values for argument 'status'
+
+======================================================================
+FAIL: test_disabled_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_disabled_after_begin_send_sends_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 158, in test_disabled_after_begin_send_sends_nothing
+    self.assertEqual(sink(key), 0, "a send happened after the feature was disabled")
+AssertionError: 1 != 0 : a send happened after the feature was disabled
+
+======================================================================
+FAIL: test_expired_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_expired_after_begin_send_sends_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 166, in test_expired_after_begin_send_sends_nothing
+    self.assertEqual(sink(key), 0, "a send happened after the approval expired")
+AssertionError: 1 != 0 : a send happened after the approval expired
+
+======================================================================
+FAIL: test_lease_lost_after_begin_send_stale_worker_cannot_send (tests.test_p10_findings.Find001DispatchBoundary.test_lease_lost_after_begin_send_stale_worker_cannot_send)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 178, in test_lease_lost_after_begin_send_stale_worker_cannot_send
+    self.assertEqual(sink(key), 0, "the stale worker sent after losing its lease")
+AssertionError: 1 != 0 : the stale worker sent after losing its lease
+
+======================================================================
+FAIL: test_revoked_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_revoked_after_begin_send_sends_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 150, in test_revoked_after_begin_send_sends_nothing
+    self.assertEqual(sink(key), 0, "a revoked publication reached the target")
+AssertionError: 1 != 0 : a revoked publication reached the target
+
+======================================================================
+FAIL: test_acknowledgement_persistence_failure_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_acknowledgement_persistence_failure_on_final_attempt_is_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 254, in test_acknowledgement_persistence_failure_on_final_attempt_is_unknown
+    self.assertEqual((a["state"], self.detail(iid)["status"]), ("unknown", "unknown"), "a potentially executed effect is not shown as unknown")
+AssertionError: Tuples differ: ('sending', 'dispatching') != ('unknown', 'unknown')
+
+First differing element 0:
+'sending'
+'unknown'
+
+- ('sending', 'dispatching')
++ ('unknown', 'unknown') : a potentially executed effect is not shown as unknown
+
+======================================================================
+FAIL: test_read_back_persistence_failure_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_read_back_persistence_failure_on_final_attempt_is_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 260, in test_read_back_persistence_failure_on_final_attempt_is_unknown
+    self.assertEqual((self.last(iid)["state"], self.detail(iid)["status"]), ("unknown", "unknown"))
+AssertionError: Tuples differ: ('sending', 'dispatching') != ('unknown', 'unknown')
+
+First differing element 0:
+'sending'
+'unknown'
+
+- ('sending', 'dispatching')
++ ('unknown', 'unknown')
+
+======================================================================
+FAIL: test_retry_budget_exhausted_before_send_is_confirmed_unsent (tests.test_p10_findings.Find002TerminalWorkerLoss.test_retry_budget_exhausted_before_send_is_confirmed_unsent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 266, in test_retry_budget_exhausted_before_send_is_confirmed_unsent
+    self.assertEqual((a["state"], a["error_code"], self.detail(iid)["status"]), ("blocked", "WORKER_LOST_BEFORE_SEND", "approved"))
+AssertionError: Tuples differ: ('queued', None, 'dispatching') != ('blocked', 'WORKER_LOST_BEFORE_SEND', 'approved')
+
+First differing element 0:
+'queued'
+'blocked'
+
+- ('queued', None, 'dispatching')
++ ('blocked', 'WORKER_LOST_BEFORE_SEND', 'approved')
+
+======================================================================
+FAIL: test_worker_lost_after_send_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_worker_lost_after_send_on_final_attempt_is_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 226, in test_worker_lost_after_send_on_final_attempt_is_unknown
+    self.assertEqual((a["state"], a["error_code"]), ("unknown", "WORKER_LOST_AFTER_SEND_START"))
+AssertionError: Tuples differ: ('sending', None) != ('unknown', 'WORKER_LOST_AFTER_SEND_START')
+
+First differing element 0:
+'sending'
+'unknown'
+
+- ('sending', None)
++ ('unknown', 'WORKER_LOST_AFTER_SEND_START')
+
+======================================================================
+FAIL: test_worker_lost_before_send_on_final_attempt_is_confirmed_unsent (tests.test_p10_findings.Find002TerminalWorkerLoss.test_worker_lost_before_send_on_final_attempt_is_confirmed_unsent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 207, in test_worker_lost_before_send_on_final_attempt_is_confirmed_unsent
+    self.assertEqual((a["state"], a["error_code"]), ("blocked", "WORKER_LOST_BEFORE_SEND"))
+AssertionError: Tuples differ: ('queued', None) != ('blocked', 'WORKER_LOST_BEFORE_SEND')
+
+First differing element 0:
+'queued'
+'blocked'
+
+- ('queued', None)
++ ('blocked', 'WORKER_LOST_BEFORE_SEND')
+
+======================================================================
+FAIL: test_absence_cannot_be_recorded_while_a_stale_worker_could_still_send (tests.test_p10_findings.Find003ManualReconciliation.test_absence_cannot_be_recorded_while_a_stale_worker_could_still_send)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 334, in test_absence_cannot_be_recorded_while_a_stale_worker_could_still_send
+    self.assertEqual(sink(key), 0, "confirmed absence was contradicted by a stale worker's late send")
+AssertionError: 1 != 0 : confirmed absence was contradicted by a stale worker's late send
+
+======================================================================
+FAIL: test_manual_attestation_is_independent_and_qualified (tests.test_p10_findings.Find003ManualReconciliation.test_manual_attestation_is_independent_and_qualified)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 300, in test_manual_attestation_is_independent_and_qualified
+    self.assertEqual(self.manual(iid, third, **ok).json()["error"]["code"], "RECONCILER_NOT_INDEPENDENT")  # the dispatcher
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'MANUAL_EVIDENCE_REQUIRED' != 'RECONCILER_NOT_INDEPENDENT'
+- MANUAL_EVIDENCE_REQUIRED
++ RECONCILER_NOT_INDEPENDENT
+
+
+======================================================================
+FAIL: test_manual_verified_is_refused_when_read_back_shows_no_effect (tests.test_p10_findings.Find003ManualReconciliation.test_manual_verified_is_refused_when_read_back_shows_no_effect)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 276, in test_manual_verified_is_refused_when_read_back_shows_no_effect
+    self.assertEqual((r.status_code, r.json().get("error", {}).get("code")), (409, "READ_BACK_AVAILABLE"))
+AssertionError: Tuples differ: (422, 'MANUAL_EVIDENCE_REQUIRED') != (409, 'READ_BACK_AVAILABLE')
+
+First differing element 0:
+422
+409
+
+- (422, 'MANUAL_EVIDENCE_REQUIRED')
++ (409, 'READ_BACK_AVAILABLE')
+
+======================================================================
+FAIL: test_manual_verified_is_refused_when_target_holds_different_content (tests.test_p10_findings.Find003ManualReconciliation.test_manual_verified_is_refused_when_target_holds_different_content)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 284, in test_manual_verified_is_refused_when_target_holds_different_content
+    self.assertEqual(r.status_code, 409)
+AssertionError: 422 != 409
+
+======================================================================
+FAIL: test_connection_change_between_creation_and_approval_is_not_adopted (tests.test_p10_findings.Find004FreshnessAndEligibility.test_connection_change_between_creation_and_approval_is_not_adopted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 368, in test_connection_change_between_creation_and_approval_is_not_adopted
+    self.assertEqual((r.status_code, r.json().get("error", {}).get("code")), (409, "CONNECTION_CHANGED"))
+AssertionError: Tuples differ: (201, None) != (409, 'CONNECTION_CHANGED')
+
+First differing element 0:
+201
+409
+
+- (201, None)
++ (409, 'CONNECTION_CHANGED')
+
+======================================================================
+FAIL: test_connection_stale_after_approval_blocks_dispatch (tests.test_p10_findings.Find004FreshnessAndEligibility.test_connection_stale_after_approval_blocks_dispatch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 349, in test_connection_stale_after_approval_blocks_dispatch
+    self.assertEqual((r.status_code, r.json().get("error", {}).get("code")), (409, "SOURCE_STALE"))
+AssertionError: Tuples differ: (202, None) != (409, 'SOURCE_STALE')
+
+First differing element 0:
+202
+409
+
+- (202, None)
++ (409, 'SOURCE_STALE')
+
+======================================================================
+FAIL: test_intervention_cancelled_after_approval_blocks_dispatch_and_new_requests (tests.test_p10_findings.Find004FreshnessAndEligibility.test_intervention_cancelled_after_approval_blocks_dispatch_and_new_requests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 379, in test_intervention_cancelled_after_approval_blocks_dispatch_and_new_requests
+    self.assertEqual((r.status_code, r.json().get("error", {}).get("code")), (409, "INTERVENTION_INELIGIBLE"))
+AssertionError: Tuples differ: (202, None) != (409, 'INTERVENTION_INELIGIBLE')
+
+First differing element 0:
+202
+409
+
+- (202, None)
++ (409, 'INTERVENTION_INELIGIBLE')
+
+======================================================================
+FAIL: test_source_evidence_changed_after_approval_blocks_dispatch (tests.test_p10_findings.Find004FreshnessAndEligibility.test_source_evidence_changed_after_approval_blocks_dispatch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 359, in test_source_evidence_changed_after_approval_blocks_dispatch
+    self.assertEqual((r.status_code, r.json().get("error", {}).get("code")), (409, "SOURCE_CHANGED"))
+AssertionError: Tuples differ: (202, None) != (409, 'SOURCE_CHANGED')
+
+First differing element 0:
+202
+409
+
+- (202, None)
++ (409, 'SOURCE_CHANGED')
+
+======================================================================
+FAIL: test_target_must_be_covered_by_the_connection_and_match_the_intervention (tests.test_p10_findings.Find004FreshnessAndEligibility.test_target_must_be_covered_by_the_connection_and_match_the_intervention)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 392, in test_target_must_be_covered_by_the_connection_and_match_the_intervention
+    self.assertEqual((r.status_code, r.json().get("error", {}).get("code")), (422, "TARGET_NOT_READ_BY_CONNECTION"))
+AssertionError: Tuples differ: (201, None) != (422, 'TARGET_NOT_READ_BY_CONNECTION')
+
+First differing element 0:
+201
+422
+
+- (201, None)
++ (422, 'TARGET_NOT_READ_BY_CONNECTION')
+
+======================================================================
+FAIL: test_acknowledgement_with_disagreeing_read_back_is_not_success (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_acknowledgement_with_disagreeing_read_back_is_not_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 462, in test_acknowledgement_with_disagreeing_read_back_is_not_success
+    self.assertEqual(outcome.get("state"), "unknown", f"job outcome {outcome} does not match the attempt")
+AssertionError: None != 'unknown' : job outcome {'sent': True, 'outcome': 'ack'} does not match the attempt
+
+======================================================================
+FAIL: test_same_key_across_intents_concurrently_conflicts (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_same_key_across_intents_concurrently_conflicts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 444, in test_same_key_across_intents_concurrently_conflicts
+    self.assertEqual(sorted([a.status_code, b.status_code]), [202, 409], [a.text, b.text])
+AssertionError: Lists differ: [202, 503] != [202, 409]
+
+First differing element 1:
+503
+409
+
+- [202, 503]
+?       ^ ^
+
++ [202, 409]
+?       ^ ^
+ : ['{"error":{"code":"DATABASE_UNAVAILABLE","message":"The database is unavailable.","correlation_id":"99e8c05b-4a83-43e1-b2b4-659a68e0844d"}}', '{"attempt_id":"6fbb34c5-674e-4214-bff1-6e77576ede45","replayed":false}']
+
+======================================================================
+FAIL: test_same_key_same_intent_concurrently_replays (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_same_key_same_intent_concurrently_replays)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<RUNTIME>\src\backend\tests\test_p10_findings.py", line 426, in test_same_key_same_intent_concurrently_replays
+    self.assertEqual(sorted([a.status_code, b.status_code]), [202, 202], [a.text, b.text])
+AssertionError: Lists differ: [202, 409] != [202, 202]
+
+First differing element 1:
+409
+202
+
+- [202, 409]
+?       ^ ^
+
++ [202, 202]
+?       ^ ^
+ : ['{"error":{"code":"DISPATCH_IN_PROGRESS","message":"A dispatch for this publication is already in progress.","correlation_id":"7248532c-52aa-470e-a826-39a3f7088c23"}}', '{"attempt_id":"2bdc60d6-4493-428c-8294-8d3ef767ab8b","replayed":false}']
+
+----------------------------------------------------------------------
+Ran 24 tests in 8.933s
+
+FAILED (failures=21, errors=1)
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000001FD3F115CA0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000001FD3F304200> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+<RUNTIME>\venv\Lib\site-packages\psycopg\_connection_base.py:153: ResourceWarning: <psycopg.Connection object at 0x000001FD3F11AAE0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly

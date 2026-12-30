@@ -1,0 +1,8 @@
+intent -> intervention of another organization             REJECTED: ForeignKeyViolation
+intent -> connection of another organization               REJECTED: ForeignKeyViolation
+approval -> intent, with another organization's org_id     REJECTED: ForeignKeyViolation
+attempt -> approval of a different intent                  REJECTED: ForeignKeyViolation
+receipt -> attempt of a different intent                   REJECTED: ForeignKeyViolation
+attempt -> generic job of another organization             REJECTED: ForeignKeyViolation
+attempt -> job that does not exist                         REJECTED: ForeignKeyViolation
+job naming a queued attempt owned by another job (worker)  attempt untouched; rogue job failed JOB_DOES_NOT_OWN_ATTEMPT
