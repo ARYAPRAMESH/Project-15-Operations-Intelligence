@@ -1,0 +1,6 @@
+# P15-GAP-0025 observation (developer-executed, p15_test, during the P11-I01 fresh journey)
+Submitted by manager@demo: POST /api/v1/interventions/{iv}/outcomes -> 201 (revision 1, submitted)
+Approved by the same manager@demo: POST /api/v1/improvements/{iid}/outcomes/1/approve -> 200 {"revision": 1, "state": "approved"}
+Source: backend/app/modules/improvement.py approve_outcome checks outcomes.approve for the offering (P06-S01) and the submitted state only.
+Approved contract: P06 feeder P06-S01 "Attempt outcome approval without assigned authority -> No mutation"; no requirement that the approver differ from the submitter.
+Classification: governance observation (owner decision); not a P11 acceptance defect; no change made.

@@ -1,0 +1,254 @@
+[
+ {
+  "route": "PUT /admin/grants/{grant_id}",
+  "foreign": [
+   404,
+   403,
+   403,
+   403
+  ],
+  "control_actor": "admin@demo",
+  "control": 200,
+  "control_code": ""
+ },
+ {
+  "route": "POST /findings/{finding_id}/decisions",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 201,
+  "control_code": ""
+ },
+ {
+  "route": "POST /findings/{finding_id}/review",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 409,
+  "control_code": "FINDING_CLOSED"
+ },
+ {
+  "route": "POST /improvements/{iid}/knowledge-gaps",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 201,
+  "control_code": ""
+ },
+ {
+  "route": "POST /improvements/{iid}/outcomes/{rev}/approve",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager2@demo",
+  "control": 409,
+  "control_code": "NOT_PENDING"
+ },
+ {
+  "route": "POST /intake/batches/{batch_id}/commit",
+  "foreign": [
+   403,
+   403,
+   404,
+   403
+  ],
+  "control_actor": "steward@demo",
+  "control": 409,
+  "control_code": "BATCH_ALREADY_COMMITTED"
+ },
+ {
+  "route": "POST /intake/profiles/{profile_id}/versions",
+  "foreign": [
+   403,
+   403,
+   404,
+   403
+  ],
+  "control_actor": "steward@demo",
+  "control": 201,
+  "control_code": ""
+ },
+ {
+  "route": "PUT /integrations/connections/{cid}/configuration",
+  "foreign": [
+   403,
+   403,
+   404,
+   403
+  ],
+  "control_actor": "steward@demo",
+  "control": 200,
+  "control_code": ""
+ },
+ {
+  "route": "POST /integrations/connections/{cid}/sync",
+  "foreign": [
+   403,
+   403,
+   404,
+   403
+  ],
+  "control_actor": "steward@demo",
+  "control": 202,
+  "control_code": ""
+ },
+ {
+  "route": "POST /integrations/connections/{cid}/test",
+  "foreign": [
+   403,
+   403,
+   404,
+   403
+  ],
+  "control_actor": "steward@demo",
+  "control": 200,
+  "control_code": ""
+ },
+ {
+  "route": "POST /interventions/{iid}/assignment",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 200,
+  "control_code": ""
+ },
+ {
+  "route": "POST /interventions/{iid}/transitions",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 200,
+  "control_code": ""
+ },
+ {
+  "route": "POST /interventions/{vid}/outcomes",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 409,
+  "control_code": "NOT_COMPLETED"
+ },
+ {
+  "route": "POST /leadership/reviews/{rid}/approve",
+  "foreign": [
+   403,
+   403,
+   403,
+   404
+  ],
+  "control_actor": "leader@demo",
+  "control": 409,
+  "control_code": "ALREADY_APPROVED"
+ },
+ {
+  "route": "POST /leadership/reviews/{rid}/exports",
+  "foreign": [
+   403,
+   403,
+   403,
+   404
+  ],
+  "control_actor": "leader@demo",
+  "control": 201,
+  "control_code": ""
+ },
+ {
+  "route": "POST /leadership/scenarios/{sid}/versions",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 201,
+  "control_code": ""
+ },
+ {
+  "route": "POST /publication/intents/{iid}/approvals",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager2@demo",
+  "control": 409,
+  "control_code": "INVALID_STATE"
+ },
+ {
+  "route": "POST /publication/intents/{iid}/dispatch",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 409,
+  "control_code": "ALREADY_PUBLISHED"
+ },
+ {
+  "route": "POST /publication/intents/{iid}/reconcile",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 200,
+  "control_code": ""
+ },
+ {
+  "route": "POST /publication/intents/{iid}/revoke",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager2@demo",
+  "control": 409,
+  "control_code": "ALREADY_PUBLISHED"
+ },
+ {
+  "route": "POST /workforce/support-requests/{rid}/transitions",
+  "foreign": [
+   403,
+   404,
+   403,
+   403
+  ],
+  "control_actor": "manager@demo",
+  "control": 200,
+  "control_code": ""
+ }
+]

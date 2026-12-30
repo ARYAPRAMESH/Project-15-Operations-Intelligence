@@ -7,8 +7,8 @@
 | Authority | [Discussion #12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12); authorized by the P10 closure acceptance ([#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11)) |
 | Status | Final review: **PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY**; baseline closure authorized subject to the mandatory evidence reconciliation, now completed and submitted ([`P11_REVIEW_RESPONSE.md`](P11_REVIEW_RESPONSE.md)). **Owner readiness disposition:** synthetic demonstration GO; real-data read-only pilot NO-GO; production NO-GO; live AI and live publication NOT AUTHORIZED. |
 | Branch / base | `p11-enterprise-qualification` → `main` at accepted P10 closure `0cf60be` (accepted P10 main `c2d24b0`) |
-| **Tested commit** | `{{TESTED}}` (`docs/evidence/p11/TESTED_COMMIT`). Supersedes the reviewed `bd6b1dd` after the mandatory evidence reconciliation: [`P11_REVIEW_RESPONSE.md`](P11_REVIEW_RESPONSE.md) |
-| Repomix | `docs/evidence/p11/repomix-p11-{{SHORT}}.xml` · SHA-256 `{{SHA}}` ({{FILES}} files, security check clean). Reviewed submission: `repomix-p11-bd6b1dd` · `9cb3aba7…d3d9` (357 files). |
+| **Tested commit** | `aaea9e377743dcdb6e73fb06f36b09e361ddbf47` (`docs/evidence/p11/TESTED_COMMIT`). Supersedes the reviewed `bd6b1dd` after the mandatory evidence reconciliation: [`P11_REVIEW_RESPONSE.md`](P11_REVIEW_RESPONSE.md) |
+| Repomix | `docs/evidence/p11/repomix-p11-aaea9e3.xml` · SHA-256 `e122b89ce7be52babc80b341ba8c6b6014749004feed2b7b409ed98f09eeaffb` (371 files, security check clean). Reviewed submission: `repomix-p11-bd6b1dd` · `9cb3aba7…d3d9` (357 files). |
 | Migration chain | `0001` → `0011_p10`, unchanged. P11 adds no migration, application module, route, screen, role or business rule. |
 | Environment | Single Windows host (16 logical CPUs): PostgreSQL 17, FastAPI API, durable worker, Next.js production build, Python 3.12. Synthetic data only. |
 
@@ -154,7 +154,7 @@ The owner signs the go/no-go. This report makes no production or commercial clai
 | Item | Value |
 |---|---|
 | Predecessor | Accepted P10 main `c2d24b0`; closure `0cf60be` |
-| Tested commit | `{{TESTED}}` (reviewed submission `bd6b1dd`) |
+| Tested commit | `aaea9e377743dcdb6e73fb06f36b09e361ddbf47` (reviewed submission `bd6b1dd`) |
 | Changed paths since the predecessor (runtime) | `backend/tests/test_p11_qualification.py`, `backend/tools/qualify_performance.py`, `backend/tools/qualify_recovery.py`, `scripts/ui/specs/p11.json` (no application code) |
 | Result ledger | `docs/p11/P11_ACCEPTANCE_LEDGER.csv` |
 | Gate | `phase-check p11` (publication flag unset): `RESULT tests=0 typecheck=0 stack=0 journey=0` |

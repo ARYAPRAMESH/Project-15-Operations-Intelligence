@@ -4,8 +4,8 @@
 |---|---|
 | Review | P11 Final Engineering Review: PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY; baseline closure authorized subject to mandatory evidence reconciliation (sections 3.1, 3.2) |
 | Reviewed submission | tested `bd6b1dd19b6a54103b3d9ea01531b67a2a437550`, evidence `ba227c6`, Repomix `9cb3aba7…d3d9` (357 files) |
-| **New exact tested commit** | **`{{TESTED}}`** (branch `p11-enterprise-qualification`, PR #24) |
-| New Repomix | `docs/evidence/p11/repomix-p11-{{SHORT}}.xml`, SHA-256 `{{SHA}}`, {{FILES}} files |
+| **New exact tested commit** | **`aaea9e377743dcdb6e73fb06f36b09e361ddbf47`** (branch `p11-enterprise-qualification`, PR #24) |
+| New Repomix | `docs/evidence/p11/repomix-p11-aaea9e3.xml`, SHA-256 `e122b89ce7be52babc80b341ba8c6b6014749004feed2b7b409ed98f09eeaffb`, 371 files |
 | Changed since the reviewed commit | `backend/tests/test_p11_qualification.py` only (qualification source). **No application code, migration, route, screen, role or business rule changed.** |
 | Gate | `phase-check p11`, publication flag unset: `RESULT tests=0 typecheck=0 stack=0 journey=0` · **158/158** · journey 19/19 |
 
