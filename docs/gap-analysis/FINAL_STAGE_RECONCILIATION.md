@@ -3,7 +3,7 @@
 **Status:** SUBMITTED FOR REVIEW (developer assessment; owner decisions pending)
 **Project:** Project 15 — Operations Intelligence Platform
 **Actual final implementation stage / GitHub authority:** P11 — Enterprise Qualification, [discussion #12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12), authorized by the P10 closure acceptance on [#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11)
-**Final tested commit / Repomix checksum:** `{{TESTED}}` / `{{SHA}}` (`docs/evidence/p11/repomix-p11-{{SHORT}}.xml`, {{FILES}} files)
+**Final tested commit / Repomix checksum:** `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` / `9cb3aba7dd611dc532ba0cb83d22e5df0d69cbdf24842243dce1edc4e55ad3d9` (`docs/evidence/p11/repomix-p11-bd6b1dd.xml`, 357 files)
 **Review owner and date:** Arya (FDE engineer), 2026-12-30; reviewer and owner disposition pending
 
 > This document is an assessment record, not permission to alter code. No correction is implemented here. Any correction needs its own approval and gets no automatic phase number.
@@ -15,7 +15,7 @@
 | P00–P08 | Accepted (closures recorded in each phase folder) | — |
 | P09 | PASS WITH ACCEPTED LIMITATIONS | `983860b` (closure `78fb335`) |
 | P10 | PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY | `c2d24b0` (closure `0cf60be`) |
-| P11 | Submitted | tested `{{TESTED}}` |
+| P11 | Submitted | tested `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` |
 
 P10 stays **disabled** in every P11 run. Live publication is unauthorized.
 

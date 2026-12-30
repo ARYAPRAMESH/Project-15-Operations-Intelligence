@@ -1,0 +1,2 @@
+read sweep with /publication/intents/{iid}/attempts removed from the map -> FAILS (guard works): AssertionError: {'/publication/intents/{iid}/attempts'} is not false : new id routes must join the cross-scope sweep: {'/publication/intents/{iid}/attempts'}
+write sweep with /publication/intents/{iid}/dispatch removed from the map -> FAILS (guard works): AssertionError: {'/publication/intents/{iid}/dispatch'} is not false : new write routes must join the cross-organization sweep: {'/publication/intents/{iid}/dis

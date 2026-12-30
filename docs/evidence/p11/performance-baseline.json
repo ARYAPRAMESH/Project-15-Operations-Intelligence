@@ -1,0 +1,190 @@
+{
+  "captured_at": "2026-12-30T09:41:58Z",
+  "environment": "local single-host, synthetic data, Windows; API + worker + Next.js + PostgreSQL 17 on one machine",
+  "ready": {
+    "status": "ready",
+    "schema_revision": "0011_p10"
+  },
+  "targets": "none approved; values are observations only",
+  "read_workload": {
+    "clients": 8,
+    "rounds_per_client": 15,
+    "seconds": 7.06,
+    "throughput_rps": 17.0,
+    "latency": {
+      "/api/v1/audit/events": {
+        "n": 8,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 364.2,
+        "p95_ms": 633.5,
+        "max_ms": 633.5
+      },
+      "/api/v1/decisions/inbox": {
+        "n": 7,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 209.4,
+        "p95_ms": 451.3,
+        "max_ms": 451.3
+      },
+      "/api/v1/findings": {
+        "n": 7,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 382.0,
+        "p95_ms": 471.5,
+        "max_ms": 471.5
+      },
+      "/api/v1/improvements": {
+        "n": 7,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 410.2,
+        "p95_ms": 645.4,
+        "max_ms": 645.4
+      },
+      "/api/v1/incidents": {
+        "n": 8,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 311.6,
+        "p95_ms": 484.0,
+        "max_ms": 484.0
+      },
+      "/api/v1/intake/batches": {
+        "n": 8,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 316.8,
+        "p95_ms": 545.8,
+        "max_ms": 545.8
+      },
+      "/api/v1/intake/reconciliation": {
+        "n": 8,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 453.5,
+        "p95_ms": 681.6,
+        "max_ms": 681.6
+      },
+      "/api/v1/integrations/connections": {
+        "n": 8,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 407.3,
+        "p95_ms": 563.7,
+        "max_ms": 563.7
+      },
+      "/api/v1/interventions": {
+        "n": 7,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 307.7,
+        "p95_ms": 440.1,
+        "max_ms": 440.1
+      },
+      "/api/v1/leadership/reviews": {
+        "n": 15,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 289.0,
+        "p95_ms": 448.0,
+        "max_ms": 481.1
+      },
+      "/api/v1/leadership/scenarios": {
+        "n": 8,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 295.2,
+        "p95_ms": 512.8,
+        "max_ms": 512.8
+      },
+      "/api/v1/portfolio/signals": {
+        "n": 7,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 1092.1,
+        "p95_ms": 1276.3,
+        "max_ms": 1276.3
+      },
+      "/api/v1/portfolio/summary": {
+        "n": 15,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 1051.0,
+        "p95_ms": 1197.3,
+        "max_ms": 1223.7
+      },
+      "/api/v1/workforce/coverage": {
+        "n": 7,
+        "errors": 0,
+        "non_2xx": 0,
+        "p50_ms": 382.2,
+        "p95_ms": 477.6,
+        "max_ms": 477.6
+      },
+      "_all": {
+        "n": 120,
+        "non_2xx": 0,
+        "p50_ms": 382.0,
+        "p95_ms": 1094.2,
+        "max_ms": 1276.3,
+        "mean_ms": 447.2
+      }
+    }
+  },
+  "mixed_workload": {
+    "writes": [
+      {
+        "path": "integrations/sync",
+        "status": 202,
+        "ms": 992.4
+      },
+      {
+        "path": "leadership/reviews",
+        "status": 201,
+        "ms": 1505.9
+      },
+      {
+        "path": "investigations/investigations",
+        "status": 202,
+        "ms": 363.4
+      }
+    ],
+    "reads_latency": {
+      "n": 120,
+      "non_2xx": 0,
+      "p50_ms": 358.2,
+      "p95_ms": 1301.4,
+      "max_ms": 1500.1,
+      "mean_ms": 481.0
+    },
+    "background": {
+      "sync_state": "succeeded",
+      "rows": 14,
+      "seconds_to_complete": 0.1
+    }
+  },
+  "dataset": {
+    "/api/v1/incidents": 1051,
+    "/api/v1/cases": 360,
+    "offerings": 6
+  },
+  "process_memory": {
+    "postgres.exe": {
+      "processes": 13,
+      "working_set_mb_total": 324.2
+    },
+    "python.exe": {
+      "processes": 6,
+      "working_set_mb_total": 221.7
+    },
+    "node.exe": {
+      "processes": 1,
+      "working_set_mb_total": 156.0
+    }
+  },
+  "python": "3.12.10",
+  "cpu_count": 16
+}

@@ -7,8 +7,8 @@
 | Authority | [Discussion #12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12); authorized by the P10 closure acceptance ([#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11)) |
 | Status | Qualification evidence recorded offline (developer-executed). Submitted for review. **The owner-signed go/no-go is the owner's decision**; section 9 gives the evidence-based recommendation. |
 | Branch / base | `p11-enterprise-qualification` → `main` at accepted P10 closure `0cf60be` (accepted P10 main `c2d24b0`) |
-| **Tested commit** | `{{TESTED}}` (`docs/evidence/p11/TESTED_COMMIT`) |
-| Repomix | `docs/evidence/p11/repomix-p11-{{SHORT}}.xml` · SHA-256 `{{SHA}}` ({{FILES}} files, security check clean) |
+| **Tested commit** | `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` (`docs/evidence/p11/TESTED_COMMIT`) |
+| Repomix | `docs/evidence/p11/repomix-p11-bd6b1dd.xml` · SHA-256 `9cb3aba7dd611dc532ba0cb83d22e5df0d69cbdf24842243dce1edc4e55ad3d9` (357 files, security check clean) |
 | Migration chain | `0001` → `0011_p10`, unchanged. P11 adds no migration, application module, route, screen, role or business rule. |
 | Environment | Single Windows host (16 logical CPUs): PostgreSQL 17, FastAPI API, durable worker, Next.js production build, Python 3.12. Synthetic data only. |
 
@@ -151,7 +151,7 @@ The owner signs the go/no-go. This report makes no production or commercial clai
 | Item | Value |
 |---|---|
 | Predecessor | Accepted P10 main `c2d24b0`; closure `0cf60be` |
-| Tested commit | `{{TESTED}}` |
+| Tested commit | `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` |
 | Changed paths since the predecessor (runtime) | `backend/tests/test_p11_qualification.py`, `backend/tools/qualify_performance.py`, `backend/tools/qualify_recovery.py`, `scripts/ui/specs/p11.json` (no application code) |
 | Result ledger | `docs/p11/P11_ACCEPTANCE_LEDGER.csv` |
 | Gate | `phase-check p11` (publication flag unset): `RESULT tests=0 typecheck=0 stack=0 journey=0` |

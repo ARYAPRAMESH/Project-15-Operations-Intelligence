@@ -1,0 +1,49 @@
+{
+  "captured_at": "2026-12-30T09:43:26Z",
+  "source": "p15_dev",
+  "target": "p15_restore",
+  "targets": "no RTO/RPO targets approved; durations are observations only",
+  "backup": {
+    "format": "pg_dump custom",
+    "bytes": 1134329,
+    "sha256": "66fdf4e6ec9fe354eae38f11f69640fac5a8d629f9bbaf526b72033f8b2273fa",
+    "seconds": 1.46
+  },
+  "restore": {
+    "seconds": 3.48,
+    "revision_source": "0011_p10",
+    "revision_restored": "0011_p10"
+  },
+  "reconciliation": {
+    "tables": 67,
+    "rows_total": 13249,
+    "table_count_diffs": {},
+    "org_scoped_tables": 56,
+    "per_org_diffs": [],
+    "audit_equal": true,
+    "audit": {
+      "count": 50,
+      "max_id": 50,
+      "digest": "b68a2b05d397a5ea8fc357220c5bd5f2"
+    },
+    "triggers_equal": true,
+    "trigger_count": 11
+  },
+  "replay": {
+    "sync_state": "succeeded",
+    "counts": {
+      "seen": 1050,
+      "accepted": 0,
+      "rejected": 1,
+      "replayed": 1049,
+      "historical": 0,
+      "conflicting": 0
+    },
+    "jobs_processed": 1,
+    "jobs_still_pending": 0,
+    "seconds": 6.05
+  },
+  "source_untouched_by_replay": true,
+  "observed_recovery_seconds": 10.99,
+  "result": "PASS"
+}
