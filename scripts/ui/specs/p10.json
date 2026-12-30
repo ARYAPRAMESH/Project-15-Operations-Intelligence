@@ -1,0 +1,17 @@
+{"base":"http://127.0.0.1:3000","api":"http://127.0.0.1:8000","steps":[
+ {"name":"p10-list","persona":"manager@demo","org":"demo","path":"/publications","expect":["Governed publications","synthetic target","Awaiting approval","Result unknown","Verified at target","INC4001","INC4046","Request a publication"],"forbid":["Publication is disabled"]},
+ {"name":"p10-request","persona":"manager@demo","org":"demo","path":"/publications","actions":[{"select":"select[name=connection_id]","value":{"label":"Synthetic ServiceNow · incidents · incident"}},{"fill":"input[name=target_id]","value":"INC4032"},{"fill":"textarea[name=note]","value":"Synthetic note: invoice triage review scheduled with the service owner."},{"click":"button:has-text(\"Request approval\")"},{"waitFor":"Exact payload under approval"}],
+  "expect":["Publication requested","Awaiting approval","Canonical SHA-256","INC4032","Add work note (only permitted action)","Approval needs a second person"],"forbid":["Approve this exact note","Send to synthetic target"]},
+ {"name":"p10-approve-keyboard","persona":"manager2@demo","org":"demo","path":"/publications","actions":[{"click":"table a:has-text(\"INC4032\")"},{"waitFor":"Approve this exact note and target"},{"focus":"select[name=hours]"},{"press":"Tab"},{"press":"Enter"},{"waitFor":"Approved for this exact content"}],
+  "expect":["Valid","Bound to this payload hash","You approved this publication, so another authorized person must send it"],"forbid":["Send to synthetic target"]},
+ {"name":"p10-send-verified","persona":"manager@demo","org":"demo","path":"/publications","actions":[{"click":"table a:has-text(\"INC4032\")"},{"waitFor":"Send to synthetic target"},{"click":"button:has-text(\"Send to synthetic target\")"},{"waitFor":"Dispatch queued"},{"wait":8000},{"goto":"/publications"},{"click":"table a:has-text(\"INC4032\")"},{"waitFor":"Execution log"}],
+  "expect":["Verified at target","Acknowledged and read back","read back","observed digest matches the approved hash"],"forbid":["Send to synthetic target","Result unknown"]},
+ {"name":"p10-unknown","persona":"manager@demo","org":"demo","path":"/publications","actions":[{"click":"table a:has-text(\"INC4046\")"},{"waitFor":"Execution log"}],
+  "expect":["Result unknown. This is not a success.","No acknowledgement came back","Read back from target"],"forbid":["Verified at target","Send to synthetic target"]},
+ {"name":"p10-reconcile","persona":"manager@demo","org":"demo","path":"/publications","actions":[{"click":"table a:has-text(\"INC4046\")"},{"waitFor":"Read back from target"},{"click":"button:has-text(\"Read back from target\")"},{"waitFor":"Reconciliation recorded"}],
+  "expect":["Reconciliation recorded: verified","Verified at target","read back","observed digest matches"],"forbid":["Result unknown. This is not a success."]},
+ {"name":"p10-auditor-readonly","persona":"auditor@demo","org":"demo","path":"/publications","expect":["Governed publications","INC4001"],"forbid":["Request a publication","Approve this exact note"]},
+ {"name":"p10-lead-denied","persona":"lead.identity@demo","org":"demo","path":"/publications","expect":["Unable to load"],"forbid":["INC4001"]},
+ {"name":"p10-leadership-denied","persona":"leader@demo","org":"demo","path":"/publications","expect":["Unable to load"],"forbid":["INC4001"]},
+ {"name":"p10-other-org","persona":"manager@other","org":"other","path":"/publications","expect":["Governed publications","No publications yet"],"forbid":["INC4001","INC4032"]}
+]}

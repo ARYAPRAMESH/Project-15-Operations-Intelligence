@@ -1,0 +1,358 @@
+[
+  {
+    "name": "p10-list",
+    "persona": "manager@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Governed publications",
+        "ok": true
+      },
+      {
+        "expect": "synthetic target",
+        "ok": true
+      },
+      {
+        "expect": "Awaiting approval",
+        "ok": true
+      },
+      {
+        "expect": "Result unknown",
+        "ok": true
+      },
+      {
+        "expect": "Verified at target",
+        "ok": true
+      },
+      {
+        "expect": "INC4001",
+        "ok": true
+      },
+      {
+        "expect": "INC4046",
+        "ok": true
+      },
+      {
+        "expect": "Request a publication",
+        "ok": true
+      },
+      {
+        "forbid": "Publication is disabled",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications"
+  },
+  {
+    "name": "p10-request",
+    "persona": "manager@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Publication requested",
+        "ok": true
+      },
+      {
+        "expect": "Awaiting approval",
+        "ok": true
+      },
+      {
+        "expect": "Canonical SHA-256",
+        "ok": true
+      },
+      {
+        "expect": "INC4032",
+        "ok": true
+      },
+      {
+        "expect": "Add work note (only permitted action)",
+        "ok": true
+      },
+      {
+        "expect": "Approval needs a second person",
+        "ok": true
+      },
+      {
+        "forbid": "Approve this exact note",
+        "ok": true
+      },
+      {
+        "forbid": "Send to synthetic target",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications/1d9b6d99-e088-4d42-8c42-9f667b045209?ok=Publication%20requested.%20A%20second%20authorized%20person%20must%20approve%20the%20exact%20content%20and%20target."
+  },
+  {
+    "name": "p10-approve-keyboard",
+    "persona": "manager2@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Valid",
+        "ok": true
+      },
+      {
+        "expect": "Bound to this payload hash",
+        "ok": true
+      },
+      {
+        "expect": "You approved this publication, so another authorized person must send it",
+        "ok": true
+      },
+      {
+        "forbid": "Send to synthetic target",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications/1d9b6d99-e088-4d42-8c42-9f667b045209?ok=Approved%20for%20this%20exact%20content%20and%20target.%20It%20is%20revalidated%20again%20when%20sent."
+  },
+  {
+    "name": "p10-send-verified",
+    "persona": "manager@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Verified at target",
+        "ok": true
+      },
+      {
+        "expect": "Acknowledged and read back",
+        "ok": true
+      },
+      {
+        "expect": "read back",
+        "ok": true
+      },
+      {
+        "expect": "observed digest matches the approved hash",
+        "ok": true
+      },
+      {
+        "forbid": "Send to synthetic target",
+        "ok": true
+      },
+      {
+        "forbid": "Result unknown",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications/1d9b6d99-e088-4d42-8c42-9f667b045209"
+  },
+  {
+    "name": "p10-unknown",
+    "persona": "manager@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Result unknown. This is not a success.",
+        "ok": true
+      },
+      {
+        "expect": "No acknowledgement came back",
+        "ok": true
+      },
+      {
+        "expect": "Read back from target",
+        "ok": true
+      },
+      {
+        "forbid": "Verified at target",
+        "ok": true
+      },
+      {
+        "forbid": "Send to synthetic target",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications/23f33abf-bd3d-4070-b834-26f7633cae3c"
+  },
+  {
+    "name": "p10-reconcile",
+    "persona": "manager@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Reconciliation recorded: verified",
+        "ok": true
+      },
+      {
+        "expect": "Verified at target",
+        "ok": true
+      },
+      {
+        "expect": "read back",
+        "ok": true
+      },
+      {
+        "expect": "observed digest matches",
+        "ok": true
+      },
+      {
+        "forbid": "Result unknown. This is not a success.",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications/23f33abf-bd3d-4070-b834-26f7633cae3c?ok=Reconciliation%20recorded%3A%20verified."
+  },
+  {
+    "name": "p10-auditor-readonly",
+    "persona": "auditor@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Governed publications",
+        "ok": true
+      },
+      {
+        "expect": "INC4001",
+        "ok": true
+      },
+      {
+        "forbid": "Request a publication",
+        "ok": true
+      },
+      {
+        "forbid": "Approve this exact note",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications"
+  },
+  {
+    "name": "p10-lead-denied",
+    "persona": "lead.identity@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Unable to load",
+        "ok": true
+      },
+      {
+        "forbid": "INC4001",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications"
+  },
+  {
+    "name": "p10-leadership-denied",
+    "persona": "leader@demo",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Unable to load",
+        "ok": true
+      },
+      {
+        "forbid": "INC4001",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications"
+  },
+  {
+    "name": "p10-other-org",
+    "persona": "manager@other",
+    "path": "/publications",
+    "checks": [
+      {
+        "expect": "Governed publications",
+        "ok": true
+      },
+      {
+        "expect": "No publications yet",
+        "ok": true
+      },
+      {
+        "forbid": "INC4001",
+        "ok": true
+      },
+      {
+        "forbid": "INC4032",
+        "ok": true
+      },
+      {
+        "desktop_no_horizontal_overflow": true
+      },
+      {
+        "narrow_no_page_overflow": true
+      }
+    ],
+    "ok": true,
+    "status": 200,
+    "url": "/publications"
+  }
+]

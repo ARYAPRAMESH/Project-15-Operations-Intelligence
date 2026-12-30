@@ -1,0 +1,1 @@
+PASS: p10-disabled-list (manager@demo /publications)

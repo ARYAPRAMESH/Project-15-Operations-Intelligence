@@ -1,0 +1,53 @@
+test_requester_may_dispatch_and_revoked_authority_cannot_be_reused (tests.test_p10_findings.Dev005AuthorityConditions.test_requester_may_dispatch_and_revoked_authority_cannot_be_reused) ... {"event": "http_request", "correlation_id": "152b5e46-9245-47f8-9e05-4deced4227e5", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 300}
+ok
+test_disabled_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_disabled_after_begin_send_sends_nothing) ... {"event": "http_request", "correlation_id": "c3cf4d2b-bb78-4195-95d1-8ad3fbef7cf0", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 74}
+ok
+test_expired_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_expired_after_begin_send_sends_nothing) ... {"event": "http_request", "correlation_id": "4301fb2d-f42b-4701-992b-67fccded2775", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 33}
+ok
+test_lease_lost_after_begin_send_stale_worker_cannot_send (tests.test_p10_findings.Find001DispatchBoundary.test_lease_lost_after_begin_send_stale_worker_cannot_send) ... {"event": "http_request", "correlation_id": "05ea6e8a-0e41-4e97-b14c-4633a870ef74", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 26}
+ok
+test_revocation_after_effect_is_represented_accurately (tests.test_p10_findings.Find001DispatchBoundary.test_revocation_after_effect_is_represented_accurately) ... {"event": "http_request", "correlation_id": "defbf72e-8cb6-4c17-8345-9fedb3d04e9f", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 64}
+ok
+test_revoked_after_begin_send_sends_nothing (tests.test_p10_findings.Find001DispatchBoundary.test_revoked_after_begin_send_sends_nothing) ... {"event": "http_request", "correlation_id": "818f3eaa-17bd-47ff-a5af-5d33b9d0bd8e", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 33}
+ok
+test_acknowledgement_persistence_failure_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_acknowledgement_persistence_failure_on_final_attempt_is_unknown) ... {"event": "http_request", "correlation_id": "ea71ea1e-5573-4034-b129-03a47049d304", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 77}
+ok
+test_read_back_persistence_failure_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_read_back_persistence_failure_on_final_attempt_is_unknown) ... {"event": "http_request", "correlation_id": "97a14662-40f1-4999-91da-60e38402b779", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 27}
+ok
+test_retry_budget_exhausted_before_send_is_confirmed_unsent (tests.test_p10_findings.Find002TerminalWorkerLoss.test_retry_budget_exhausted_before_send_is_confirmed_unsent) ... {"event": "http_request", "correlation_id": "72d5b7d4-863b-463d-984a-eaf1c25ceec8", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 30}
+ok
+test_worker_lost_after_send_on_final_attempt_is_unknown (tests.test_p10_findings.Find002TerminalWorkerLoss.test_worker_lost_after_send_on_final_attempt_is_unknown) ... {"event": "http_request", "correlation_id": "d768a525-2500-499e-8b36-78ef084e829c", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 30}
+ok
+test_worker_lost_before_send_on_final_attempt_is_confirmed_unsent (tests.test_p10_findings.Find002TerminalWorkerLoss.test_worker_lost_before_send_on_final_attempt_is_confirmed_unsent) ... {"event": "http_request", "correlation_id": "529e96ea-eef1-437f-a034-78cee875cbec", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 26}
+ok
+test_absence_cannot_be_recorded_while_a_stale_worker_could_still_send (tests.test_p10_findings.Find003ManualReconciliation.test_absence_cannot_be_recorded_while_a_stale_worker_could_still_send) ... {"event": "http_request", "correlation_id": "f80036b9-1258-455f-bfac-31d563c70a72", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 82}
+ok
+test_manual_attestation_is_independent_and_qualified (tests.test_p10_findings.Find003ManualReconciliation.test_manual_attestation_is_independent_and_qualified) ... {"event": "http_request", "correlation_id": "dc190980-33ff-4e1c-b9bd-4847d0dba125", "route": "/api/v1/admin/memberships", "status": 201, "elapsed_ms": 24}
+ok
+test_manual_verified_is_refused_when_read_back_shows_no_effect (tests.test_p10_findings.Find003ManualReconciliation.test_manual_verified_is_refused_when_read_back_shows_no_effect) ... {"event": "http_request", "correlation_id": "e49b9455-e43c-47db-bf81-e030f70e9c5f", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 36}
+ok
+test_manual_verified_is_refused_when_target_holds_different_content (tests.test_p10_findings.Find003ManualReconciliation.test_manual_verified_is_refused_when_target_holds_different_content) ... {"event": "http_request", "correlation_id": "cefdb615-1f67-4175-9aff-d588e125ec23", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 33}
+ok
+test_connection_change_between_creation_and_approval_is_not_adopted (tests.test_p10_findings.Find004FreshnessAndEligibility.test_connection_change_between_creation_and_approval_is_not_adopted) ... {"event": "http_request", "correlation_id": "16ed8f42-697f-4eca-846a-daf4d6fc4f9d", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 82}
+ok
+test_connection_stale_after_approval_blocks_dispatch (tests.test_p10_findings.Find004FreshnessAndEligibility.test_connection_stale_after_approval_blocks_dispatch) ... {"event": "http_request", "correlation_id": "7d147c24-ea5d-42aa-ae59-94f3ef1a6a4a", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 26}
+ok
+test_intervention_cancelled_after_approval_blocks_dispatch_and_new_requests (tests.test_p10_findings.Find004FreshnessAndEligibility.test_intervention_cancelled_after_approval_blocks_dispatch_and_new_requests) ... {"event": "http_request", "correlation_id": "dc303f16-afd6-444b-bc66-74b09da17d0f", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 27}
+ok
+test_source_evidence_changed_after_approval_blocks_dispatch (tests.test_p10_findings.Find004FreshnessAndEligibility.test_source_evidence_changed_after_approval_blocks_dispatch) ... {"event": "http_request", "correlation_id": "af868ed2-152d-4ab5-aa2c-6f6f83a404e8", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 32}
+ok
+test_target_must_be_covered_by_the_connection_and_match_the_intervention (tests.test_p10_findings.Find004FreshnessAndEligibility.test_target_must_be_covered_by_the_connection_and_match_the_intervention) ... {"event": "http_request", "correlation_id": "a54e7c1b-6c04-4837-9a4c-605c8f939ae9", "route": "/api/v1/publication/intents", "status": 422, "elapsed_ms": 17}
+ok
+test_acknowledgement_with_disagreeing_read_back_is_not_success (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_acknowledgement_with_disagreeing_read_back_is_not_success) ... {"event": "http_request", "correlation_id": "7a029e53-bc6a-41ca-bf96-92c566992296", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 81}
+ok
+test_different_keys_same_intent_concurrently_one_attempt (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_different_keys_same_intent_concurrently_one_attempt) ... {"event": "http_request", "correlation_id": "73db61a4-eff5-4d29-a11f-36bfc5060d09", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 96}
+ok
+test_same_key_across_intents_concurrently_conflicts (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_same_key_across_intents_concurrently_conflicts) ... {"event": "http_request", "correlation_id": "aff239a7-47b7-42da-8c64-e0d3f4f1dc89", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 36}
+ok
+test_same_key_same_intent_concurrently_replays (tests.test_p10_findings.Find005ConcurrencyAndOutcome.test_same_key_same_intent_concurrently_replays) ... {"event": "http_request", "correlation_id": "6268a494-67e7-4cbf-8cab-456a044f7ac0", "route": "/api/v1/publication/intents", "status": 201, "elapsed_ms": 28}
+ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 15.765s
+
+OK

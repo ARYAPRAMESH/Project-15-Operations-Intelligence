@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from app.db import engine
 
-EXPECTED_REVISION = "0010_p09"
+EXPECTED_REVISION = "0011_p10"
 POLICY_VERSION = "rbac-v1"
 SEED_NS = uuid.UUID("7b0c6c2e-15a1-4c1e-9f15-000000000015")
 
@@ -35,7 +35,8 @@ ROLE_CAPS = {
                            "interventions.read", "interventions.manage", "improvement.read",
                            "improvement.manage", "outcomes.approve", "workforce.read", "workforce.named",
                            "workforce.request", "workforce.approve", "scenarios.manage", "scenarios.read", "reviews.read",
-                           "reviews.manage", "quality.read", "ai.status", "integrations.read"},
+                           "reviews.manage", "quality.read", "ai.status", "integrations.read",
+                           "publication.read", "publication.request", "publication.approve"},
     "offering_lead": {"registry.read", "records.read", "portfolio.read", "findings.read", "interventions.read",
                       "interventions.update", "improvement.read", "workforce.read", "workforce.named",
                       "workforce.request"},
@@ -43,7 +44,7 @@ ROLE_CAPS = {
                    "scenarios.read", "improvement.read"},
     "auditor": {"audit.read", "registry.read", "records.read", "portfolio.read", "findings.read",
                 "interventions.read", "improvement.read", "reviews.read", "quality.read", "integrations.read",
-                "ai.status", "system.read"},
+                "ai.status", "system.read", "publication.read"},
 }
 ROLE_LABELS = {"org_admin": "Organization administrator", "data_steward": "Data steward",
                "operations_manager": "Operations manager", "offering_lead": "Offering lead",
