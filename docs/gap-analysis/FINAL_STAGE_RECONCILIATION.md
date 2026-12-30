@@ -1,33 +1,87 @@
 # Final-Stage Gap Analysis and Correction Decision
 
-**Status:** NOT YET REVIEWED  
-**Project:** <project>  
-**Actual final implementation stage / GitHub authority:** <stage name and URL; do not assume a phase number>  
-**Final tested commit / Repomix checksum:** <exact values>  
-**Review owner and date:** <name / date>
+**Status:** SUBMITTED FOR REVIEW (developer assessment; owner decisions pending)
+**Project:** Project 15 — Operations Intelligence Platform
+**Actual final implementation stage / GitHub authority:** P11 — Enterprise Qualification, [discussion #12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12), authorized by the P10 closure acceptance on [#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11)
+**Final tested commit / Repomix checksum:** `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` / `9cb3aba7dd611dc532ba0cb83d22e5df0d69cbdf24842243dce1edc4e55ad3d9` (`docs/evidence/p11/repomix-p11-bd6b1dd.xml`, 357 files)
+**Review owner and date:** Arya (FDE engineer), 2026-12-30; reviewer and owner disposition pending
 
-> This document is an assessment record, not permission to alter code. Complete the final approved implementation stage before proposing a subsequent correction package.
+> This document is an assessment record, not permission to alter code. No correction is implemented here. Any correction needs its own approval and gets no automatic phase number.
+
+## Phase authority and accepted baselines
+
+| Phase | Disposition | Accepted main |
+|---|---|---|
+| P00–P08 | Accepted (closures recorded in each phase folder) | — |
+| P09 | PASS WITH ACCEPTED LIMITATIONS | `983860b` (closure `78fb335`) |
+| P10 | PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY | `c2d24b0` (closure `0cf60be`) |
+| P11 | Submitted | tested `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` |
+
+P10 stays **disabled** in every P11 run. Live publication is unauthorized.
 
 ## Scope verification
 
-- Approved functional and UI requirements delivered and tested: <links/results>
-- Open blocking defects / safety concerns: <must already be resolved or explicitly blocked; never defer>
-- Outstanding non-blocking gap register entries: <IDs>
+* Approved functional and UI requirements delivered and tested: P11-I01, S01, P01 (recorded), R01 and U01 (`docs/p11/P11_PHASE_REPORT.md`). Cumulative regression is 157/157; the walkthrough is 19/19 at two widths.
+* **Reviewed role journeys:** steward, manager, offering lead, leadership, auditor, admin and other organization (P11-U01).
+* **Open blocking acceptance defects: none.** P11-FIND-001 (a vacuous route-coverage guard in the qualification test) was found during reconciliation, corrected and re-verified.
+* **Open security or integrity concerns:** none are new. The previously recorded production blockers below are retained, contained and not waived.
 
-## Consolidated gap disposition
+## 1. Production blockers and dependencies (not deferrable to "optional")
 
-| Gap ID | User / business impact | Observed evidence | Duplicate or already delivered? | Proposed disposition | Effort / risk | Owner decision |
-|---|---|---|---|---|---|---|
-| <ID> | <value> | <URL/commit> | <YES/NO> | <CLOSE / DEFER / PROPOSE CORRECTION> | <evidence-based> | <PENDING> |
+| ID | Area | Why it blocks real-data use | Containment today | Owner decision |
+|---|---|---|---|---|
+| P15-GAP-0009 | Workforce evidence integrity | No uniqueness or overlap rules on roster and skills | Synthetic fixtures only | Q1–Q4 pending |
+| P07-L16 | Named workforce retention | Retention policy not implemented | Synthetic named data; exports expire after 24 h | Retention period pending |
+| P15-GAP-0008 | Workforce disclosure | Small-group values visible to aggregate viewers | Minimum correction approach prepared, not implemented | Approve correction |
+| P15-GAP-0016 | P09 database tenant integrity | Two P09 relationships lack composite constraints | Application-level scoping | Approve correction |
+| P01-L3 / P01-L4 | Identity and CSRF | No real OIDC; CSRF not production-qualified | Synthetic identity only | Identity provider decision |
+| P00-L1 | Deployment | No container or multi-host qualification | Single-host evidence only | Pilot environment |
+| P11-Q1 | Targets | No approved p95, RTO or RPO | Observed values recorded only | Approve targets |
 
-## Optional post-final-stage correction proposal
+## 2. Accepted limitations retained (no change)
 
-- Business outcome and approved scope: <bounded description>
-- Excluded items: <explicit>
-- Architecture, data model, API and authorization impacts: <assessed; default NONE>
-- Implementation owner / review authority: <names>
-- Acceptance checks and regression: <identifiers and evidence>
-- Authorization GitHub discussion / decision: <explicit signed-off link>
-- **No implementation until approved. No default new numbered phase.**
+P00-L2, P02-L5, P03-L6, P03-L7, P04-L8, P04-L9, P05-L10, P05-L11, P06-L12, P06-L13, P06-L14, P07-L15, P07-L17, P08-L18, P08-L19, P09-L20, P09-L21, P10-L22, P10-L23, and the new **P11-L24** (single host; no CPU sampling; no live-source downtime run). Deviations P06-DEV-001, P07-DEV-002 and P08-DEV-003 are retained; P09-DEV-004 and P10-DEV-005 are accepted.
 
-Operations Intelligence plan reference · P11 is currently the final stage. Confirm the actual authorized phase and source fingerprint when the review is performed. There are no assessed gap entries or approved corrective actions in this starter.
+## 3. Consolidated non-blocking gap disposition (ranked)
+
+The ranking is by user and business impact, then effort. The maturation workstreams refer to `docs/product-maturation/ENTERPRISE_PRODUCT_MATURATION_PROPOSAL.md` (direction accepted for research and planning only).
+
+| Rank | Gap ID | User / business impact | Observed evidence | Duplicate or already delivered? | Proposed disposition | Effort / risk | Owner decision |
+|---|---|---|---|---|---|---|---|
+| 1 | P15-GAP-0021 | Business users see developer terms; information density | P09 product assessment | Related to 0011 | PROPOSE CORRECTION (maturation: visualization and UX) | Medium / low | PENDING |
+| 2 | P15-GAP-0017 | Every role lands on the same Home; leadership needs a five-minute view | P09 product assessment | Overlaps 0011 | PROPOSE CORRECTION (maturation: leadership experience) | Medium / low | PENDING |
+| 3 | P15-GAP-0019 | No forward links from signals to investigation and decision | P09 product assessment | No | PROPOSE CORRECTION (maturation: journey continuity) | Low / low | PENDING |
+| 4 | P15-GAP-0011 | Leadership centre is link-heavy | P08 | Merge with 0017 and 0021 | Merge into ranks 1–2 | — | PENDING |
+| 5 | P15-GAP-0012..0015 | Onboarding of organization, schedules, mapping and workforce is developer-dependent | P09 onboarding assessment | No | PROPOSE CORRECTION (maturation: onboarding) | High / medium | PENDING |
+| 6 | P15-GAP-0024 | Abandoned publication attempts settle only on access | P10 | No | DEFER until P10 is operationally qualified (P10 disabled) | Low / low | PENDING |
+| 7 | P15-GAP-0020 | A missing grant reads as an error | P09 | No | PROPOSE CORRECTION (presentation only) | Low / low | PENDING |
+| 8 | P15-GAP-0018 | Navigation grouping follows delivery order | P09 | No | PROPOSE limited refinement | Low / low | PENDING |
+| 9 | P15-GAP-0003 | About 3 s wait during a database outage | P00 | No | PROPOSE CORRECTION (fail fast) | Low / low | PENDING |
+| 10 | P15-GAP-0004 | Uncached XLSX formula cells not flagged per cell | P02 | No | PROPOSE CORRECTION | Low / low | PENDING |
+| 11 | P15-GAP-0006 | Citation chip lacks record context | P04 | Related to 0021 | Merge into rank 1 | — | PENDING |
+| 12 | P15-GAP-0005 | Shortened chart labels | P03 | Related to 0021 | Merge into rank 1 | — | PENDING |
+| 13 | P15-GAP-0002 | Worker heartbeat time not shown | P00 | No | PROPOSE (presentation only) | Low / low | PENDING |
+| 14 | P15-GAP-0023 | Publication target typed as a number | P10 | No | DEFER (product experience review; no new relationship) | Low / low | PENDING |
+| 15 | P15-GAP-0010 | PDF export of reviews | P08 | No | Optional enhancement (CSV sufficient) | Medium / low | PENDING |
+| 16 | P15-GAP-0007 | Shutdown-time test resource warnings | P06, P10 | No | Retain for resource-lifecycle qualification (test cleanup, not runtime) | Low / low | PENDING |
+| 17 | P15-GAP-0001 | Lock file per developer platform | P00 | No | DEFER (developer environment) | Low / low | PENDING |
+| — | P15-GAP-0022 | No Workforce Manager role | P09 | — | Owner decision retained; no new role | — | PENDING |
+
+**Duplicate and retired IDs:**
+* P15-GAP-0011 is proposed to merge into 0017 and 0021.
+* 0005 and 0006 are proposed to merge into 0021.
+* Closed in place (retired from the open list):
+  * P01-FIND-001/002, P02-FIND-001..003, P03-FIND-001 and P04-FIND-001;
+  * P10-FIND-001..006, P10-Q1/Q2, P09-DEV-004 and P10-DEV-005;
+  * P11-FIND-001.
+* No ID is reused.
+
+## 4. Optional post-final-stage correction proposal
+
+* **Business outcome and approved scope:** none approved yet. Candidates are, first, the production-blocker corrections in section 1 (0008, 0009, 0016 and L16), then the ranked maturation items in section 3.
+* **Excluded items:** live publication, live ServiceNow write-back, live AI providers, external data transfer, credential configuration, new roles, and automated personnel decisions.
+* **Architecture, data model, API and authorization impacts:** NONE for this record. 0009 and 0016 would need additive constraints (forward migrations only).
+* **Implementation owner / review authority:** Arya / Product Lead.
+* **Acceptance checks and regression:** each correction reproduces first, then gets targeted tests and the cumulative suite (157 at P11).
+* **Authorization GitHub discussion / decision:** pending.
+* **No implementation until approved. No default new numbered phase.**

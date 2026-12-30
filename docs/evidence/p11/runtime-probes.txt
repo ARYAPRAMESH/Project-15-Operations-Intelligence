@@ -1,0 +1,20 @@
+# P11 runtime probes (2026-12-30T09:50:06Z); developer-executed on the local synthetic stack
+## Liveness and readiness
+GET /health/live  -> {"status":"alive"} [200]
+GET /health/ready -> {"status":"ready","schema_revision":"0011_p10"} [200]
+## Correlation
+response X-Correlation-ID present: yes
+API log lines carrying that correlation id: 1
+error body carries correlation_id: yes
+## Log redaction (API and worker logs of this stack run)
+occurrences of the manager's session token: 0
+occurrences of local-demo-only: 0
+occurrences of synthetic-test-token: 0
+occurrences of Bearer : 0
+occurrences of Authorization: 0
+## Background worker restart
+worker process found: yes
+worker processes after stop: 0
+sync requested while the worker is down; state after 5 s: queued
+after worker restart: sync state succeeded in 5 s; jobs still queued or running: 0
+worker heartbeat age after restart (s): 2
