@@ -7,9 +7,10 @@
 | Phase post | [Discussion #11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11) |
 | Authorization | P10 **AUTHORIZED FOLLOWING SUCCESSFUL P09 BASELINE CLOSURE** ([P09 final acceptance](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/10)). Closure completed: [`../p09/P09_BASELINE_CLOSURE.md`](../p09/P09_BASELINE_CLOSURE.md), accepted main `983860b`, closure record merged as `78fb335`. |
 | Scope interpretation | The published P10 instructions only, with no expansion from the product research. One governed publication flow, **disabled by default**, exercised only against a **synthetic in-process target**. No live adapter, connection, credential or external write. The exact outbound scenario is submitted for maintainer acceptance: [`P10_OUTBOUND_SCENARIO.md`](P10_OUTBOUND_SCENARIO.md). |
-| Status | Implemented and validated offline (developer-executed). Awaiting phase review and the outbound scenario decision. |
+| Status | Reviewed: FUNCTIONAL DELIVERY SUBSTANTIALLY MET, BOUNDED VERIFICATION REQUIRED ([review](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11)). **Resubmitted with the bounded verification:** [`P10_REVIEW_RESPONSE.md`](P10_REVIEW_RESPONSE.md) (FIND-001..006 reproduced and corrected; tenant probes; DEV-005 conditions). The synthetic `add_work_note` scenario is accepted for bounded synthetic qualification only. |
+| **Final tested commit** | `{{TESTED}}` · Repomix `docs/evidence/p10/repomix-p10-{{SHORT}}.xml`, SHA-256 `{{SHA}}` ({{FILES}} files) · cumulative 152/152 · journey 10/10. The rows below describe the original submission at `103a25d`; its Repomix is retained. |
 | Branch / base | `p10-governed-automation` → base `main` `78fb335` |
-| **Tested commit** | `103a25dcf1d1a7b4c9315d25b6b6f174b392a7bb` (`docs/evidence/p10/TESTED_COMMIT`) |
+| **Tested commit (original submission)** | `103a25dcf1d1a7b4c9315d25b6b6f174b392a7bb` |
 | Repomix | `docs/evidence/p10/repomix-p10-103a25d.xml` · SHA-256 `eae5dca5b514d124c71d8e89f740b4699b16a265fc355f483b60a0dcc79fd13f` (328 files) |
 | Migration head | `0011_p10` |
 

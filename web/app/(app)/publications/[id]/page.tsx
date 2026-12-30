@@ -33,7 +33,8 @@ async function reconcile(f: FormData) {
   "use server";
   const id = String(f.get("id"));
   const method = String(f.get("method"));
-  const r = await api<any>(`/api/v1/publication/intents/${id}/reconcile`, { method: "POST", json: method === "manual" ? { method, outcome: f.get("outcome"), note: f.get("note"), source_id: f.get("source_id") || null } : { method } });
+  const r = await api<any>(`/api/v1/publication/intents/${id}/reconcile`, { method: "POST", json: method === "manual"
+    ? { method, outcome: f.get("outcome"), evidence_inspected: f.get("evidence_inspected"), note: f.get("note"), source_id: f.get("source_id") || null } : { method } });
   redirect(back(id, r, r.ok ? `Reconciliation recorded: ${r.data.outcome.replace(/_/g, " ")}.` : ""));
 }
 
@@ -57,6 +58,8 @@ export default async function Publication({ params, searchParams }: { params: Pr
       <Flash searchParams={searchParams} />
       {!p.enabled && <div className="alert alert-warn section" role="status"><Icon name="shield" /><div><b>Publication is disabled in this deployment.</b> Nothing can be sent or reconciled; the record stays readable and the approval can be revoked.</div></div>}
       {p.status === "unknown" && <div className="alert alert-bad section" role="alert"><Icon name="alert" /><div><b>Result unknown. This is not a success.</b> {PUB_HELP[last?.error_code] ?? ""} Reconcile below before any further dispatch.</div></div>}
+      {p.status === "attested" && <div className="alert alert-warn section" role="status"><Icon name="shield" /><div><b>Attested, not machine-verified.</b> An independent approver recorded that the note is at the target because it could not be read back. See the evidence below.</div></div>}
+      {p.eligibility && ["awaiting_approval", "approved"].includes(p.status) && <div className="alert alert-warn section" role="status"><Icon name="alert" /><div><b>Not eligible to send now</b> — {PUB_HELP[p.eligibility] ?? p.eligibility}</div></div>}
       {last?.state === "blocked" && p.status !== "unknown" && <div className="alert alert-warn section" role="status"><Icon name="alert" /><div><b>Last attempt blocked, nothing sent</b> — {PUB_HELP[last.error_code] ?? last.error_code}</div></div>}
       <div className="grid g-main section">
         <Card title="Exact payload under approval" sub={<>Canonical SHA-256 <span className="mono" style={{ wordBreak: "break-all" }}>{p.canonical_payload_hash}</span></>}>
@@ -96,11 +99,14 @@ export default async function Publication({ params, searchParams }: { params: Pr
           {p.status === "unknown" && p.enabled && <Card title="Reconcile unknown result">
             {p.can_request && <form action={reconcile}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="method" value="read_back" />
               <button className="btn btn-primary" type="submit"><Icon name="search" size={16} /> Read back from target</button></form>}
-            {p.can_approve && <form action={reconcile} className="form" style={{ marginTop: 10 }}>
+            {p.can_attest && <form action={reconcile} className="form" style={{ marginTop: 10 }}>
               <input type="hidden" name="id" value={p.id} /><input type="hidden" name="method" value="manual" />
-              <label className="field">Manual finding<select name="outcome"><option value="verified">Note is present at the target</option><option value="absent">Note is not at the target</option></select></label>
-              <label className="field">What was checked<input name="note" required minLength={10} maxLength={300} /></label>
-              <button className="btn" type="submit">Record manual reconciliation</button>
+              <p className="small muted" style={{ margin: 0 }}>Only when the target cannot be read back. Recorded as your attestation, never as machine-verified evidence.</p>
+              <label className="field">Attestation<select name="outcome"><option value="present">Note is present at the target</option><option value="absent">Note is not at the target</option></select></label>
+              <label className="field">Evidence inspected<input name="evidence_inspected" required minLength={5} maxLength={300} placeholder="e.g. ticket activity stream" /></label>
+              <label className="field">Target reference observed <span className="hint">Required if present</span><input name="source_id" maxLength={80} /></label>
+              <label className="field">Explanation<input name="note" required minLength={10} maxLength={300} /></label>
+              <button className="btn" type="submit">Record independent attestation</button>
             </form>}
           </Card>}
         </div>
@@ -110,15 +116,15 @@ export default async function Publication({ params, searchParams }: { params: Pr
           <thead><tr><th>Attempt</th><th>State</th><th>Detail</th><th>Fence</th><th>Source reference</th></tr></thead>
           <tbody>{attempts.length === 0 ? <tr><td colSpan={5} className="muted small">No dispatch attempts.</td></tr> : attempts.map((x) => (
             <tr key={x.id}><th scope="row">{fmtDate(x.created_at, true)}<span className="cell-sub">{x.requested_by_name}</span></th>
-              <td><PubBadge state={x.state} /></td><td className="small">{x.error_code ? (PUB_HELP[x.error_code] ?? x.error_code) : x.state === "succeeded" ? "Acknowledged and read back" : "—"}</td>
+              <td><PubBadge state={x.state} /></td><td className="small">{x.error_code ? (PUB_HELP[x.error_code] ?? x.error_code) : x.state === "succeeded" ? "Acknowledged and read back" : x.state === "attested" ? "Attested by independent check" : "—"}</td>
               <td className="num">{x.fence ?? "—"}</td><td className="mono small">{x.source_ref ?? "—"}</td></tr>))}</tbody>
         </table></div>
         {receipts.length > 0 && <div className="table-wrap"><table className="data">
           <thead><tr><th>Reconciliation</th><th>Method</th><th>Outcome</th><th>Evidence</th></tr></thead>
           <tbody>{receipts.map((x, i) => (
-            <tr key={i}><th scope="row">{fmtDate(x.verified_at, true)}<span className="cell-sub">{x.verified_by_name ?? "worker"}</span></th><td>{x.method.replace(/_/g, " ")}</td>
-              <td><Badge tone={x.outcome === "verified" ? "ok" : x.outcome === "absent" ? "warn" : "bad"}>{x.outcome}</Badge></td>
-              <td className="small">{x.observed_digest ? <>observed digest {x.observed_digest === x.expected_digest ? "matches" : "differs from"} the approved hash</> : x.note ?? "not present at target"}{x.source_id ? <> · <span className="mono">{x.source_id}</span></> : null}</td></tr>))}</tbody>
+            <tr key={i}><th scope="row">{fmtDate(x.verified_at, true)}<span className="cell-sub">{x.verified_by_name ?? "worker"}</span></th><td>{x.method === "manual" ? "human attestation" : x.method === "read_back" ? "machine read-back" : x.method.replace(/_/g, " ")}</td>
+              <td><Badge tone={x.outcome === "verified" ? "ok" : x.outcome.startsWith("attested") ? "violet" : x.outcome === "absent" ? "warn" : "bad"}>{x.outcome.replace(/_/g, " ")}</Badge></td>
+              <td className="small">{x.observed_digest ? <>observed digest {x.observed_digest === x.expected_digest ? "matches" : "differs from"} the approved hash</> : (x.method === "manual" ? `${x.evidence_inspected}: ${x.note}` : "not present at target")}{x.source_id ? <> · <span className="mono">{x.source_id}</span></> : null}</td></tr>))}</tbody>
         </table></div>}
       </Card>
     </>

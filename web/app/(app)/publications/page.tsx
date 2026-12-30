@@ -32,7 +32,7 @@ export default async function Publications({ searchParams }: { searchParams: Pro
         <Kpi label="Awaiting approval" value={count(["awaiting_approval"])} icon="clock" tone="amber" foot="Need a second authorized person" />
         <Kpi label="Approved, not sent" value={count(["approved", "dispatching"])} icon="check" foot="Approval expires; revalidated at send" />
         <Kpi label="Result unknown" value={count(["unknown"])} icon="alert" tone="rose" foot="Must be reconciled; never resent automatically" />
-        <Kpi label="Verified at target" value={count(["succeeded"])} icon="shield" tone="teal" foot="Confirmed by read-back or recorded check" />
+        <Kpi label="Verified at target" value={count(["succeeded"])} icon="shield" tone="teal" foot={`Machine read-back${count(["attested"]) ? ` · ${count(["attested"])} attested separately` : ""}`} />
       </div>
       <div className="grid g-main section">
         <Card flush title="Publications" sub="Newest first">

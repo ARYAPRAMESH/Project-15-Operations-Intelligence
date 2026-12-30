@@ -417,10 +417,10 @@ def seed_publications(conn):
     o = str(org_id("demo"))
     with engine.begin() as c:
         req, appr = principal_ctx(c, o, str(principal_id("manager@demo"))), principal_ctx(c, o, str(principal_id("manager2@demo")))
-        iv = str(c.execute(text("SELECT id FROM intervention WHERE org_id = :o ORDER BY created_at LIMIT 1"), {"o": o}).scalar_one())
+        iv = str(c.execute(text("SELECT id FROM intervention WHERE org_id = :o AND status = 'in_progress' ORDER BY created_at LIMIT 1"), {"o": o}).scalar_one())
         cid = str(c.execute(text("SELECT id FROM integration_connection WHERE org_id = :o AND table_name = 'incident'"), {"o": o}).scalar_one())
     for target, note, fault in (("INC4001", "Joint triage rota agreed with Finance Applications; first-line ERP posting errors now route to them.", None),
-                                ("INC4002", "Escalation contact for the identity sync backlog confirmed; follow-up review booked for next week.", "drop_ack")):
+                                ("INC4046", "Escalation contact for the invoice posting backlog confirmed; follow-up review booked for next week.", "drop_ack")):
         iid = pub.create_intent({"intervention_id": iv, "connection_id": cid, "target_id": target, "note": note}, ctx=req)["id"]
         with engine.connect() as c:
             row = pub._intent(c, o, iid)

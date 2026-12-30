@@ -34,18 +34,20 @@ class P10Publication(unittest.TestCase):
         cls.req, cls.appr = login("manager@demo"), login("manager2@demo")
         cls.lead, cls.aud, cls.other = login("lead.identity@demo"), login("auditor@demo"), login("manager@other", "other")
         with engine.connect() as c:
-            cls.intervention = str(c.execute(text("""SELECT i.id FROM intervention i JOIN organization o ON o.id = i.org_id
-                WHERE o.key = 'demo' ORDER BY i.created_at LIMIT 1""")).scalar_one())
+            cls.intervention, offering = [str(x) for x in c.execute(text("""SELECT i.id, i.offering_id FROM intervention i JOIN organization o ON o.id = i.org_id
+                WHERE o.key = 'demo' AND i.status = 'in_progress' ORDER BY i.created_at LIMIT 1""")).one()]
             cls.connection = str(c.execute(text("""SELECT ic.id FROM integration_connection ic JOIN organization o ON o.id = ic.org_id
                 WHERE o.key = 'demo' AND ic.table_name = 'incident' AND ic.provider = 'scripted' ORDER BY ic.created_at LIMIT 1""")).scalar_one())
             cls.targets = c.execute(text("""SELECT r.source_id FROM source_record r JOIN organization o ON o.id = r.org_id
-                WHERE o.key = 'demo' AND r.namespace = 'synthetic' AND r.record_type = 'incident' ORDER BY r.source_id LIMIT 12""")).scalars().all()
+                WHERE o.key = 'demo' AND r.namespace = 'synthetic' AND r.record_type = 'incident' AND r.offering_id = :of
+                ORDER BY r.source_id LIMIT 12"""), {"of": offering}).scalars().all()
         cls.n = 0
 
     @classmethod
     def tearDownClass(cls):
         os.environ.pop("P15_PUBLICATION_ENABLED", None)
         publication.FAULT["mode"] = None
+        engine.dispose()  # close pooled connections now rather than at interpreter exit (test cleanup, P15-GAP-0007)
 
     def setUp(self):
         os.environ["P15_PUBLICATION_ENABLED"] = "1"
@@ -92,7 +94,7 @@ class P10Publication(unittest.TestCase):
         self.assertEqual((again.status_code, again.json()["error"]["code"]), (409, "ALREADY_PUBLISHED"))
         with engine.connect() as c:
             actions = c.execute(text("SELECT action FROM audit_event WHERE target_id = :t ORDER BY id"), {"t": iid}).scalars().all()
-        for step in ("publication.intent.create", "publication.approve", "publication.dispatch.request", "publication.dispatch.send", "publication.dispatch.ack"):
+        for step in ("publication.intent.create", "publication.approve", "publication.dispatch.request", "publication.dispatch.send", "publication.dispatch.verified"):
             self.assertIn(step, actions)
 
     # -------------------------------------------------------------- P10-S01 wrong account, target, actor or changed content
@@ -212,19 +214,19 @@ class P10Publication(unittest.TestCase):
         attempt = self.dispatch(iid).json()["attempt_id"]
         with engine.begin() as c:
             job_a = jobs.claim(c, ["publication_dispatch"], owner="worker-A", lease_seconds=60)
-        started = publication.begin_send(attempt, job_a["id"], job_a["fence"])  # A commits "sending" and sends
-        intent, key = started
-        publication.TARGET.publish(engine.begin, key, intent["payload"])
-        with engine.begin() as c:  # A stalls past its lease; B reclaims the job
+        self.assertTrue(publication.begin_send(attempt, job_a["id"], job_a["fence"]))  # A commits "sending"
+        key = self.detail(iid)["effect_key"]
+        # A's request reaches the target, then A dies before recording anything (its send transaction never commits)
+        publication.TARGET.publish(engine.begin, key, self.detail(iid)["payload"])
+        with engine.begin() as c:  # B reclaims the job after A's lease expires
             c.execute(text("UPDATE job SET lease_until = now() - interval '1 second' WHERE id = :j"), {"j": job_a["id"]})
         self.assertEqual(len(drain()), 1)  # worker B: sees "sending", never resends, marks unknown
         self.assertEqual(self.detail(iid)["status"], "unknown")
-        with self.assertRaises(jobs.StaleFence):  # A comes back with its acknowledgement: cannot finalize
-            publication.finish_send(attempt, job_a["id"], job_a["fence"], {"kind": "ack", "source_id": "x"})
+        with self.assertRaises(jobs.StaleFence):  # A comes back: it can neither send nor finalize under its old fence
+            publication.send(attempt, job_a["id"], job_a["fence"])
         self.assertEqual(sink_rows(key), 1)  # one effective action
-        rc = post(f"/api/v1/publication/intents/{iid}/reconcile", self.appr, {"method": "manual", "outcome": "verified",
-                                                                                "note": "Work note present on the synthetic target"})
-        self.assertEqual(rc.json()["status"], "succeeded")
+        rc = post(f"/api/v1/publication/intents/{iid}/reconcile", self.req, {"method": "read_back"})
+        self.assertEqual(rc.json(), {"outcome": "verified", "status": "succeeded"})
         self.assertEqual([a["state"] for a in self.attempts(iid)["attempts"]], ["succeeded"])
 
     # -------------------------------------------------------------- P10-S02 revocation or disablement before send
