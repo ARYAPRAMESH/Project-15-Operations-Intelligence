@@ -5,10 +5,10 @@
 | Repository | https://github.com/ARYAPRAMESH/Project-15-Operations-Intelligence |
 | Phase | P11 — Enterprise Qualification (BR-021, BR-022, BR-024; VA-12, VA-14) |
 | Authority | [Discussion #12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12); authorized by the P10 closure acceptance ([#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11)) |
-| Status | Qualification evidence recorded offline (developer-executed). Submitted for review. **The owner-signed go/no-go is the owner's decision**; section 9 gives the evidence-based recommendation. |
+| Status | Final review: **PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY**; baseline closure authorized subject to the mandatory evidence reconciliation, now completed and submitted ([`P11_REVIEW_RESPONSE.md`](P11_REVIEW_RESPONSE.md)). **Owner readiness disposition:** synthetic demonstration GO; real-data read-only pilot NO-GO; production NO-GO; live AI and live publication NOT AUTHORIZED. |
 | Branch / base | `p11-enterprise-qualification` → `main` at accepted P10 closure `0cf60be` (accepted P10 main `c2d24b0`) |
-| **Tested commit** | `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` (`docs/evidence/p11/TESTED_COMMIT`) |
-| Repomix | `docs/evidence/p11/repomix-p11-bd6b1dd.xml` · SHA-256 `9cb3aba7dd611dc532ba0cb83d22e5df0d69cbdf24842243dce1edc4e55ad3d9` (357 files, security check clean) |
+| **Tested commit** | `{{TESTED}}` (`docs/evidence/p11/TESTED_COMMIT`). Supersedes the reviewed `bd6b1dd` after the mandatory evidence reconciliation: [`P11_REVIEW_RESPONSE.md`](P11_REVIEW_RESPONSE.md) |
+| Repomix | `docs/evidence/p11/repomix-p11-{{SHORT}}.xml` · SHA-256 `{{SHA}}` ({{FILES}} files, security check clean). Reviewed submission: `repomix-p11-bd6b1dd` · `9cb3aba7…d3d9` (357 files). |
 | Migration chain | `0001` → `0011_p10`, unchanged. P11 adds no migration, application module, route, screen, role or business rule. |
 | Environment | Single Windows host (16 logical CPUs): PostgreSQL 17, FastAPI API, durable worker, Next.js production build, Python 3.12. Synthetic data only. |
 
@@ -44,20 +44,20 @@ The earlier `p11-qualification` branch (tested `531ffa4`, PR #11) was prepared o
 | Before result | The guard that "fails if a new route is not covered" was vacuous, as was the "no write-back route" check. Two P10 ID routes (`/publication/intents/{iid}`, `/attempts`) were outside the sweep, yet the test passed. |
 | Classification | Confirmed current-phase defect in qualification evidence (no runtime behaviour affected) |
 | Correction | Routes come from `app.openapi()`. Each check asserts that it sees the delivered API, and every swept resource must exist. |
-| After result | Read sweep: **24/24** ID routes × 3 foreign roles → 403/404, with no ID echoed. Write sweep: **21** state-changing ID routes × 3 foreign roles → 403/404/422, and the demo organization's records are byte-identical before and after. The negative check (`reconciliation/after-guard-check.txt`) removes one route from each map, and the test now **fails**. |
+| After result | Read sweep: **24/24** ID routes × 3 foreign roles → 403/404, with no ID echoed. Write sweep: **21** state-changing ID routes (strengthened to valid payloads after review; see `P11_REVIEW_RESPONSE.md` 3.1). The negative check (`reconciliation/after-guard-check.txt`) removes one route from each map, and the test now **fails**. |
 | Disposition | Proposed closed |
 
 ## 3. Acceptance coverage
 
 | Check | Evidence | Result |
 |---|---|---|
-| **P11-I01** upload → investigation → approval → intervention → follow-up | `test_i01_cross_phase_trace` resolves the chain: approved outcome → frozen baseline plan (policy version) → improvement → intervention → decision → finding → investigation run (cut-off, policy) → evidence → source observations → committed import batches. Everything is in one organization, no evidence postdates the cut-off, each step is audited, and the chain is reachable through the API (manager) and read-only for the auditor. | **PASS** |
-| **P11-S01** cross-scope, revoked grants, provider failure, safe external disable | **HTTP:** read and write cross-organization sweeps (section 2); an unauthenticated call → 401. **Revoked grant:** ending the leadership grant refuses export download, reviews and portfolio on the next request, and restoring it restores access. **Export:** scoped and refused after revocation. **External disable:** source adapters expose only `describe`/`fetch`; write-back configurations are refused (`WRITE_NOT_PERMITTED`); no write-back route exists. Publication is disabled by default: its four effect-producing endpoints → 409 `PUBLICATION_DISABLED`, and its only target is the synthetic target. **Worker:** a queued publication is blocked at the boundary when disabled (P10 `test_s02_*`). **Provider failure:** P04-F01 deterministic fallback, plus journey step `p11-auditor-provider-degradation`. **Source:** P09-S01/F01 (expired auth, throttling, unavailable source → blocked, no partial commit). | **PASS** |
+| **P11-I01** upload → investigation → approval → intervention → follow-up | **Fresh journey** (`test_i01_fresh_business_journey`, added in the evidence reconciliation): a new upload is committed → an investigation cites that batch → review → decision → intervention completed → outcome submitted and approved by a second manager → traced back to the same batch. **Seeded trace:** `test_i01_cross_phase_trace` resolves the chain: approved outcome → frozen baseline plan (policy version) → improvement → intervention → decision → finding → investigation run (cut-off, policy) → evidence → source observations → committed import batches. Everything is in one organization, no evidence postdates the cut-off, each step is audited, and the chain is reachable through the API (manager) and read-only for the auditor. | **PASS** |
+| **P11-S01** cross-scope, revoked grants, provider failure, safe external disable | **HTTP:** read sweep (section 2) and the **valid-payload write sweep**: 21 routes × 4 foreign roles → 403/404 (never 422), a capability holder reaching the organization-scope 404 on each route, every org-scoped demo record unchanged, and an authorized same-organization control (13 × 2xx, 8 × 409 business state); see `P11_REVIEW_RESPONSE.md` 3.1; an unauthenticated call → 401. **Revoked grant:** ending the leadership grant refuses export download, reviews and portfolio on the next request, and restoring it restores access. **Export:** scoped and refused after revocation. **External disable:** source adapters expose only `describe`/`fetch`; write-back configurations are refused (`WRITE_NOT_PERMITTED`); no write-back route exists. Publication is disabled by default: its four effect-producing endpoints → 409 `PUBLICATION_DISABLED`, and its only target is the synthetic target. **Worker:** a queued publication is blocked at the boundary when disabled (P10 `test_s02_*`). **Provider failure:** P04-F01 deterministic fallback, plus journey step `p11-auditor-provider-degradation`. **Source:** P09-S01/F01 (expired auth, throttling, unavailable source → blocked, no partial commit). | **PASS** |
 | **P11-P01** representative concurrency and volume | Section 4. Recorded only; **no approved targets** (owner decision P11-Q1). | **RECORDED** |
 | **P11-R01** backup → isolated restore → replay | Section 5. Tool result **PASS**. No approved recovery target (P11-Q1). | **PASS** (observed) |
 | **P11-U01** multi-role walkthrough and final-stage gaps | 19/19 steps at 1440 px and 390 px (section 6). Gaps are reconciled in `docs/gap-analysis/FINAL_STAGE_RECONCILIATION.md`: **0 open acceptance defects**; production blockers listed separately from ranked non-blocking proposals. | **PASS** |
 | **API boundary** | Section 7: liveness and readiness, correlation, log redaction, background restart | **PASS** |
-| **Regression** | **157/157** backend tests (P00 2, P01 14, P02 18, P03 7, P04 10, P05 9, P06 9, P07 10, P08 12, P09 24, P10 37, P11 5); typecheck; production build; fresh stack | **PASS** |
+| **Regression** | **158/158** backend tests (P00 2, P01 14, P02 18, P03 7, P04 10, P05 9, P06 9, P07 10, P08 12, P09 24, P10 37, P11 6); typecheck; production build; fresh stack | **PASS** |
 
 ## 4. Observed performance baseline (P11-P01)
 
@@ -132,10 +132,13 @@ UI change in P11: **SKIP**. No screen was added or changed; only the walkthrough
 ## 8. Limitations, owner decisions and gaps
 
 * **P11-Q1 (owner decision, open):** no approved p95 latency, throughput, RTO or RPO targets exist. Values are recorded only; the earlier question in #12 remains open.
+* **Review dispositions:** P11-REV-001 (write qualification; P11 part met), P11-REV-002 (fresh journey; closed), P11-L25 (recovery content and isolation; production), P15-GAP-0025 (outcome self-approval; owner decision), P15-GAP-0007 retained.
 * **P11-L24 (new limitation):** a single-host local environment; CPU not sampled; no multi-host, pilot-environment or live-source downtime run. The figures describe this machine only.
 * **Gap analysis:** P11-FIND-001 is closed (above). P11-Q1 and P11-L24 are recorded. There are **no new non-blocking product gaps**. All retained gaps, limitations and production blockers stay as recorded (`docs/gap-analysis/FINAL_STAGE_RECONCILIATION.md`).
 
 ## 9. Evidence-based readiness recommendation (for the owner's go/no-go)
+
+**Owner decision recorded (P11 final review):** continued synthetic demonstration **GO**; real-data read-only pilot **NO-GO**; production deployment **NO-GO**; live AI provider activation and live external publication **NOT AUTHORIZED**. The table below is the developer recommendation it confirmed.
 
 | Decision | Recommendation | Basis |
 |---|---|---|
@@ -151,7 +154,7 @@ The owner signs the go/no-go. This report makes no production or commercial clai
 | Item | Value |
 |---|---|
 | Predecessor | Accepted P10 main `c2d24b0`; closure `0cf60be` |
-| Tested commit | `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` |
+| Tested commit | `{{TESTED}}` (reviewed submission `bd6b1dd`) |
 | Changed paths since the predecessor (runtime) | `backend/tests/test_p11_qualification.py`, `backend/tools/qualify_performance.py`, `backend/tools/qualify_recovery.py`, `scripts/ui/specs/p11.json` (no application code) |
 | Result ledger | `docs/p11/P11_ACCEPTANCE_LEDGER.csv` |
 | Gate | `phase-check p11` (publication flag unset): `RESULT tests=0 typecheck=0 stack=0 journey=0` |

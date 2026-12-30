@@ -1,9 +1,9 @@
 # Final-Stage Gap Analysis and Correction Decision
 
-**Status:** SUBMITTED FOR REVIEW (developer assessment; owner decisions pending)
+**Status:** REVIEWED. P11 final review: PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY. The mandatory evidence reconciliation is completed and the new head is submitted; accepted-main values are recorded at baseline closure.
 **Project:** Project 15 — Operations Intelligence Platform
 **Actual final implementation stage / GitHub authority:** P11 — Enterprise Qualification, [discussion #12](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/12), authorized by the P10 closure acceptance on [#11](https://github.com/FDE-Projects-Infocreon/Project-15-Operations-Intelligence/discussions/11)
-**Final tested commit / Repomix checksum:** `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` / `9cb3aba7dd611dc532ba0cb83d22e5df0d69cbdf24842243dce1edc4e55ad3d9` (`docs/evidence/p11/repomix-p11-bd6b1dd.xml`, 357 files)
+**Final tested commit / Repomix checksum:** `{{TESTED}}` / `{{SHA}}` (`docs/evidence/p11/repomix-p11-{{SHORT}}.xml`, {{FILES}} files). Reviewed submission: `bd6b1dd` / `9cb3aba7…d3d9` (357 files).
 **Review owner and date:** Arya (FDE engineer), 2026-12-30; reviewer and owner disposition pending
 
 > This document is an assessment record, not permission to alter code. No correction is implemented here. Any correction needs its own approval and gets no automatic phase number.
@@ -15,13 +15,13 @@
 | P00–P08 | Accepted (closures recorded in each phase folder) | — |
 | P09 | PASS WITH ACCEPTED LIMITATIONS | `983860b` (closure `78fb335`) |
 | P10 | PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY | `c2d24b0` (closure `0cf60be`) |
-| P11 | Submitted | tested `bd6b1dd19b6a54103b3d9ea01531b67a2a437550` |
+| P11 | PASS WITH ACCEPTED LIMITATIONS — SYNTHETIC QUALIFICATION ONLY (closure pending) | tested `{{TESTED}}` |
 
 P10 stays **disabled** in every P11 run. Live publication is unauthorized.
 
 ## Scope verification
 
-* Approved functional and UI requirements delivered and tested: P11-I01, S01, P01 (recorded), R01 and U01 (`docs/p11/P11_PHASE_REPORT.md`). Cumulative regression is 157/157; the walkthrough is 19/19 at two widths.
+* Approved functional and UI requirements delivered and tested: P11-I01, S01, P01 (recorded), R01 and U01 (`docs/p11/P11_PHASE_REPORT.md`). Cumulative regression is 158/158; the walkthrough is 19/19 at two widths. After review, P11-S01 uses a valid-payload write sweep with controls (P11-REV-001) and P11-I01 adds a fresh chained journey (P11-REV-002).
 * **Reviewed role journeys:** steward, manager, offering lead, leadership, auditor, admin and other organization (P11-U01).
 * **Open blocking acceptance defects: none.** P11-FIND-001 (a vacuous route-coverage guard in the qualification test) was found during reconciliation, corrected and re-verified.
 * **Open security or integrity concerns:** none are new. The previously recorded production blockers below are retained, contained and not waived.
@@ -36,11 +36,13 @@ P10 stays **disabled** in every P11 run. Live publication is unauthorized.
 | P15-GAP-0016 | P09 database tenant integrity | Two P09 relationships lack composite constraints | Application-level scoping | Approve correction |
 | P01-L3 / P01-L4 | Identity and CSRF | No real OIDC; CSRF not production-qualified | Synthetic identity only | Identity provider decision |
 | P00-L1 | Deployment | No container or multi-host qualification | Single-host evidence only | Pilot environment |
-| P11-Q1 | Targets | No approved p95, RTO or RPO | Observed values recorded only | Approve targets |
+| P11-Q1 | Targets | No approved p95, RTO or RPO | Observed values accepted as baselines only; not a production RTO | OPEN owner decision |
+| P11-L25 | Recovery | No content reconciliation, isolation or representative recovery | Local synthetic rehearsal only | Production qualification |
+| P11-REV-001 (production part) | Security qualification | 2xx controls for state-precondition routes, `{key}` routes, production identity provider | 21/21 valid-payload sweep in P11 | Production qualification |
 
 ## 2. Accepted limitations retained (no change)
 
-P00-L2, P02-L5, P03-L6, P03-L7, P04-L8, P04-L9, P05-L10, P05-L11, P06-L12, P06-L13, P06-L14, P07-L15, P07-L17, P08-L18, P08-L19, P09-L20, P09-L21, P10-L22, P10-L23, and the new **P11-L24** (single host; no CPU sampling; no live-source downtime run). Deviations P06-DEV-001, P07-DEV-002 and P08-DEV-003 are retained; P09-DEV-004 and P10-DEV-005 are accepted.
+P00-L2, P02-L5, P03-L6, P03-L7, P04-L8, P04-L9, P05-L10, P05-L11, P06-L12, P06-L13, P06-L14, P07-L15, P07-L17, P08-L18, P08-L19, P09-L20, P09-L21, P10-L22, P10-L23, **P11-L24** (accepted, open: single host; no CPU sampling; no live-source downtime run) and **P11-L25** (recovery, production qualification). Deviations P06-DEV-001, P07-DEV-002 and P08-DEV-003 are retained; P09-DEV-004 and P10-DEV-005 are accepted.
 
 ## 3. Consolidated non-blocking gap disposition (ranked)
 
@@ -66,15 +68,27 @@ The ranking is by user and business impact, then effort. The maturation workstre
 | 16 | P15-GAP-0007 | Shutdown-time test resource warnings | P06, P10 | No | Retain for resource-lifecycle qualification (test cleanup, not runtime) | Low / low | PENDING |
 | 17 | P15-GAP-0001 | Lock file per developer platform | P00 | No | DEFER (developer environment) | Low / low | PENDING |
 | — | P15-GAP-0022 | No Workforce Manager role | P09 | — | Owner decision retained; no new role | — | PENDING |
+| — | P15-GAP-0025 | The outcome submitter can approve their own outcome (accepted P06 contract) | P11 fresh journey | No | Owner decision on separation of duties; no change made | Low / low | PENDING |
 
 **Duplicate and retired IDs:**
-* P15-GAP-0011 is proposed to merge into 0017 and 0021.
-* 0005 and 0006 are proposed to merge into 0021.
+* **Consolidated (recorded in the register; original IDs and evidence preserved; nothing marked corrected):** P15-GAP-0011 → 0017 and 0021; P15-GAP-0005 and 0006 → 0021.
 * Closed in place (retired from the open list):
   * P01-FIND-001/002, P02-FIND-001..003, P03-FIND-001 and P04-FIND-001;
   * P10-FIND-001..006, P10-Q1/Q2, P09-DEV-004 and P10-DEV-005;
-  * P11-FIND-001.
+  * P11-FIND-001 and P11-REV-002.
 * No ID is reused.
+
+## Owner readiness disposition (P11 final review)
+
+| Deployment category | Decision |
+|---|---|
+| Continued synthetic demonstration | GO |
+| Real-data read-only pilot | NO-GO |
+| Production deployment | NO-GO |
+| Live AI provider activation | NOT AUTHORIZED |
+| Live external publication | NOT AUTHORIZED (P10 disabled by default) |
+
+This is not production certification, commercial release readiness or authorization to process customer data. No production blocker is waived.
 
 ## 4. Optional post-final-stage correction proposal
 
@@ -82,6 +96,6 @@ The ranking is by user and business impact, then effort. The maturation workstre
 * **Excluded items:** live publication, live ServiceNow write-back, live AI providers, external data transfer, credential configuration, new roles, and automated personnel decisions.
 * **Architecture, data model, API and authorization impacts:** NONE for this record. 0009 and 0016 would need additive constraints (forward migrations only).
 * **Implementation owner / review authority:** Arya / Product Lead.
-* **Acceptance checks and regression:** each correction reproduces first, then gets targeted tests and the cumulative suite (157 at P11).
+* **Acceptance checks and regression:** each correction reproduces first, then gets targeted tests and the cumulative suite (158 at P11).
 * **Authorization GitHub discussion / decision:** pending.
 * **No implementation until approved. No default new numbered phase.**
